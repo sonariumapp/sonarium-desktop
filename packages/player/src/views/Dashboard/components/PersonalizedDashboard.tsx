@@ -6,12 +6,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Dices,
-  Flame,
-  Headphones,
   Heart,
   Layers,
   Loader2,
-  Moon,
   Music2,
   Play,
   Plus,
@@ -19,8 +16,6 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Sparkles,
-  Sun,
-  Sunset,
 } from 'lucide-react';
 import {
   FC,
@@ -51,7 +46,6 @@ import {
   Input,
   Mosaic,
   Popover,
-  StatChip,
 } from '@nuclearplayer/ui';
 
 import { haptic } from '../../../services/androidMediaBridge';
@@ -72,11 +66,7 @@ import {
 } from '../../../services/personalizedFeed';
 import { playbackManager } from '../../../services/playback';
 import { commands } from '../../../services/tauri/bindings';
-import {
-  computeListeningPersona,
-  computeListeningStreak,
-  useWrappedStatsStore,
-} from '../../../services/wrappedStats';
+import { useWrappedStatsStore } from '../../../services/wrappedStats';
 import { useFavoritesStore } from '../../../stores/favoritesStore';
 import { usePlaylistStore } from '../../../stores/playlistStore';
 import { useQueueStore } from '../../../stores/queue/queueStore';
@@ -87,32 +77,6 @@ import {
   DashboardSectionHeader,
 } from './DashboardSectionHeader';
 import { JumpBackInSection, type JumpBackItem } from './JumpBackInSection';
-
-const greetingForHour = (hour: number): { text: string; icon: ReactNode } => {
-  if (hour >= 0 && hour < 5) {
-    return { text: 'Late Night Session', icon: <Moon size={18} /> };
-  }
-  if (hour >= 5 && hour < 12) {
-    return { text: 'Good Morning', icon: <Sunset size={18} /> };
-  }
-  if (hour >= 12 && hour < 18) {
-    return { text: 'Good Afternoon', icon: <Sun size={18} /> };
-  }
-  return { text: 'Good Evening', icon: <Moon size={18} /> };
-};
-
-const personaIcon = (title: string): ReactNode => {
-  if (title.includes('Dreamer') || title.includes('Owl')) {
-    return <Moon size={13} />;
-  }
-  if (title.includes('Bird')) {
-    return <Sunset size={13} />;
-  }
-  if (title.includes('Cruiser')) {
-    return <Sun size={13} />;
-  }
-  return <Headphones size={13} />;
-};
 
 const flattenPlaylists = (nodes: PlaylistIndexNode[]): PlaylistIndexEntry[] => {
   const out: PlaylistIndexEntry[] = [];
@@ -218,9 +182,7 @@ function ShelfSection<T>({
             <>
               {actions}
               {canExpand && (
-                <DashboardQuietAction
-                  onClick={() => onToggleExpand(shelfKey)}
-                >
+                <DashboardQuietAction onClick={() => onToggleExpand(shelfKey)}>
                   {expanded ? 'Show less' : `Show all (${items.length})`}
                 </DashboardQuietAction>
               )}
@@ -273,14 +235,7 @@ export const PersonalizedDashboard: FC = () => {
   const navigate = useNavigate();
   const { t: tNavigation } = useTranslation('navigation');
   const openSettings = useSettingsModalStore((s) => s.open);
-  const {
-    totalSeconds,
-    totalPlays,
-    artistStats,
-    trackStats,
-    hourBuckets,
-    activeDays,
-  } = useWrappedStatsStore();
+  const { totalPlays, artistStats, trackStats } = useWrappedStatsStore();
   const {
     index: playlistIndex,
     loaded: playlistsLoaded,
@@ -433,16 +388,6 @@ export const PersonalizedDashboard: FC = () => {
     };
   }, [totalPlays]);
 
-  const persona = useMemo(
-    () => computeListeningPersona(hourBuckets),
-    [hourBuckets],
-  );
-  const streak = useMemo(
-    () => computeListeningStreak(activeDays),
-    [activeDays],
-  );
-  const minutes = Math.round(totalSeconds / 60);
-
   const topTracks = useMemo<JumpBackItem[]>(() => {
     const fromWrapped = Object.values(trackStats)
       .sort((a, b) => b.plays - a.plays || b.seconds - a.seconds)
@@ -493,11 +438,6 @@ export const PersonalizedDashboard: FC = () => {
     toast.success(`Added seed artists: ${added.join(', ')}`);
     void refreshFeed(true);
   };
-
-  const currentHour =
-    import.meta.env.MODE === 'test' ? 20 : new Date().getHours();
-  const greeting = greetingForHour(currentHour);
-  const seedCount = feed?.seedArtists.length ?? 0;
 
   const playTrackNow = (track: Track) => {
     haptic('medium');
@@ -604,42 +544,6 @@ export const PersonalizedDashboard: FC = () => {
     <div ref={containerRef} className="flex w-full flex-col gap-6 pb-8">
       {/* Greeting + Vibe Stats + Calm Quick Actions */}
       <Box variant="secondary" className="h-auto flex-col gap-3.5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
-              {greeting.icon}
-              <span>{greeting.text}</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs opacity-75">
-              {personaIcon(persona.title)}
-              <span className="font-bold">{persona.title}</span>
-              <span>· {persona.subtitle}</span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <StatChip
-              value={minutes}
-              label="min"
-              icon={<Headphones size={14} />}
-            />
-            {streak > 0 && (
-              <StatChip
-                value={`${streak}d`}
-                label="streak"
-                icon={<Flame size={14} />}
-              />
-            )}
-            {seedCount > 0 && (
-              <StatChip
-                value={seedCount}
-                label="seeds"
-                icon={<Sparkles size={14} />}
-              />
-            )}
-          </div>
-        </div>
-
         {/* Primary Discovery & Hub Action Bar */}
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -762,9 +666,7 @@ export const PersonalizedDashboard: FC = () => {
                 }}
               >
                 <Radio size={12} />
-                <span>
-                  Endless Radio: {endlessRadioEnabled ? 'ON' : 'OFF'}
-                </span>
+                <span>Endless Radio: {endlessRadioEnabled ? 'ON' : 'OFF'}</span>
               </Button>
               <Button
                 variant="secondary"
@@ -777,7 +679,8 @@ export const PersonalizedDashboard: FC = () => {
               >
                 <Layers size={12} />
                 <span>
-                  Layout: {shelfLayout === 'grid' ? 'Responsive Grid' : 'Carousel'}
+                  Layout:{' '}
+                  {shelfLayout === 'grid' ? 'Responsive Grid' : 'Carousel'}
                 </span>
               </Button>
             </div>
