@@ -7,6 +7,9 @@ use tauri::{
     WebviewWindowBuilder,
 };
 
+#[cfg(target_os = "linux")]
+use glib::object::ObjectType;
+
 #[derive(Deserialize)]
 #[serde(transparent)]
 pub struct WindowOptions(WindowConfig);
@@ -78,6 +81,25 @@ pub fn apply_main_window_identity(app: &AppHandle) {
         if let Err(err) = main.set_icon(icon) {
             log::warn!("failed to set the main window icon: {err}");
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    match main.gtk_window() {
+        Ok(gtk_window) => {
+            // GTK does not expose a safe wrapper for the deprecated wmclass
+            // setter. It only takes effect before the window is realized, and
+            // the main window starts hidden, so this is the right moment. On
+            // Wayland the app id comes from the GLib program name instead,
+            // which is set in main().
+            unsafe {
+                gtk::ffi::gtk_window_set_wmclass(
+                    gtk_window.as_ptr().cast(),
+                    b"sonarium\0".as_ptr().cast(),
+                    b"Sonarium\0".as_ptr().cast(),
+                );
+            }
+        }
+        Err(err) => log::warn!("failed to set the main window WM class: {err}"),
     }
 }
 

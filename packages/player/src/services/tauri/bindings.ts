@@ -27,11 +27,6 @@ export const commands = {
 	mpdStart: () => __TAURI_INVOKE<number>("mpd_start"),
 	mpdStop: () => __TAURI_INVOKE<null>("mpd_stop"),
 	streamServerPort: () => __TAURI_INVOKE<number>("stream_server_port"),
-	karaokeAiStatus: () => __TAURI_INVOKE<KaraokeAiStatus_Serialize>("karaoke_ai_status"),
-	karaokeAiEnsureReady: (modelId: string) => __TAURI_INVOKE<KaraokeAiStatus_Serialize>("karaoke_ai_ensure_ready", { modelId }),
-	karaokeAiSeparateTrack: (trackKey: string, sourceUrl: string, modelId: string) => __TAURI_INVOKE<KaraokeSeparateResult>("karaoke_ai_separate_track", { trackKey, sourceUrl, modelId }),
-	karaokeAiCancel: () => __TAURI_INVOKE<null>("karaoke_ai_cancel"),
-	karaokeAiClearCache: () => __TAURI_INVOKE<number | null>("karaoke_ai_clear_cache"),
 	ytdlpEnsureInstalled: () => __TAURI_INVOKE<boolean>("ytdlp_ensure_installed"),
 	discordConnect: () => __TAURI_INVOKE<null>("discord_connect"),
 	discordDisconnect: () => __TAURI_INVOKE<null>("discord_disconnect"),
@@ -142,41 +137,6 @@ export type HttpResponse = {
 	status: number,
 	headers: { [key in string]: string },
 	body: string,
-};
-
-export type KaraokeAiStatus = KaraokeAiStatus_Serialize | KaraokeAiStatus_Deserialize;
-
-export type KaraokeAiStatus_Deserialize = {
-	runtimeInstalled: boolean,
-	runtimePath?: string | null,
-	models: KaraokeModelInfo[],
-	cacheCount: number,
-	cacheBytes: number | null,
-	activeJobTrackKey?: string | null,
-};
-
-export type KaraokeAiStatus_Serialize = {
-	runtimeInstalled: boolean,
-	runtimePath: string | null,
-	models: KaraokeModelInfo[],
-	cacheCount: number,
-	cacheBytes: number | null,
-	activeJobTrackKey: string | null,
-};
-
-export type KaraokeModelInfo = {
-	id: string,
-	name: string,
-	description: string,
-	sizeBytes: number | null,
-	installed: boolean,
-};
-
-export type KaraokeSeparateResult = {
-	filename: string,
-	urlPath: string,
-	cached: boolean,
-	modelId: string,
 };
 
 export type Page<T> = {
