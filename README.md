@@ -1,8 +1,8 @@
-<div align="center">
-  <img src="assets/sonarium-desktop-banner.png" width="720" alt="Sonarium Desktop" />
-  <p>a mobile and desktop first music player. local files, downloads, playlists, lyrics, plugins.</p>
-  <p>desktop edition for linux, windows and macos, built on the nuclear backend.</p>
-</div>
+# sonarium desktop
+
+a mobile and desktop first music player. local files, downloads, playlists, lyrics, plugins.
+
+desktop edition for linux, windows and macos, built on the nuclear backend.
 
 ## what it is
 
