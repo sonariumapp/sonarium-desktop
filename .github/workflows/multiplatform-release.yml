@@ -6,8 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to upload assets to (e.g. v1.0.7)"
-        required: true
+        description: "Release tag to upload assets to (e.g. v0.1.0-beta.1). Leave empty to only upload workflow artifacts."
+        required: false
+        default: ""
         type: string
       targets:
         description: "Which platform(s) to build"
@@ -186,8 +187,16 @@ jobs:
           cp packages/player/src-tauri/target/release/bundle/nsis/*-setup.exe dist-assets/Sonarium-Windows-x64-setup.exe
           cp packages/player/src-tauri/target/release/bundle/msi/*.msi dist-assets/Sonarium-Windows-x64.msi
 
-      - name: Upload packages to GitHub Release
+      - name: Upload workflow artifacts
         if: steps.select.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonarium-desktop-${{ matrix.kind }}
+          path: dist-assets/*
+          if-no-files-found: error
+
+      - name: Upload packages to GitHub Release
+        if: steps.select.outputs.run == 'true' && steps.meta.outputs.tag != ''
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -295,8 +304,16 @@ jobs:
           mkdir -p dist-assets
           cp "packages/player/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/"*.dmg "dist-assets/${{ matrix.asset }}"
 
-      - name: Upload macOS DMG to GitHub Release
+      - name: Upload macOS workflow artifact
         if: steps.select.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonarium-desktop-${{ matrix.kind }}
+          path: dist-assets/*
+          if-no-files-found: error
+
+      - name: Upload macOS DMG to GitHub Release
+        if: steps.select.outputs.run == 'true' && steps.meta.outputs.tag != ''
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
