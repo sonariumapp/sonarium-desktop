@@ -362,7 +362,7 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     description: 'preferences.updates.anonymousStats.description',
     category: 'updates',
     kind: 'boolean',
-    default: true,
+    default: false,
     widget: { type: 'toggle' },
   },
   {

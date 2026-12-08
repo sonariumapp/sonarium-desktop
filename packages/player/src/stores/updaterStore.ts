@@ -155,7 +155,7 @@ const checkGitHubReleaseFallback = async (): Promise<Update | null> => {
   const downloadUrl =
     preferredAsset?.browser_download_url ??
     release.html_url ??
-    'https://github.com/ivan-petrovich1/nuclear-mobile/releases/latest';
+    'https://github.com/sonariumapp/sonarium-desktop/releases/latest';
 
   const syntheticUpdate = {
     version,

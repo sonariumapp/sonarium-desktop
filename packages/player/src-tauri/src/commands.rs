@@ -445,9 +445,39 @@ pub fn cancel_download(registry: State<'_, DownloadRegistry>, download_id: Strin
     registry.cancel(&download_id)
 }
 
+/// Self-update commands download and run an executable, so only accept
+/// release assets from the official Sonarium Desktop GitHub repository.
+const OFFICIAL_RELEASE_PREFIX: &str =
+    "https://github.com/sonariumapp/sonarium-desktop/releases/download/";
+
+pub(crate) fn is_official_release_url(url: &str) -> bool {
+    match reqwest::Url::parse(url) {
+        Ok(parsed) => {
+            parsed.scheme() == "https"
+                && parsed.host_str() == Some("github.com")
+                && parsed.username().is_empty()
+                && parsed.password().is_none()
+                && parsed.port().is_none()
+                && !url.contains("..")
+                && parsed.as_str().starts_with(OFFICIAL_RELEASE_PREFIX)
+        }
+        Err(_) => false,
+    }
+}
+
+fn ensure_official_release_url(url: &str) -> Result<(), String> {
+    if is_official_release_url(url) {
+        Ok(())
+    } else {
+        log::warn!("Rejected self-update from untrusted URL: {url}");
+        Err("Refusing to update from an untrusted URL".to_string())
+    }
+}
+
 #[command]
 #[specta::specta]
 pub async fn self_update_appimage(app: tauri::AppHandle, url: String) -> Result<bool, String> {
+    ensure_official_release_url(&url)?;
     #[cfg(target_os = "linux")]
     {
         use futures::StreamExt;
@@ -625,6 +655,7 @@ pub fn get_runtime_platform() -> RuntimePlatformInfo {
 #[command]
 #[specta::specta]
 pub async fn self_update_windows(app: tauri::AppHandle, url: String) -> Result<bool, String> {
+    ensure_official_release_url(&url)?;
     #[cfg(target_os = "windows")]
     {
         use futures::StreamExt;
@@ -715,6 +746,7 @@ pub async fn self_update_windows(app: tauri::AppHandle, url: String) -> Result<b
 #[command]
 #[specta::specta]
 pub async fn self_update_macos(app: tauri::AppHandle, url: String) -> Result<bool, String> {
+    ensure_official_release_url(&url)?;
     #[cfg(target_os = "macos")]
     {
         use futures::StreamExt;
@@ -795,6 +827,23 @@ pub async fn self_update_macos(app: tauri::AppHandle, url: String) -> Result<boo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_official_release_urls_are_accepted_for_self_update() {
+        assert!(is_official_release_url(
+            "https://github.com/sonariumapp/sonarium-desktop/releases/download/v1.0.0/Sonarium.AppImage"
+        ));
+        for bad in [
+            "http://github.com/sonariumapp/sonarium-desktop/releases/download/v1/x.exe",
+            "https://github.com/evil/sonarium-desktop/releases/download/v1/x.exe",
+            "https://github.com.evil.example/sonariumapp/sonarium-desktop/releases/download/v1/x.exe",
+            "https://user@github.com/sonariumapp/sonarium-desktop/releases/download/v1/x.exe",
+            "https://github.com/sonariumapp/sonarium-desktop/releases/download/../../../evil/x.exe",
+            "file:///tmp/x.exe",
+        ] {
+            assert!(!is_official_release_url(bad), "{bad}");
+        }
+    }
     use std::io::Write;
     use zip::write::FileOptions;
     use zip::ZipWriter;

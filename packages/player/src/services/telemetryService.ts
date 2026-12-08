@@ -9,7 +9,7 @@ import { httpHost } from './httpHost';
 import { Logger } from './logger';
 
 export const TELEMETRY_API_BASE = 'https://countapi.mileshilliard.com/api/v1';
-export const TELEMETRY_NAMESPACE = 'ivan-nuclear-mobile-v1';
+export const TELEMETRY_NAMESPACE = 'sonarium-desktop-v1';
 
 const TELEMETRY_STORE_FILE = 'telemetry.json';
 const TELEMETRY_STATE_KEY = 'state';
@@ -255,7 +255,7 @@ const runReportAnonymousUsage = async (deps?: TelemetryDeps): Promise<void> => {
   }
 
   const enabled =
-    deps?.enabled ?? getSetting('core.updates.anonymousStats') !== false;
+    deps?.enabled ?? getSetting('core.updates.anonymousStats') === true;
   if (!enabled) {
     return;
   }

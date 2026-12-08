@@ -1,6 +1,5 @@
 <div align="center">
-  <img src="assets/sonarium.svg" width="120" alt="Sonarium logo" />
-  <h1>sonarium desktop</h1>
+  <img src="assets/sonarium-desktop-banner.png" width="720" alt="Sonarium Desktop" />
   <p>desktop edition of sonarium for linux, windows, and macos — built on the nuclear backend</p>
 </div>
 

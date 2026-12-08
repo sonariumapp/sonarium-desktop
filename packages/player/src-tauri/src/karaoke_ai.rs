@@ -192,7 +192,7 @@ fn is_cancelled(cancel: &AtomicBool) -> Result<(), String> {
 fn app_data_root(app: &AppHandle) -> PathBuf {
     app.path()
         .app_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("com.nuclearplayer"))
+        .unwrap_or_else(|_| std::env::temp_dir().join("com.sonarium.desktop"))
 }
 
 fn karaoke_ai_dir(app: &AppHandle) -> PathBuf {
@@ -252,6 +252,7 @@ fn emit_progress(
 #[cfg(not(target_os = "android"))]
 struct OrtWheelSpec {
     wheel_url: &'static str,
+    wheel_sha256: &'static str,
     main_zip_entry: &'static str,
     main_filename: &'static str,
     extra_entries: &'static [(&'static str, &'static str)],
@@ -261,6 +262,7 @@ struct OrtWheelSpec {
 fn ort_wheel_spec() -> Result<OrtWheelSpec, String> {
     Ok(OrtWheelSpec {
         wheel_url: "https://files.pythonhosted.org/packages/8c/60/16d219b8868cc8e8e51a68519873bdb9f5f24af080b62e917a13fff9989b/onnxruntime-1.22.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        wheel_sha256: "6964a975731afc19dc3418fad8d4e08c48920144ff590149429a5ebe0d15fb3c",
         main_zip_entry: "onnxruntime/capi/libonnxruntime.so.1.22.0",
         main_filename: "libonnxruntime.so.1.22.0",
         extra_entries: &[(
@@ -274,6 +276,7 @@ fn ort_wheel_spec() -> Result<OrtWheelSpec, String> {
 fn ort_wheel_spec() -> Result<OrtWheelSpec, String> {
     Ok(OrtWheelSpec {
         wheel_url: "https://files.pythonhosted.org/packages/03/79/36f910cd9fc96b444b0e728bba14607016079786adf032dae61f7c63b4aa/onnxruntime-1.22.0-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+        wheel_sha256: "c8601128eaef79b636152aea76ae6981b7c9fc81a618f584c15d78d42b310f1c",
         main_zip_entry: "onnxruntime/capi/libonnxruntime.so.1.22.0",
         main_filename: "libonnxruntime.so.1.22.0",
         extra_entries: &[(
@@ -287,6 +290,7 @@ fn ort_wheel_spec() -> Result<OrtWheelSpec, String> {
 fn ort_wheel_spec() -> Result<OrtWheelSpec, String> {
     Ok(OrtWheelSpec {
         wheel_url: "https://files.pythonhosted.org/packages/36/b4/3f1c71ce1d3d21078a6a74c5483bfa2b07e41a8d2b8fb1e9993e6a26d8d3/onnxruntime-1.22.0-cp312-cp312-win_amd64.whl",
+        wheel_sha256: "c0d534a43d1264d1273c2d4f00a5a588fa98d21117a3345b7104fa0bbcaadb9a",
         main_zip_entry: "onnxruntime/capi/onnxruntime.dll",
         main_filename: "onnxruntime.dll",
         extra_entries: &[(
@@ -300,6 +304,7 @@ fn ort_wheel_spec() -> Result<OrtWheelSpec, String> {
 fn ort_wheel_spec() -> Result<OrtWheelSpec, String> {
     Ok(OrtWheelSpec {
         wheel_url: "https://files.pythonhosted.org/packages/4d/de/9162872c6e502e9ac8c99a98a8738b2fab408123d11de55022ac4f92562a/onnxruntime-1.22.0-cp312-cp312-macosx_13_0_universal2.whl",
+        wheel_sha256: "f3c0380f53c1e72a41b3f4d6af2ccc01df2c17844072233442c3a7e74851ab97",
         main_zip_entry: "onnxruntime/capi/libonnxruntime.1.22.0.dylib",
         main_filename: "libonnxruntime.1.22.0.dylib",
         extra_entries: &[],
@@ -492,6 +497,17 @@ async fn ensure_ort_runtime(
             return Err(err);
         }
 
+        // The runtime is a native library loaded into this process, so
+        // verify it against the PyPI-published SHA-256 before extracting.
+        let actual = sha256_hex_file(&wheel_tmp)?;
+        if !actual.eq_ignore_ascii_case(spec.wheel_sha256) {
+            let _ = fs::remove_file(&wheel_tmp);
+            return Err(format!(
+                "ONNX Runtime download failed integrity check (expected {}, got {actual})",
+                spec.wheel_sha256
+            ));
+        }
+
         let wheel_extract_path = wheel_tmp.clone();
         let runtime_dir_clone = runtime_dir.clone();
         let extract_result = tokio::task::spawn_blocking(move || -> Result<PathBuf, String> {
@@ -590,6 +606,20 @@ async fn ensure_model_file(
     Ok(model_path)
 }
 
+fn sha256_hex_file(path: &Path) -> Result<String, String> {
+    let mut file = File::open(path).map_err(|e| format!("Failed opening {}: {e}", path.display()))?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 1024 * 1024];
+    loop {
+        let n = file.read(&mut buf).map_err(|e| format!("Read error: {e}"))?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
 fn ensure_ort_initialized(runtime_path: &Path) -> Result<(), String> {
     let mut guard = ort_init_lock()
         .lock()
@@ -655,6 +685,16 @@ async fn acquire_audio_input(
         .decode_utf8()
         .map_err(|e| format!("Invalid local audio path encoding: {e}"))?;
         let candidate = PathBuf::from(decoded.as_ref());
+        const AUDIO_EXTS: &[&str] = &[
+            "mp3", "flac", "m4a", "aac", "ogg", "oga", "opus", "wav", "webm",
+        ];
+        let is_audio = candidate
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| AUDIO_EXTS.contains(&e.to_ascii_lowercase().as_str()));
+        if !is_audio {
+            return Err("Only local audio files can be used for Karaoke AI".to_string());
+        }
         if candidate.is_file() {
             return Ok(InputAudioSource::ExistingFile(candidate));
         }

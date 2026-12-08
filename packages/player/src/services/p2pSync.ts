@@ -98,6 +98,14 @@ type P2pSyncStoreState = {
   ) => Promise<void>;
 };
 
+const MIN_PIN_LENGTH = 6;
+
+const generateSecurePin = (): string => {
+  const buf = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(buf);
+  return String(buf[0] % 1_000_000).padStart(6, '0');
+};
+
 const flattenPlaylistIds = (nodes: PlaylistIndexNode[]): string[] => {
   const ids: string[] = [];
   for (const node of nodes) {
@@ -339,8 +347,9 @@ const parsePeerTarget = (
 export const useP2pSyncStore = create<P2pSyncStoreState>()(
   persist(
     (set, get) => ({
-      enabled: true,
-      pin: String(Math.floor(100000 + Math.random() * 900000)),
+      // LAN sync is opt-in: it opens a port on the local network.
+      enabled: false,
+      pin: generateSecurePin(),
       peerAddress: '',
       autoSyncOnLaunch: true,
       seamlessHandoff: true,
@@ -360,6 +369,9 @@ export const useP2pSyncStore = create<P2pSyncStoreState>()(
 
       setPin: (pin) => {
         set({ pin });
+        if (pin.trim().length < MIN_PIN_LENGTH) {
+          return;
+        }
         void invoke('p2p_sync_configure', {
           enabled: get().enabled,
           pin,

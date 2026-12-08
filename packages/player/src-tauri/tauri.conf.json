@@ -23,7 +23,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self' tauri: asset: http://asset.localhost; script-src 'self' 'unsafe-inline' 'unsafe-eval' tauri:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http: tauri: asset: http://asset.localhost; media-src 'self' data: blob: https: http: tauri: asset: http://asset.localhost http://127.0.0.1:*; connect-src 'self' tauri: ipc: http://ipc.localhost https: ws: wss: http://127.0.0.1:* http://localhost:*; font-src 'self' data: https:; frame-src https: blob:; object-src 'none'; base-uri 'self'"
     }
   },
   "bundle": {

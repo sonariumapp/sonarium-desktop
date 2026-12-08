@@ -86,20 +86,116 @@ exports[`Search view > (Snapshot) renders the search view 1`] = `
               >
                 <svg
                   class="h-6 w-6"
-                  height="100"
-                  id="svg2"
-                  viewBox="0 0 99.999998 100"
-                  width="100"
+                  height="512"
+                  viewBox="0 0 512 512"
+                  width="512"
                   xmlns="http://www.w3.org/2000/svg"
-                  xmlns:svg="http://www.w3.org/2000/svg"
                 >
-                  <defs
-                    id="defs2"
+                  <defs>
+                    <radialgradient
+                      cx="50%"
+                      cy="45%"
+                      id="discBg"
+                      r="52%"
+                    >
+                      <stop
+                        offset="0%"
+                        stop-color="#17243d"
+                      />
+                      <stop
+                        offset="70%"
+                        stop-color="#0d1525"
+                      />
+                      <stop
+                        offset="100%"
+                        stop-color="#070c16"
+                      />
+                    </radialgradient>
+                    <lineargradient
+                      id="rimGrad"
+                      x1="0%"
+                      x2="100%"
+                      y1="0%"
+                      y2="100%"
+                    >
+                      <stop
+                        offset="0%"
+                        stop-color="#6b778c"
+                      />
+                      <stop
+                        offset="50%"
+                        stop-color="#2a3240"
+                      />
+                      <stop
+                        offset="100%"
+                        stop-color="#5a6578"
+                      />
+                    </lineargradient>
+                    <lineargradient
+                      id="batGrad"
+                      x1="50%"
+                      x2="50%"
+                      y1="0%"
+                      y2="100%"
+                    >
+                      <stop
+                        offset="0%"
+                        stop-color="#e11d48"
+                      />
+                      <stop
+                        offset="100%"
+                        stop-color="#a80f2a"
+                      />
+                    </lineargradient>
+                  </defs>
+                  <circle
+                    cx="256"
+                    cy="256"
+                    fill="url(#discBg)"
+                    r="244"
+                    stroke="url(#rimGrad)"
+                    stroke-width="14"
+                  />
+                  <circle
+                    cx="256"
+                    cy="256"
+                    fill="none"
+                    opacity="0.55"
+                    r="204"
+                    stroke="#7de3ff"
+                    stroke-dasharray="180 65 180 65"
+                    stroke-width="6"
+                  />
+                  <circle
+                    cx="256"
+                    cy="256"
+                    fill="none"
+                    opacity="0.85"
+                    r="168"
+                    stroke="#7de3ff"
+                    stroke-dasharray="150 55 150 55"
+                    stroke-width="6"
+                  />
+                  <circle
+                    cx="256"
+                    cy="256"
+                    fill="none"
+                    opacity="0.35"
+                    r="134"
+                    stroke="#cfe6ff"
+                    stroke-width="4"
                   />
                   <path
-                    d="M 49.999997,5.5078125e-6 C 10.000227,5.5078125e-6 -2.8686701e-6,10.000046 -2.8686701e-6,50.000006 -2.8686701e-6,89.999966 10.000227,100.00001 49.999997,100.00001 c 39.99977,0 50,-10.000044 50,-50.000004 0,-39.99996 -10.00023,-50.0000004921875 -50,-50.0000004921875 z M 29.999997,23.599616 h 40 l -20,26.40039 h 40 l -20,26.40039 -20,-26.40039 -20,26.40039 L 9.9999971,50.000006 H 49.999997 Z"
-                    id="path1"
-                    style="fill: currentColor; stroke-width: 0.999999;"
+                    d="M 256 176 L 228 144 L 222 184 L 180 176 L 96 196 L 140 246 L 154 294 L 194 282 L 224 312 L 256 356 L 288 312 L 318 282 L 358 294 L 372 246 L 416 196 L 332 176 L 290 184 L 284 144 Z"
+                    fill="url(#batGrad)"
+                  />
+                  <polygon
+                    fill="#7de3ff"
+                    points="228,216 248,224 234,232"
+                  />
+                  <polygon
+                    fill="#7de3ff"
+                    points="284,216 264,224 278,232"
                   />
                 </svg>
               </span>

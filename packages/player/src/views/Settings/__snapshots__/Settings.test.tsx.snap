@@ -2076,18 +2076,17 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                     class="flex items-center gap-3"
                                   >
                                     <button
-                                      aria-checked="true"
+                                      aria-checked="false"
                                       aria-label="Share anonymous usage count"
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
-                                      data-checked=""
-                                      data-headlessui-state="checked"
+                                      data-headlessui-state=""
                                       id="headlessui-switch-:r26:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
                                     >
                                       <span
-                                        class="border-border bg-muted [&>svg]:fill-muted pointer-events-none flex h-4 w-4 items-center justify-center rounded-full border-(length:--border-width) ring-0 transition-transform translate-x-5"
+                                        class="border-border bg-muted [&>svg]:fill-muted pointer-events-none flex h-4 w-4 items-center justify-center rounded-full border-(length:--border-width) ring-0 transition-transform translate-x-1"
                                         data-testid="toggle-knob"
                                       />
                                     </button>
