@@ -68,8 +68,6 @@ const REQUIRED_FORK_FILES = [
   'packages/player/fork-changelog.json',
   'packages/player/src/components/DesktopEnhancementsShell.tsx',
   'packages/player/src/components/AudioDspPanel.tsx',
-  'packages/player/src/components/SpotifyAccountSyncPanel.tsx',
-  'packages/player/src/components/P2pSyncPanel.tsx',
   'packages/player/src/components/BeatVisualizer.tsx',
   'packages/player/src/components/FakeBankModal.tsx',
   'packages/player/src/components/LiveLyricTicker.tsx',
@@ -78,8 +76,6 @@ const REQUIRED_FORK_FILES = [
   'packages/player/src/services/searchEasterEggs.ts',
   'packages/player/src/services/shareService.ts',
   'packages/player/src/services/vibeCardGenerator.ts',
-  'packages/player/src/services/spotifyAccountSync.ts',
-  'packages/player/src/services/p2pSync.ts',
   'packages/player/src/services/personalizedFeed.ts',
   'packages/player/src/services/endlessRadio.ts',
   'packages/player/src/services/wrappedStats.ts',
@@ -89,7 +85,6 @@ const REQUIRED_FORK_FILES = [
   'packages/player/src/stores/updaterStore.ts',
   'packages/player/src-tauri/src/ytdlp.rs',
   'packages/player/src-tauri/src/stream_server.rs',
-  'packages/player/src-tauri/src/p2p_sync.rs',
 ];
 
 for (const rel of REQUIRED_FORK_FILES) {
@@ -159,11 +154,6 @@ checkContains(
   'packages/player/src-tauri/src/lib.rs',
   'commands::self_update_macos',
   'macOS self-updater command registered',
-);
-checkContains(
-  'packages/player/src-tauri/src/lib.rs',
-  'pub mod p2p_sync;',
-  'P2P sync Rust module',
 );
 checkContains(
   'packages/player/src-tauri/src/lib.rs',
@@ -246,11 +236,6 @@ checkContains(
   'packages/player/src/components/DesktopEnhancementsShell.tsx',
   'showMobileOnlyControls={false}',
   'Desktop omits mobile-only Shake-to-Skip',
-);
-checkContains(
-  'packages/player/src/components/useSettingsNavigation.tsx',
-  'SpotifyAccountSyncPanel',
-  'Spotify Account Sync tab in Settings',
 );
 checkContains(
   'packages/player/src/hooks/useQueue.ts',

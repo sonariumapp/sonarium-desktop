@@ -12,7 +12,6 @@ pub mod logging;
 pub mod media_controls;
 pub mod mpd;
 pub mod net;
-pub mod p2p_sync;
 pub mod pagination;
 pub mod profile;
 mod setup;
@@ -71,10 +70,6 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         karaoke_ai::karaoke_ai_separate_track,
         karaoke_ai::karaoke_ai_cancel,
         karaoke_ai::karaoke_ai_clear_cache,
-        p2p_sync::p2p_sync_info,
-        p2p_sync::p2p_sync_configure,
-        p2p_sync::p2p_sync_update_snapshot,
-        p2p_sync::p2p_sync_update_playback,
         ytdlp_setup::ytdlp_ensure_installed,
         discord::discord_connect,
         discord::discord_disconnect,
@@ -92,61 +87,6 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         history::commands::history_top_albums,
         history::commands::history_top_tracks
     ])
-}
-
-#[cfg(feature = "seed-user-data")]
-const INITIAL_USER_DATA_ZIP: &[u8] = include_bytes!("../initial_user_data.zip");
-
-#[cfg(feature = "seed-user-data")]
-fn seed_initial_user_data(app_handle: &tauri::AppHandle) {
-    use std::fs;
-    use std::io::Cursor;
-    use tauri::Manager;
-    use zip::ZipArchive;
-
-    let Ok(data_dir) = app_handle.path().app_data_dir() else {
-        return;
-    };
-    let seed_marker = data_dir.join(".seed_v2");
-    if seed_marker.exists() {
-        return;
-    }
-    let plugins_json_path = data_dir.join("plugins.json");
-
-    log::info!(
-        "First launch detected; seeding initial user data into {:?}",
-        data_dir
-    );
-    let _ = fs::create_dir_all(&data_dir);
-
-    let Ok(mut archive) = ZipArchive::new(Cursor::new(INITIAL_USER_DATA_ZIP)) else {
-        return;
-    };
-
-    for i in 0..archive.len() {
-        let Ok(mut entry) = archive.by_index(i) else {
-            continue;
-        };
-        let out_path = data_dir.join(entry.mangled_name());
-        if entry.is_dir() {
-            let _ = fs::create_dir_all(&out_path);
-        } else {
-            if let Some(parent) = out_path.parent() {
-                let _ = fs::create_dir_all(parent);
-            }
-            if let Ok(mut out_file) = fs::File::create(&out_path) {
-                let _ = std::io::copy(&mut entry, &mut out_file);
-            }
-        }
-    }
-
-    if let Ok(contents) = fs::read_to_string(&plugins_json_path) {
-        let new_base = data_dir.to_string_lossy();
-        let rewritten =
-            contents.replace("/home/mustrafa/.local/share/com.nuclearplayer", &new_base);
-        let _ = fs::write(&plugins_json_path, rewritten);
-    }
-    let _ = fs::write(&seed_marker, b"ok");
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -216,8 +156,6 @@ pub fn run() {
             if let Some(name) = &profile {
                 log::info!("Using profile {name}");
             }
-            #[cfg(feature = "seed-user-data")]
-            seed_initial_user_data(app.handle());
             logging::mark_startup_complete();
             bridge::init_bridge(app.handle().clone());
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -225,7 +163,6 @@ pub fn run() {
             mpd::init_mpd(app.handle().clone());
             http_api::init_http_api(app.handle().clone());
             stream_server::init_stream_server(app.handle().clone());
-            p2p_sync::init_p2p_sync(app.handle().clone());
             discord::init_discord(app.handle().clone());
             history::init_history(app.handle().clone());
 

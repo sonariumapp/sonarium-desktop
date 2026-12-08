@@ -17,7 +17,6 @@ import {
   RefreshCw,
   Repeat,
   Repeat1,
-  Send,
   Share2,
   Shuffle,
   SkipBack,
@@ -47,7 +46,6 @@ import {
   useMobileEnhancementsStore,
   type DesktopHubTab,
 } from '../services/mobileEnhancements';
-import { useP2pSyncStore } from '../services/p2pSync';
 import { playbackManager } from '../services/playback';
 import { shareTrack } from '../services/shareService';
 import { resolveAllProviderCandidates } from '../services/streamingHost';
@@ -71,8 +69,6 @@ import { BeatVisualizer } from './BeatVisualizer';
 import { ConnectedStreamVerification } from './ConnectedStreamVerification';
 import { CustomWallpaperSection } from './CustomWallpaperSection';
 import { FakeBankModal } from './FakeBankModal';
-import { P2pSyncPanel } from './P2pSyncPanel';
-import { SpotifyAccountSyncPanel } from './SpotifyAccountSyncPanel';
 
 const formatSeconds = (sec: number): string => {
   if (!Number.isFinite(sec) || sec < 0) {
@@ -85,10 +81,8 @@ const formatSeconds = (sec: number): string => {
 };
 
 const HUB_TABS: Array<{ id: DesktopHubTab; label: string }> = [
-  { id: 'spotify', label: 'Spotify Sync' },
   { id: 'offline', label: 'Offline & Tools' },
   { id: 'wrapped', label: 'Wrapped' },
-  { id: 'p2p', label: 'P2P Sync' },
   { id: 'dsp', label: 'Audio DSP' },
 ];
 
@@ -165,11 +159,6 @@ export const DesktopEnhancementsShell: FC = () => {
   } = useMobileEnhancementsStore();
 
   const wrappedStats = useWrappedStatsStore();
-  const p2pPeerAddress = useP2pSyncStore((s) => s.peerAddress);
-  const remoteState = useP2pSyncStore((s) => s.remoteState);
-  const sendHandoffToPeer = useP2pSyncStore((s) => s.sendHandoffToPeer);
-  const pullHandoffFromPeer = useP2pSyncStore((s) => s.pullHandoffFromPeer);
-  const sendRemoteControl = useP2pSyncStore((s) => s.sendRemoteControl);
 
   const [fakeBankOpen, setFakeBankOpen] = useState(false);
   const [searchingAllStreams, setSearchingAllStreams] = useState(false);
@@ -453,53 +442,6 @@ export const DesktopEnhancementsShell: FC = () => {
         onChange={(e) => void handleImportBackup(e.target.files?.[0])}
       />
 
-      {/* Paired Mobile Remote Control Banner */}
-      {remoteState?.isPlaying && !isPlaying && (
-        <div className="border-border flex items-center justify-between gap-3 border-t bg-emerald-500/15 px-4 py-1.5 text-xs">
-          <div className="min-w-0 flex-1 truncate">
-            <span className="font-extrabold text-emerald-400">
-              📱 {remoteState.deviceName}: {remoteState.title || 'Playing'}
-            </span>
-            {remoteState.artist && (
-              <span className="ml-2 opacity-75">— {remoteState.artist}</span>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => void sendRemoteControl('previous')}
-              className="rounded-md bg-black/25 px-2 py-1 hover:bg-black/40"
-              aria-label="Remote Previous"
-            >
-              <SkipBack size={13} />
-            </button>
-            <button
-              type="button"
-              onClick={() => void sendRemoteControl('toggle')}
-              className="rounded-md bg-emerald-500 px-2 py-1 text-black hover:opacity-90"
-              aria-label="Remote Play/Pause"
-            >
-              <Play size={13} />
-            </button>
-            <button
-              type="button"
-              onClick={() => void sendRemoteControl('next')}
-              className="rounded-md bg-black/25 px-2 py-1 hover:bg-black/40"
-              aria-label="Remote Next"
-            >
-              <SkipForward size={13} />
-            </button>
-            <button
-              type="button"
-              onClick={() => void pullHandoffFromPeer()}
-              className="rounded-md bg-white/15 px-2.5 py-1 font-bold hover:bg-white/25"
-            >
-              Move Here
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Desktop Nuclear Hub Modal */}
       {desktopHubOpen && (
         <div
@@ -555,11 +497,7 @@ export const DesktopEnhancementsShell: FC = () => {
               ))}
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 [scrollbar-color:rgba(255,255,255,0.22)_transparent] [scrollbar-width:thin]">
-              {desktopHubTab === 'spotify' && <SpotifyAccountSyncPanel />}
-
-              {desktopHubTab === 'p2p' && <P2pSyncPanel />}
-
+            <div className="flex-1 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.22)_transparent] overflow-y-auto p-5">
               {desktopHubTab === 'dsp' && (
                 <AudioDspPanel showMobileOnlyControls={false} />
               )}
@@ -1083,17 +1021,6 @@ export const DesktopEnhancementsShell: FC = () => {
 
                     {track && (
                       <div className="flex shrink-0 items-center gap-1.5">
-                        {p2pPeerAddress.trim() && (
-                          <button
-                            type="button"
-                            className="flex size-9 items-center justify-center rounded-full bg-black/25 hover:bg-black/40"
-                            onClick={() => void sendHandoffToPeer()}
-                            aria-label="Handoff to Paired Device"
-                            title="Handoff Playback to Paired Device"
-                          >
-                            <Send size={16} />
-                          </button>
-                        )}
                         <button
                           type="button"
                           className="flex size-9 items-center justify-center rounded-full bg-black/25 hover:bg-black/40"

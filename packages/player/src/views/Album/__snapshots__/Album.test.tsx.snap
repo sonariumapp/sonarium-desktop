@@ -340,45 +340,7 @@ exports[`Album view > (Snapshot) renders the album view 1`] = `
           />
           <div
             class="hidden md:flex"
-          >
-            <div
-              class="relative"
-            >
-              <button
-                aria-label="Connect Devices"
-                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 relative"
-                data-headlessui-state=""
-                title="Nuclear Connect (Switch Device / Remote Control)"
-                type="button"
-              >
-                <svg
-                  aria-hidden="true"
-                  class="lucide lucide-smartphone"
-                  fill="none"
-                  height="16"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  viewBox="0 0 24 24"
-                  width="16"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <rect
-                    height="20"
-                    rx="2"
-                    ry="2"
-                    width="14"
-                    x="5"
-                    y="2"
-                  />
-                  <path
-                    d="M12 18h.01"
-                  />
-                </svg>
-              </button>
-            </div>
-          </div>
+          />
           <button
             aria-label="Theme: system"
             aria-pressed="false"
@@ -2523,45 +2485,7 @@ exports[`Album view > Mobile viewport > (Snapshot) renders the mobile album layo
           />
           <div
             class="hidden md:flex"
-          >
-            <div
-              class="relative"
-            >
-              <button
-                aria-label="Connect Devices"
-                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 relative"
-                data-headlessui-state=""
-                title="Nuclear Connect (Switch Device / Remote Control)"
-                type="button"
-              >
-                <svg
-                  aria-hidden="true"
-                  class="lucide lucide-smartphone"
-                  fill="none"
-                  height="16"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  viewBox="0 0 24 24"
-                  width="16"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <rect
-                    height="20"
-                    rx="2"
-                    ry="2"
-                    width="14"
-                    x="5"
-                    y="2"
-                  />
-                  <path
-                    d="M12 18h.01"
-                  />
-                </svg>
-              </button>
-            </div>
-          </div>
+          />
           <button
             aria-label="Theme: system"
             aria-pressed="false"

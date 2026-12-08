@@ -24,11 +24,9 @@ import {
   type MobileLrcLine,
   type MobileLyricsResult,
 } from './mobileLyrics';
-import { initP2pSync } from './p2pSync';
 import { playbackManager } from './playback';
 import { playbackSettings } from './playbackSettings';
 import { syncAmbientSoundSpace, type AmbientSpace } from './soundSpaces';
-import { useSpotifyAccountSyncStore } from './spotifyAccountSync';
 import { hasFreshStream, streamingHost } from './streamingHost';
 import { candidatesForTrack } from './streamResolution/candidateSource';
 import { useWrappedStatsStore } from './wrappedStats';
@@ -58,7 +56,7 @@ export const getActiveLyricLine = (
 };
 
 export type NowPlayingTab = 'player' | 'lyrics' | 'dsp' | 'queue';
-export type DesktopHubTab = 'spotify' | 'offline' | 'wrapped' | 'p2p' | 'dsp';
+export type DesktopHubTab = 'offline' | 'wrapped' | 'dsp';
 export type DashboardShelfLayout = 'grid' | 'carousel';
 
 export const EQ_FREQUENCIES = [60, 230, 910, 3600, 14000] as const;
@@ -180,7 +178,7 @@ export const useMobileEnhancementsStore = create<MobileEnhancementsState>()(
       nowPlayingOpen: false,
       nowPlayingTab: 'player',
       desktopHubOpen: false,
-      desktopHubTab: 'spotify',
+      desktopHubTab: 'offline',
       desktopStreamPickerOpen: false,
       offlineDrawerOpen: false,
       mobileStreamPickerOpen: false,
@@ -1371,7 +1369,6 @@ export const initMobileEnhancements = () => {
   initialized = true;
 
   initAndroidMediaBridge();
-  initP2pSync();
   initKaraokeAi();
 
   if (typeof window !== 'undefined') {
@@ -1404,16 +1401,6 @@ export const initMobileEnhancements = () => {
       useQueueStore.getState().goToNext();
       toast.info('📳 Shake to skip!');
     };
-  }
-
-  // Auto-sync public Spotify account playlists shortly after launch
-  if (typeof window !== 'undefined') {
-    window.setTimeout(() => {
-      const sp = useSpotifyAccountSyncStore.getState();
-      if (sp.autoSyncOnLaunch && sp.accountInput.trim()) {
-        void sp.syncNow(true);
-      }
-    }, 3500);
   }
 
   let lastTrackItemId: string | undefined;

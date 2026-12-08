@@ -21,7 +21,6 @@ import { initMpdHandler } from './services/mpd';
 import { initPlaybackEventBridge } from './services/playbackEventBridge';
 import { hydratePluginsFromRegistry } from './services/plugins/pluginBootstrap';
 import { providersHost } from './services/providersHost';
-import { reportAnonymousUsage } from './services/telemetryService';
 import { getEffectiveDark } from './services/themePreference';
 import { ytdlpHost } from './services/ytdlpHost';
 import { initializeCustomWallpaperStore } from './stores/customWallpaperStore';
@@ -144,7 +143,6 @@ const startBackgroundTasks = () => {
     .getState()
     .checkForUpdate()
     .catch(() => {});
-  void reportAnonymousUsage().catch(() => {});
 };
 
 export const initPlayerApp = async (

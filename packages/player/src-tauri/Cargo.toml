@@ -81,5 +81,4 @@ tower = { version = "0.5", features = ["util"] }
 
 [features]
 default = []
-seed-user-data = []
 

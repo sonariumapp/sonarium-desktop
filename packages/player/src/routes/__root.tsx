@@ -241,7 +241,7 @@ const RootComponent = () => {
               <SidebarNavigationItem
                 icon={<SparklesIcon />}
                 label="Sonarium Hub"
-                onClick={() => openDesktopHub('spotify')}
+                onClick={() => openDesktopHub('offline')}
               />
               <SidebarNavigationItem
                 icon={<SlidersHorizontalIcon />}

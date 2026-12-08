@@ -19,7 +19,6 @@ import { useMobileEnhancementsStore } from '../services/mobileEnhancements';
 import { useLayoutStore } from '../stores/layoutStore';
 import { useQueueStore } from '../stores/queue/queueStore';
 import { isAndroidPhoneRuntime } from '../utils/runtime';
-import { ConnectDevicesButton } from './ConnectDevicesButton';
 import { ConnectedThemeController } from './ConnectedThemeController';
 import { JamQrCodeButton } from './JamQrCodeButton';
 import { SearchBox } from './SearchBox';
@@ -122,11 +121,7 @@ export const ConnectedTopBar: FC = () => {
             <JamQrCodeButton />
           </div>
         )}
-        {!isAndroid && (
-          <div className="hidden md:flex">
-            <ConnectDevicesButton />
-          </div>
-        )}
+        {!isAndroid && <div className="hidden md:flex"></div>}
         <ConnectedThemeController />
         <Button
           size="icon"

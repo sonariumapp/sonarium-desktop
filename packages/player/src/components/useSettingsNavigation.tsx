@@ -2,9 +2,7 @@ import {
   ActivityIcon,
   BlocksIcon,
   KeyboardIcon,
-  Link2Icon,
   PaletteIcon,
-  RefreshCwIcon,
   ScrollTextIcon,
   SparklesIcon,
 } from 'lucide-react';
@@ -23,8 +21,6 @@ import { Settings } from '../views/Settings/Settings';
 import { useSettingsGroups } from '../views/Settings/useSettingsGroups';
 import { Themes } from '../views/Themes/Themes';
 import { WhatsNew } from '../views/WhatsNew';
-import { P2pSyncPanel } from './P2pSyncPanel';
-import { SpotifyAccountSyncPanel } from './SpotifyAccountSyncPanel';
 
 const APP_TABS = [
   {
@@ -56,26 +52,6 @@ const APP_TABS = [
     labelKey: 'Library health',
     icon: <ActivityIcon />,
     view: <LibraryHealth />,
-  },
-  {
-    id: 'spotify-sync',
-    labelKey: 'Spotify Sync',
-    icon: <RefreshCwIcon />,
-    view: (
-      <div className="p-4">
-        <SpotifyAccountSyncPanel />
-      </div>
-    ),
-  },
-  {
-    id: 'p2p-sync',
-    labelKey: 'P2P Sync',
-    icon: <Link2Icon />,
-    view: (
-      <div className="p-4">
-        <P2pSyncPanel />
-      </div>
-    ),
   },
   {
     id: 'whats-new',

@@ -2,9 +2,9 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::BufReader;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
-use tauri::{command, AppHandle, Emitter, State};
+use tauri::{command, AppHandle, Emitter, Manager, State};
 use tokio_util::sync::CancellationToken;
 use zip::ZipArchive;
 
@@ -117,6 +117,54 @@ pub fn sha256_file(path: PathBuf) -> Result<String, String> {
         log::error!("sha256_file failed for {:?}: {}", path, e);
         e.to_string()
     })
+}
+
+
+/// Verify that `target` resolves strictly inside `base_dir` without `..`
+/// traversal or symlink escapes.
+pub(crate) fn is_path_within_base(base_dir: &Path, target: &Path) -> bool {
+    if target
+        .components()
+        .any(|c| matches!(c, Component::ParentDir))
+    {
+        return false;
+    }
+    let Ok(canon_base) = fs::canonicalize(base_dir) else {
+        return false;
+    };
+    let mut ancestor = target;
+    let mut suffix_parts: Vec<&std::ffi::OsStr> = Vec::new();
+    while !ancestor.exists() {
+        let Some(name) = ancestor.file_name() else {
+            return false;
+        };
+        suffix_parts.push(name);
+        let Some(parent) = ancestor.parent() else {
+            return false;
+        };
+        ancestor = parent;
+    }
+    let Ok(mut resolved) = fs::canonicalize(ancestor) else {
+        return false;
+    };
+    for part in suffix_parts.into_iter().rev() {
+        resolved.push(part);
+    }
+    resolved.starts_with(&canon_base)
+}
+
+fn ensure_within_app_data(app: &AppHandle, target: &Path) -> Result<(), String> {
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
+    let _ = fs::create_dir_all(&data_dir);
+    if is_path_within_base(&data_dir, target) {
+        Ok(())
+    } else {
+        log::warn!("Blocked write outside app data dir: {:?}", target);
+        Err("Refusing to write outside app data directory".to_string())
+    }
 }
 
 fn parse_total_from_content_range(header_val: &str) -> Option<u64> {
@@ -249,6 +297,7 @@ pub async fn download_file(
             None => (raw_str.to_string(), None),
         };
         let dest_path = Path::new(&dest_str);
+        ensure_within_app_data(app, dest_path)?;
 
         if cancel.is_some_and(|token| token.is_cancelled()) {
             return Err("download cancelled".into());
@@ -829,6 +878,17 @@ mod tests {
     use super::*;
 
     #[test]
+    #[test]
+    fn scoped_path_check_rejects_outside_and_traversal() {
+        let base = tempfile::tempdir().unwrap();
+        let inside = base.path().join("downloads").join("song.m4a");
+        assert!(is_path_within_base(base.path(), &inside));
+        let traversal = base.path().join("downloads").join("..").join("..").join("evil.sh");
+        assert!(!is_path_within_base(base.path(), &traversal));
+        let outside = std::env::temp_dir().join("outside-sonarium.bin");
+        assert!(!is_path_within_base(base.path(), &outside));
+    }
+
     fn only_official_release_urls_are_accepted_for_self_update() {
         assert!(is_official_release_url(
             "https://github.com/sonariumapp/sonarium-desktop/releases/download/v1.0.0/Sonarium.AppImage"

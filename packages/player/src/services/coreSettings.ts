@@ -357,15 +357,6 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     widget: { type: 'toggle' },
   },
   {
-    id: 'updates.anonymousStats',
-    title: 'preferences.updates.anonymousStats.title',
-    description: 'preferences.updates.anonymousStats.description',
-    category: 'updates',
-    kind: 'boolean',
-    default: false,
-    widget: { type: 'toggle' },
-  },
-  {
     id: 'plugins.autoUpdate',
     title: 'preferences.plugins.auto-update.title',
     description: 'preferences.plugins.auto-update.description',
