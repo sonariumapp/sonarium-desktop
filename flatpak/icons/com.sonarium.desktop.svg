@@ -1,11 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <defs>
-    <linearGradient id="face" x1="0" y1="12.5" x2="0" y2="111.5" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffacc1"/>
-      <stop offset="1" stop-color="#fc93ad"/>
-    </linearGradient>
-  </defs>
-  <path d="M 64.00,12.50 C 22.80,12.50 12.50,22.80 12.50,64.00 C 12.50,105.20 22.80,115.50 64.00,115.50 C 105.20,115.50 115.50,105.20 115.50,64.00 C 115.50,22.80 105.20,12.50 64.00,12.50 Z" fill="#d06481"/>
-  <path d="M 64.00,12.50 C 22.80,12.50 12.50,22.40 12.50,62.00 C 12.50,101.60 22.80,111.50 64.00,111.50 C 105.20,111.50 115.50,101.60 115.50,62.00 C 115.50,22.40 105.20,12.50 64.00,12.50 Z" fill="url(#face)"/>
-  <path transform="translate(12.500 10.500) scale(1.03000)" d="M 29.999997,23.599616 h 40 l -20,26.40039 h 40 l -20,26.40039 -20,-26.40039 -20,26.40039 L 9.9999971,50.000006 H 49.999997 Z" fill="#ffffff"/>
+<svg width="512" height="512" xmlns="http://www.w3.org/2000/svg">
+<rect width="512" height="512" rx="112" fill="#0e1626"/>
+<circle cx="256" cy="248" r="196" fill="none" stroke="#cfe6ff" stroke-width="5" opacity="0.42"/>
+<circle cx="256" cy="248" r="150" fill="none" stroke="#7de3ff" stroke-width="5" opacity="0.95"/>
+<path d="M 256 168
+ L 224 128
+ Q 214 148 208 172
+ Q 152 162 96 200
+ Q 72 220 76 236
+ Q 118 242 122 306
+ Q 142 296 166 306
+ Q 182 318 190 350
+ Q 224 340 246 368
+ Q 252 382 256 392
+ Q 262 380 268 366
+ Q 288 340 322 350
+ Q 330 316 346 306
+ Q 370 296 390 306
+ Q 394 242 436 236
+ Q 440 220 416 200
+ Q 360 162 304 172
+ Q 298 148 288 128 Z"
+ fill="#c0122f"/>
+<circle cx="226" cy="222" r="17" fill="#7de3ff"/>
+<circle cx="286" cy="222" r="17" fill="#7de3ff"/>
+<path d="M 256 250 L 243 276 L 269 276 Z" fill="#0a0f1c"/>
 </svg>

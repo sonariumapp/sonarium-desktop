@@ -1,25 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <radialGradient id="discBg" cx="50%" cy="45%" r="52%">
-      <stop offset="0%" stop-color="#17243d"/>
-      <stop offset="70%" stop-color="#0d1525"/>
-      <stop offset="100%" stop-color="#070c16"/>
-    </radialGradient>
-    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#6b778c"/>
-      <stop offset="50%" stop-color="#2a3240"/>
-      <stop offset="100%" stop-color="#5a6578"/>
-    </linearGradient>
-    <linearGradient id="batGrad" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#e11d48"/>
-      <stop offset="100%" stop-color="#a80f2a"/>
-    </linearGradient>
-  </defs>
-  <circle cx="256" cy="256" r="244" fill="url(#discBg)" stroke="url(#rimGrad)" stroke-width="14"/>
-  <circle cx="256" cy="256" r="204" fill="none" stroke="#7de3ff" stroke-width="6" stroke-dasharray="180 65 180 65" opacity="0.55"/>
-  <circle cx="256" cy="256" r="168" fill="none" stroke="#7de3ff" stroke-width="6" stroke-dasharray="150 55 150 55" opacity="0.85"/>
-  <circle cx="256" cy="256" r="134" fill="none" stroke="#cfe6ff" stroke-width="4" opacity="0.35"/>
-  <path d="M 256 176 L 228 144 L 222 184 L 180 176 L 96 196 L 140 246 L 154 294 L 194 282 L 224 312 L 256 356 L 288 312 L 318 282 L 358 294 L 372 246 L 416 196 L 332 176 L 290 184 L 284 144 Z" fill="url(#batGrad)"/>
-  <polygon points="228,216 248,224 234,232" fill="#7de3ff"/>
-  <polygon points="284,216 264,224 278,232" fill="#7de3ff"/>
+<svg width="512" height="512" xmlns="http://www.w3.org/2000/svg">
+<rect width="512" height="512" rx="112" fill="#0e1626"/>
+<circle cx="256" cy="248" r="196" fill="none" stroke="#cfe6ff" stroke-width="5" opacity="0.42"/>
+<circle cx="256" cy="248" r="150" fill="none" stroke="#7de3ff" stroke-width="5" opacity="0.95"/>
+<path d="M 256 168
+ L 224 128
+ Q 214 148 208 172
+ Q 152 162 96 200
+ Q 72 220 76 236
+ Q 118 242 122 306
+ Q 142 296 166 306
+ Q 182 318 190 350
+ Q 224 340 246 368
+ Q 252 382 256 392
+ Q 262 380 268 366
+ Q 288 340 322 350
+ Q 330 316 346 306
+ Q 370 296 390 306
+ Q 394 242 436 236
+ Q 440 220 416 200
+ Q 360 162 304 172
+ Q 298 148 288 128 Z"
+ fill="#c0122f"/>
+<circle cx="226" cy="222" r="17" fill="#7de3ff"/>
+<circle cx="286" cy="222" r="17" fill="#7de3ff"/>
+<path d="M 256 250 L 243 276 L 269 276 Z" fill="#0a0f1c"/>
 </svg>
