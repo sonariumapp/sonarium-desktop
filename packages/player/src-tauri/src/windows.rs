@@ -13,7 +13,9 @@ pub struct WindowOptions(WindowConfig);
 
 impl specta::Type for WindowOptions {
     fn definition(_: &mut Types) -> DataType {
-        DataType::Reference(specta_typescript::define("WindowOptions"))
+        // The plugin SDK owns the structural window options type; a plain map
+        // keeps the binding free of a Tauri type the frontend does not import.
+        DataType::Reference(specta_typescript::define("Record<string, unknown>"))
     }
 }
 
@@ -64,6 +66,21 @@ pub fn build_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     Ok(main)
 }
 
+/// Applies the runtime identity of the main window, using the icon Tauri
+/// embedded from the bundle configuration.
+pub fn apply_main_window_identity(app: &AppHandle) {
+    let Some(main) = app.get_webview_window("main") else {
+        log::warn!("main window not found, skipping its icon");
+        return;
+    };
+
+    if let Some(icon) = app.default_window_icon().cloned() {
+        if let Err(err) = main.set_icon(icon) {
+            log::warn!("failed to set the main window icon: {err}");
+        }
+    }
+}
+
 #[cfg(desktop)]
 mod child_windows {
     use tauri::{
@@ -84,6 +101,15 @@ mod child_windows {
             .on_page_load(|main, payload| {
                 if payload.event() == PageLoadEvent::Started {
                     close_child_windows(main.app_handle());
+                }
+                if payload.event() == PageLoadEvent::Finished && !main.is_visible().unwrap_or(false)
+                {
+                    // The window starts hidden so opening it does not flash an
+                    // empty webview. Show it once the page has loaded even if
+                    // the frontend never asks for it itself.
+                    if let Err(err) = main.show() {
+                        log::warn!("failed to show the main window: {err}");
+                    }
                 }
             })
     }

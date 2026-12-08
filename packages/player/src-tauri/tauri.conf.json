@@ -13,17 +13,19 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "Sonarium",
         "width": 1280,
         "height": 720,
         "maximized": true,
         "resizable": true,
         "fullscreen": false,
-        "visible": false
+        "visible": false,
+        "create": false
       }
     ],
     "security": {
-      "csp": "default-src 'self' tauri: asset: http://asset.localhost; script-src 'self' 'unsafe-inline' 'unsafe-eval' tauri:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http: tauri: asset: http://asset.localhost; media-src 'self' data: blob: https: http: tauri: asset: http://asset.localhost http://127.0.0.1:*; connect-src 'self' tauri: ipc: http://ipc.localhost https: ws: wss: http://127.0.0.1:* http://localhost:*; font-src 'self' data: https:; frame-src https: blob:; object-src 'none'; base-uri 'self'"
+      "csp": "default-src 'self' tauri: asset: http://asset.localhost http://localhost:* http://127.0.0.1:*; script-src 'self' 'unsafe-inline' 'unsafe-eval' tauri: http://localhost:* http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http: tauri: asset: http://asset.localhost; media-src 'self' data: blob: https: http: tauri: asset: http://asset.localhost http://127.0.0.1:*; connect-src 'self' tauri: ipc: http://ipc.localhost https: ws: wss: http://127.0.0.1:* http://localhost:*; font-src 'self' data: https:; frame-src https: blob:; object-src 'none'; base-uri 'self'"
     }
   },
   "bundle": {
@@ -36,6 +38,9 @@
     "createUpdaterArtifacts": false,
     "targets": "all",
     "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
       "icons/icon.png",
       "icons/icon.icns",
       "icons/icon.ico"

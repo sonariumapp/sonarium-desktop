@@ -18,6 +18,8 @@ mod setup;
 pub mod stream_server;
 #[cfg(windows)]
 mod win_mixer;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod windows;
 pub mod ytdlp;
 pub mod ytdlp_setup;
 pub mod ytdlp_verify;
@@ -41,52 +43,68 @@ fn typescript_export_config() -> specta_typescript::Typescript {
     specta_typescript::Typescript::default().header("/* eslint-disable */")
 }
 
+macro_rules! specta_commands {
+    ($($module:ident :: $command:ident),* $(,)?) => {
+        tauri_specta::collect_commands![
+            commands::is_flatpak,
+            commands::copy_dir_recursive,
+            commands::extract_zip,
+            commands::download_file,
+            commands::cancel_download,
+            commands::self_update_appimage,
+            commands::relaunch_appimage,
+            commands::get_runtime_platform,
+            commands::self_update_windows,
+            commands::self_update_macos,
+            commands::sha256_file,
+            http::http_fetch,
+            ytdlp::ytdlp_search,
+            ytdlp::ytdlp_get_stream,
+            ytdlp::ytdlp_get_playlist,
+            logging::get_startup_logs,
+            http_api::http_api_start,
+            http_api::http_api_stop,
+            http_api::http_api_clear_tokens,
+            mpd::mpd_start,
+            mpd::mpd_stop,
+            stream_server::stream_server_port,
+            karaoke_ai::karaoke_ai_status,
+            karaoke_ai::karaoke_ai_ensure_ready,
+            karaoke_ai::karaoke_ai_separate_track,
+            karaoke_ai::karaoke_ai_cancel,
+            karaoke_ai::karaoke_ai_clear_cache,
+            ytdlp_setup::ytdlp_ensure_installed,
+            discord::discord_connect,
+            discord::discord_disconnect,
+            discord::discord_set_activity,
+            discord::discord_clear_activity,
+            bridge::bridge_respond,
+            bridge::bridge_notify,
+            history::commands::history_record_event,
+            history::commands::history_fetch,
+            history::commands::history_delete_range,
+            history::commands::history_hourly_listening_time,
+            history::commands::history_daily_listening_time,
+            history::commands::history_first_play_at,
+            history::commands::history_top_artists,
+            history::commands::history_top_albums,
+            history::commands::history_top_tracks
+            $(, $module::$command)*
+        ]
+    };
+}
+
 fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
-    tauri_specta::Builder::<tauri::Wry>::new().commands(tauri_specta::collect_commands![
-        commands::is_flatpak,
-        commands::copy_dir_recursive,
-        commands::extract_zip,
-        commands::download_file,
-        commands::cancel_download,
-        commands::self_update_appimage,
-        commands::relaunch_appimage,
-        commands::get_runtime_platform,
-        commands::self_update_windows,
-        commands::self_update_macos,
-        commands::sha256_file,
-        http::http_fetch,
-        ytdlp::ytdlp_search,
-        ytdlp::ytdlp_get_stream,
-        ytdlp::ytdlp_get_playlist,
-        logging::get_startup_logs,
-        http_api::http_api_start,
-        http_api::http_api_stop,
-        http_api::http_api_clear_tokens,
-        mpd::mpd_start,
-        mpd::mpd_stop,
-        stream_server::stream_server_port,
-        karaoke_ai::karaoke_ai_status,
-        karaoke_ai::karaoke_ai_ensure_ready,
-        karaoke_ai::karaoke_ai_separate_track,
-        karaoke_ai::karaoke_ai_cancel,
-        karaoke_ai::karaoke_ai_clear_cache,
-        ytdlp_setup::ytdlp_ensure_installed,
-        discord::discord_connect,
-        discord::discord_disconnect,
-        discord::discord_set_activity,
-        discord::discord_clear_activity,
-        bridge::bridge_respond,
-        bridge::bridge_notify,
-        history::commands::history_record_event,
-        history::commands::history_fetch,
-        history::commands::history_delete_range,
-        history::commands::history_hourly_listening_time,
-        history::commands::history_daily_listening_time,
-        history::commands::history_first_play_at,
-        history::commands::history_top_artists,
-        history::commands::history_top_albums,
-        history::commands::history_top_tracks
-    ])
+    // `windows` is desktop-only, so its commands are appended only there.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = tauri_specta::Builder::<tauri::Wry>::new().commands(specta_commands!(
+        windows::windows_prepare,
+        windows::windows_close
+    ));
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    let builder = tauri_specta::Builder::<tauri::Wry>::new().commands(specta_commands!());
+
+    builder
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -134,6 +152,7 @@ pub fn run() {
     {
         builder = builder.plugin(
             tauri_plugin_window_state::Builder::default()
+                .with_filter(|label| label == "main")
                 .with_state_flags(
                     tauri_plugin_window_state::StateFlags::all()
                         .difference(tauri_plugin_window_state::StateFlags::VISIBLE),
@@ -148,11 +167,23 @@ pub fn run() {
         }
     }
 
-    builder
+    let builder = builder
         .invoke_handler(specta_builder.invoke_handler())
         .manage(profile::DefaultIdentifier(default_identifier))
-        .manage(commands::DownloadRegistry::default())
+        .manage(commands::DownloadRegistry::default());
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = builder.manage(windows::WaitingWindow::default());
+
+    builder
         .setup(move |app| {
+            // The main window is created by us (`create: false` in the config) so
+            // the child-window handlers for the window API are attached to it.
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            {
+                windows::build_main_window(app.handle())?;
+                windows::apply_main_window_identity(app.handle());
+            }
             if let Some(name) = &profile {
                 log::info!("Using profile {name}");
             }

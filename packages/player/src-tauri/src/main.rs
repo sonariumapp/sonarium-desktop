@@ -17,9 +17,28 @@ fn main() {
     apply_linux_workarounds();
 
     #[cfg(target_os = "linux")]
+    set_desktop_identity();
+
+    #[cfg(target_os = "linux")]
     set_audio_stream_identity();
 
     app_lib::run();
+}
+
+// The Wayland app id and the X11 WM_CLASS are how the shell and the taskbar
+// associate a window with its desktop entry. Both come from GTK/GLib process
+// state, so they must be set before GTK starts. The values match the desktop
+// entry shipped as com.sonarium.desktop.
+#[cfg(target_os = "linux")]
+fn set_desktop_identity() {
+    glib::set_prgname(Some("com.sonarium.desktop"));
+
+    // X11 WM_CLASS class, matched against StartupWMClass in the desktop entry.
+    // The safe gdk wrapper asserts that GDK is already initialized, and this
+    // runs before gtk::init, so call the FFI directly.
+    unsafe {
+        gtk::gdk::ffi::gdk_set_program_class(b"Sonarium\0".as_ptr().cast());
+    }
 }
 
 #[cfg(target_os = "linux")]
