@@ -8,7 +8,6 @@ pub mod http;
 pub mod http_api;
 pub mod karaoke_ai;
 pub mod logging;
-pub mod mcp;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod media_controls;
 pub mod mpd;
@@ -61,8 +60,6 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         ytdlp::ytdlp_get_stream,
         ytdlp::ytdlp_get_playlist,
         logging::get_startup_logs,
-        mcp::mcp_start,
-        mcp::mcp_stop,
         http_api::http_api_start,
         http_api::http_api_stop,
         http_api::http_api_clear_tokens,
@@ -225,7 +222,6 @@ pub fn run() {
             bridge::init_bridge(app.handle().clone());
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             media_controls::init_media_controls(app.handle().clone());
-            mcp::init_mcp(app.handle().clone());
             mpd::init_mpd(app.handle().clone());
             http_api::init_http_api(app.handle().clone());
             stream_server::init_stream_server(app.handle().clone());
