@@ -6,7 +6,6 @@ import {
   Dices,
   Disc,
   Download,
-  FolderDown,
   Heart,
   Loader2,
   MicVocal,
@@ -23,15 +22,12 @@ import {
   SkipForward,
   Sparkles,
   Trash2,
-  Trophy,
-  Upload,
-  X,
   Zap,
 } from 'lucide-react';
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
-import { pickArtwork, type RepeatMode, type Track } from '@nuclearplayer/model';
+import { pickArtwork, type RepeatMode } from '@nuclearplayer/model';
 import { MarqueeText } from '@nuclearplayer/ui';
 
 import { useCoreSetting } from '../hooks/useCoreSetting';
@@ -42,30 +38,19 @@ import { spinForgottenGem } from '../services/endlessRadio';
 import {
   shuffleRemainingQueue,
   useMobileEnhancementsStore,
-  type DesktopHubTab,
 } from '../services/mobileEnhancements';
 import { playbackManager } from '../services/playback';
 import { shareTrack } from '../services/shareService';
 import { resolveAllProviderCandidates } from '../services/streamingHost';
 import { isOfflineBypassed } from '../services/streamResolution/offlineBypass';
-import {
-  shareTrackVibeCard,
-  shareWrappedCard,
-} from '../services/vibeCardGenerator';
-import {
-  computeListeningPersona,
-  computeListeningStreak,
-  useWrappedStatsStore,
-} from '../services/wrappedStats';
+import { shareTrackVibeCard } from '../services/vibeCardGenerator';
 import { useCustomWallpaperStore } from '../stores/customWallpaperStore';
 import { getTrackDownloadKey, useDownloadStore } from '../stores/downloadStore';
-import { usePlaylistStore } from '../stores/playlistStore';
 import { useQueueStore } from '../stores/queue/queueStore';
 import { useSoundStore } from '../stores/soundStore';
 import { AudioDspPanel } from './AudioDspPanel';
 import { BeatVisualizer } from './BeatVisualizer';
 import { ConnectedStreamVerification } from './ConnectedStreamVerification';
-import { CustomWallpaperSection } from './CustomWallpaperSection';
 
 const formatSeconds = (sec: number): string => {
   if (!Number.isFinite(sec) || sec < 0) {
@@ -77,13 +62,7 @@ const formatSeconds = (sec: number): string => {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 };
 
-const HUB_TABS: Array<{ id: DesktopHubTab; label: string }> = [
-  { id: 'offline', label: 'Offline & Tools' },
-  { id: 'wrapped', label: 'Wrapped' },
-  { id: 'dsp', label: 'Audio DSP' },
-];
-
-export const DesktopEnhancementsShell: FC = () => {
+export const DesktopNowPlayingOverlay: FC = () => {
   const currentItem = useCurrentQueueItem();
   const { items: queueItems, currentIndex } = useQueue();
   const goToNext = useQueueStore((s) => s.goToNext);
@@ -98,12 +77,6 @@ export const DesktopEnhancementsShell: FC = () => {
     useCoreSetting<boolean>('playback.shuffle');
   const [repeatMode, setRepeatMode] =
     useCoreSetting<RepeatMode>('playback.repeat');
-  const [autoDownloadPlayed, setAutoDownloadPlayed] = useCoreSetting<boolean>(
-    'playback.autoDownloadPlayed',
-  );
-  const [exportDownloadsToPublic, setExportDownloadsToPublic] =
-    useCoreSetting<boolean>('playback.exportDownloadsToPublicFolder');
-
   const trackActions = useTrackActions();
   const customWallpaper = useCustomWallpaperStore();
   const downloadedItems = useDownloadStore((s) => s.items);
@@ -111,18 +84,14 @@ export const DesktopEnhancementsShell: FC = () => {
   const downloadTrack = useDownloadStore((s) => s.downloadTrack);
   const downloadTracks = useDownloadStore((s) => s.downloadTracks);
   const removeDownload = useDownloadStore((s) => s.removeDownload);
-  const clearAllDownloads = useDownloadStore((s) => s.clearAllDownloads);
 
   const {
     nowPlayingOpen,
     nowPlayingTab,
-    desktopHubOpen,
-    desktopHubTab,
     desktopStreamPickerOpen,
     sleepEndAt,
     oledBlackMode,
     sponsorBlockEnabled,
-    preResolveEnabled,
     playbackSpeed,
     preservePitch,
     dominantColor,
@@ -137,21 +106,14 @@ export const DesktopEnhancementsShell: FC = () => {
     karaokeEnabled,
     setNowPlayingOpen,
     setNowPlayingTab,
-    setDesktopHubOpen,
-    openDesktopHub,
     setDesktopStreamPickerOpen,
     cycleSleepTimer,
-    setOledBlackMode,
-    setSponsorBlockEnabled,
-    setPreResolveEnabled,
     setLoopA,
     setLoopB,
     clearLoop,
     setTrackBookmark,
     setKaraokeEnabled,
   } = useMobileEnhancementsStore();
-
-  const wrappedStats = useWrappedStatsStore();
 
   const [searchingAllStreams, setSearchingAllStreams] = useState(false);
   const [vinylMode, setVinylMode] = useState(false);
@@ -160,8 +122,6 @@ export const DesktopEnhancementsShell: FC = () => {
   const [sleepRemainingMin, setSleepRemainingMin] = useState<number | null>(
     null,
   );
-  const localAudioInputRef = useRef<HTMLInputElement | null>(null);
-  const backupInputRef = useRef<HTMLInputElement | null>(null);
   const activeLyricRef = useRef<HTMLButtonElement | null>(null);
   const lastArtClickRef = useRef<number>(0);
   const autoSearchedStreamItemRef = useRef<string | null>(null);
@@ -226,17 +186,13 @@ export const DesktopEnhancementsShell: FC = () => {
         setDesktopStreamPickerOpen(false);
       } else if (nowPlayingOpen) {
         setNowPlayingOpen(false);
-      } else if (desktopHubOpen) {
-        setDesktopHubOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    desktopHubOpen,
     desktopStreamPickerOpen,
     nowPlayingOpen,
-    setDesktopHubOpen,
     setDesktopStreamPickerOpen,
     setNowPlayingOpen,
   ]);
@@ -307,96 +263,6 @@ export const DesktopEnhancementsShell: FC = () => {
     }
   }, [desktopStreamPickerOpen, currentItem?.id]);
 
-  const handleLocalAudioFiles = (files: FileList | null) => {
-    if (!files || files.length === 0) {
-      return;
-    }
-    const localTracks: Track[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const blobUrl = URL.createObjectURL(file);
-      const baseName = file.name.replace(/\.[^.]+$/, '');
-      const [artistPart, titlePart] = baseName.includes(' - ')
-        ? baseName.split(' - ', 2)
-        : ['Local Audio', baseName];
-      localTracks.push({
-        title: titlePart.trim(),
-        artists: [
-          {
-            name: artistPart.trim(),
-            roles: [],
-            source: { provider: 'local', id: `local-artist-${i}` },
-          },
-        ],
-        source: { provider: 'local', id: blobUrl },
-        streamCandidates: [
-          {
-            id: blobUrl,
-            title: titlePart.trim(),
-            failed: false,
-            lastResolvedAtIso: new Date(Date.now() + 86400000).toISOString(),
-            source: { provider: 'local', id: blobUrl },
-            stream: {
-              url: blobUrl,
-              protocol: 'http',
-              source: { provider: 'local', id: blobUrl },
-            },
-          },
-        ],
-      });
-    }
-    useQueueStore.getState().addToQueue(localTracks);
-    playbackManager.play();
-    toast.success(`Added ${localTracks.length} local audio file(s) to queue`);
-  };
-
-  const handleExportBackup = () => {
-    try {
-      const playlistState = usePlaylistStore.getState();
-      const backup = {
-        exportedAt: new Date().toISOString(),
-        playlistsIndex: playlistState.index,
-        playlists: Array.from(playlistState.playlists.entries()),
-        queue: useQueueStore.getState().items,
-      };
-      const blob = new Blob([JSON.stringify(backup, null, 2)], {
-        type: 'application/json',
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `nuclear-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast.success('Exported Nuclear backup JSON');
-    } catch {
-      toast.error('Failed to export backup');
-    }
-  };
-
-  const handleImportBackup = async (file: File | undefined) => {
-    if (!file) {
-      return;
-    }
-    try {
-      const text = await file.text();
-      const json = JSON.parse(text);
-      if (Array.isArray(json.queue) && json.queue.length > 0) {
-        const tracks = json.queue.map((i: { track?: Track }) => i.track ?? i);
-        useQueueStore.getState().addToQueue(tracks);
-        toast.success(`Imported ${tracks.length} tracks from backup`);
-      } else if (Array.isArray(json.items)) {
-        const tracks = json.items.map((i: { track?: Track }) => i.track ?? i);
-        useQueueStore.getState().addToQueue(tracks);
-        toast.success(`Imported ${tracks.length} tracks into queue`);
-      } else {
-        toast.info('Backup file read');
-      }
-    } catch {
-      toast.error('Invalid backup JSON file');
-    }
-  };
-
   const handleArtDoubleClick = () => {
     const now = Date.now();
     if (now - lastArtClickRef.current < 320 && track) {
@@ -418,381 +284,6 @@ export const DesktopEnhancementsShell: FC = () => {
 
   return (
     <>
-      <input
-        ref={localAudioInputRef}
-        type="file"
-        accept="audio/*,.mp3,.flac,.m4a,.wav,.ogg"
-        multiple
-        className="hidden"
-        onChange={(e) => handleLocalAudioFiles(e.target.files)}
-      />
-      <input
-        ref={backupInputRef}
-        type="file"
-        accept=".json,application/json"
-        className="hidden"
-        onChange={(e) => void handleImportBackup(e.target.files?.[0])}
-      />
-
-      {/* Desktop Nuclear Hub Modal */}
-      {desktopHubOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-6 backdrop-blur-xs"
-          onClick={() => setDesktopHubOpen(false)}
-        >
-          <div
-            data-testid="desktop-hub-modal"
-            className="border-border bg-background text-foreground flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border shadow-2xl"
-            style={{
-              backgroundColor: oledBlackMode ? '#000000' : 'var(--background)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="border-border flex items-center justify-between border-b px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <Sparkles size={19} />
-                <span className="text-base font-extrabold">Sonarium Hub</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDesktopHubOpen(false)}
-                  className="border-border rounded-md border p-1.5 opacity-80 hover:opacity-100"
-                  aria-label="Close Sonarium Hub"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-            </div>
-
-            <div className="border-border/60 grid grid-cols-5 gap-1.5 border-b px-4 py-2.5 text-xs font-bold">
-              {HUB_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => openDesktopHub(tab.id)}
-                  className={`rounded-lg py-1.5 transition ${
-                    desktopHubTab === tab.id
-                      ? 'bg-primary text-primary-foreground shadow'
-                      : 'bg-muted/60 opacity-75 hover:opacity-100'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex-1 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.22)_transparent] overflow-y-auto p-5">
-              {desktopHubTab === 'dsp' && (
-                <AudioDspPanel showMobileOnlyControls={false} />
-              )}
-
-              {desktopHubTab === 'wrapped' &&
-                (() => {
-                  const persona = computeListeningPersona(
-                    wrappedStats.hourBuckets,
-                  );
-                  const streak = computeListeningStreak(
-                    wrappedStats.activeDays,
-                  );
-                  const mins = Math.round(wrappedStats.totalSeconds / 60);
-                  const topArtists = Object.values(wrappedStats.artistStats)
-                    .sort((a, b) => b.seconds - a.seconds || b.plays - a.plays)
-                    .slice(0, 5);
-                  const topTracks = Object.values(wrappedStats.trackStats)
-                    .sort((a, b) => b.seconds - a.seconds || b.plays - a.plays)
-                    .slice(0, 5);
-
-                  return (
-                    <div className="space-y-4">
-                      <div
-                        className="rounded-2xl border border-white/15 p-5 text-center text-white shadow-xl"
-                        style={{
-                          backgroundImage: `linear-gradient(135deg, ${dominantColor}, #141024 85%)`,
-                          backgroundColor: '#141024',
-                        }}
-                      >
-                        <div className="text-4xl">{persona.emoji}</div>
-                        <div className="mt-1 text-xl font-extrabold">
-                          {persona.title}
-                        </div>
-                        <div className="mt-0.5 text-xs opacity-80">
-                          {persona.subtitle}
-                        </div>
-                        <div className="mt-4 grid grid-cols-3 gap-2">
-                          <div className="rounded-xl bg-black/30 p-2.5">
-                            <div className="text-lg font-extrabold">{mins}</div>
-                            <div className="text-[10px] opacity-75">
-                              MINUTES
-                            </div>
-                          </div>
-                          <div className="rounded-xl bg-black/30 p-2.5">
-                            <div className="text-lg font-extrabold">
-                              {wrappedStats.totalPlays}
-                            </div>
-                            <div className="text-[10px] opacity-75">PLAYS</div>
-                          </div>
-                          <div className="rounded-xl bg-black/30 p-2.5">
-                            <div className="text-lg font-extrabold">
-                              {streak}d 🔥
-                            </div>
-                            <div className="text-[10px] opacity-75">STREAK</div>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => shareWrappedCard(dominantColor)}
-                          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-extrabold text-black shadow transition hover:scale-105"
-                        >
-                          <Share2 size={14} /> Share Wrapped Card
-                        </button>
-                      </div>
-
-                      <div className="border-border space-y-2 rounded-xl border p-3">
-                        <div className="flex items-center gap-1.5 text-xs font-extrabold">
-                          <Trophy size={14} /> Top Artists
-                        </div>
-                        {topArtists.length === 0 ? (
-                          <div className="py-3 text-center text-xs opacity-60">
-                            Play some songs to build your on-device Wrapped!
-                          </div>
-                        ) : (
-                          topArtists.map((artist, idx) => (
-                            <div
-                              key={artist.name}
-                              className="flex items-center justify-between rounded-lg bg-black/15 px-3 py-2 text-xs"
-                            >
-                              <span className="truncate font-bold">
-                                {idx + 1}. {artist.name}
-                              </span>
-                              <span className="shrink-0 font-mono text-[11px] opacity-75">
-                                {artist.plays} plays •{' '}
-                                {Math.max(1, Math.round(artist.seconds / 60))}m
-                              </span>
-                            </div>
-                          ))
-                        )}
-                      </div>
-
-                      {topTracks.length > 0 && (
-                        <div className="border-border space-y-2 rounded-xl border p-3">
-                          <div className="text-xs font-extrabold">
-                            🎵 Most Played Tracks
-                          </div>
-                          {topTracks.map((t, idx) => (
-                            <div
-                              key={t.key}
-                              className="flex items-center justify-between rounded-lg bg-black/15 px-3 py-2 text-xs"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="truncate font-bold">
-                                  {idx + 1}. {t.title}
-                                </div>
-                                <div className="truncate text-[11px] opacity-70">
-                                  {t.artist}
-                                </div>
-                              </div>
-                              <span className="ml-2 shrink-0 font-mono text-[11px] opacity-75">
-                                {t.plays}×
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-
-              {desktopHubTab === 'offline' && (
-                <div className="space-y-4">
-                  <button
-                    type="button"
-                    className="bg-primary text-primary-foreground flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-extrabold shadow transition hover:opacity-95"
-                    onClick={() => {
-                      void spinForgottenGem().then((picked) => {
-                        if (picked) {
-                          setDesktopHubOpen(false);
-                        }
-                      });
-                    }}
-                  >
-                    <Dices size={16} />
-                    <span>🎲 Spin Forgotten Gem Roulette</span>
-                  </button>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      className="border-border surface-card flex items-center justify-center gap-2 rounded-lg border p-2.5 text-xs font-bold hover:opacity-90"
-                      onClick={() => localAudioInputRef.current?.click()}
-                    >
-                      <Disc size={16} />
-                      <span>Play Local Audio Files</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="border-border surface-card flex items-center justify-center gap-2 rounded-lg border p-2.5 text-xs font-bold hover:opacity-90"
-                      onClick={() =>
-                        void downloadTracks(queueItems.map((i) => i.track))
-                      }
-                    >
-                      <Download size={16} />
-                      <span>Download Full Queue</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="border-border surface-card flex items-center justify-center gap-2 rounded-lg border p-2.5 text-xs font-bold hover:opacity-90"
-                      onClick={handleExportBackup}
-                    >
-                      <FolderDown size={16} />
-                      <span>Export Backup JSON</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="border-border surface-card flex items-center justify-center gap-2 rounded-lg border p-2.5 text-xs font-bold hover:opacity-90"
-                      onClick={() => backupInputRef.current?.click()}
-                    >
-                      <Upload size={16} />
-                      <span>Import Backup JSON</span>
-                    </button>
-                  </div>
-
-                  <div className="border-border space-y-2 rounded-lg border p-3">
-                    <label className="flex items-center justify-between text-xs font-semibold">
-                      <span>
-                        ⚡ Smart Stream Pre-Resolving (0ms track transitions)
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={preResolveEnabled}
-                        onChange={(e) => setPreResolveEnabled(e.target.checked)}
-                      />
-                    </label>
-                    <label className="flex items-center justify-between text-xs font-semibold">
-                      <span>
-                        📥 Auto-download played songs (off by default to save
-                        space)
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(autoDownloadPlayed)}
-                        onChange={(e) =>
-                          void setAutoDownloadPlayed(e.target.checked)
-                        }
-                      />
-                    </label>
-                    <label className="flex items-center justify-between text-xs font-semibold">
-                      <span>📂 Export copy to Downloads/Nuclear folder</span>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(exportDownloadsToPublic)}
-                        onChange={(e) =>
-                          void setExportDownloadsToPublic(e.target.checked)
-                        }
-                      />
-                    </label>
-                    <label className="flex items-center justify-between text-xs font-semibold">
-                      <span>
-                        ⏭ SponsorBlock (auto-skip non-music intros/outros)
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={sponsorBlockEnabled}
-                        onChange={(e) =>
-                          setSponsorBlockEnabled(e.target.checked)
-                        }
-                      />
-                    </label>
-                    <label className="flex items-center justify-between text-xs font-semibold">
-                      <span>🌑 True OLED Black Mode (#000000 AMOLED)</span>
-                      <input
-                        type="checkbox"
-                        checked={oledBlackMode}
-                        onChange={(e) => setOledBlackMode(e.target.checked)}
-                      />
-                    </label>
-                  </div>
-
-                  <CustomWallpaperSection compact />
-
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-bold">
-                        Downloaded Songs ({Object.keys(downloadedItems).length})
-                      </h3>
-                      {Object.keys(downloadedItems).length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => void clearAllDownloads()}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-[11px] font-bold text-rose-400"
-                        >
-                          <Trash2 size={12} /> Clear All
-                        </button>
-                      )}
-                    </div>
-                    {Object.values(downloadedItems).length === 0 ? (
-                      <div className="border-border rounded-lg border p-6 text-center text-xs opacity-70">
-                        No offline songs downloaded yet. Use the Download button
-                        in the player bar or any playlist to save tracks
-                        offline.
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        {Object.values(downloadedItems).map((item) => {
-                          const synthTrack: Track = {
-                            title: item.title,
-                            artists: [
-                              {
-                                name: item.artist,
-                                roles: [],
-                                source: { provider: 'offline', id: item.key },
-                              },
-                            ],
-                            durationMs: item.durationMs,
-                            source: { provider: 'offline', id: item.key },
-                          };
-                          return (
-                            <div
-                              key={item.key}
-                              className="border-border flex items-center justify-between rounded-lg border px-3 py-2"
-                            >
-                              <button
-                                type="button"
-                                className="min-w-0 flex-1 text-left"
-                                onClick={() => {
-                                  playbackManager.playTracks([synthTrack]);
-                                  setDesktopHubOpen(false);
-                                }}
-                              >
-                                <div className="truncate text-xs font-bold">
-                                  {item.title}
-                                </div>
-                                <div className="truncate text-[11px] opacity-70">
-                                  {item.artist} •{' '}
-                                  {item.container?.toUpperCase()}
-                                </div>
-                              </button>
-                              <button
-                                type="button"
-                                className="p-1.5 opacity-70 hover:opacity-100"
-                                onClick={() => void removeDownload(synthTrack)}
-                                aria-label="Remove download"
-                              >
-                                <Trash2 size={15} />
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Desktop Immersive Expanded Now Playing Overlay */}
       {nowPlayingOpen && (
         <div

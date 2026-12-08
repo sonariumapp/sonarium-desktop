@@ -55,7 +55,6 @@ export const getActiveLyricLine = (
 };
 
 export type NowPlayingTab = 'player' | 'lyrics' | 'dsp' | 'queue';
-export type DesktopHubTab = 'offline' | 'wrapped' | 'dsp';
 export type DashboardShelfLayout = 'grid' | 'carousel';
 
 export const EQ_FREQUENCIES = [60, 230, 910, 3600, 14000] as const;
@@ -85,8 +84,6 @@ export const shuffleRemainingQueue = (): void => {
 type MobileEnhancementsState = {
   nowPlayingOpen: boolean;
   nowPlayingTab: NowPlayingTab;
-  desktopHubOpen: boolean;
-  desktopHubTab: DesktopHubTab;
   desktopStreamPickerOpen: boolean;
   // Android shell overlays; not persisted so back/navigation state is fresh
   offlineDrawerOpen: boolean;
@@ -130,8 +127,6 @@ type MobileEnhancementsState = {
 
   setNowPlayingOpen: (open: boolean) => void;
   setNowPlayingTab: (tab: NowPlayingTab) => void;
-  setDesktopHubOpen: (open: boolean) => void;
-  openDesktopHub: (tab?: DesktopHubTab) => void;
   setDesktopStreamPickerOpen: (open: boolean) => void;
   setOfflineDrawerOpen: (open: boolean) => void;
   setMobileStreamPickerOpen: (open: boolean) => void;
@@ -176,8 +171,6 @@ export const useMobileEnhancementsStore = create<MobileEnhancementsState>()(
     (set, get) => ({
       nowPlayingOpen: false,
       nowPlayingTab: 'player',
-      desktopHubOpen: false,
-      desktopHubTab: 'offline',
       desktopStreamPickerOpen: false,
       offlineDrawerOpen: false,
       mobileStreamPickerOpen: false,
@@ -220,12 +213,6 @@ export const useMobileEnhancementsStore = create<MobileEnhancementsState>()(
 
       setNowPlayingOpen: (nowPlayingOpen) => set({ nowPlayingOpen }),
       setNowPlayingTab: (nowPlayingTab) => set({ nowPlayingTab }),
-      setDesktopHubOpen: (desktopHubOpen) => set({ desktopHubOpen }),
-      openDesktopHub: (tab) =>
-        set((s) => ({
-          desktopHubOpen: true,
-          desktopHubTab: tab ?? s.desktopHubTab,
-        })),
       setDesktopStreamPickerOpen: (desktopStreamPickerOpen) =>
         set({ desktopStreamPickerOpen }),
       setOfflineDrawerOpen: (offlineDrawerOpen) => set({ offlineDrawerOpen }),

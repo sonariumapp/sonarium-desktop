@@ -71,7 +71,6 @@ import { useFavoritesStore } from '../../../stores/favoritesStore';
 import { usePlaylistStore } from '../../../stores/playlistStore';
 import { useQueueStore } from '../../../stores/queue/queueStore';
 import { useSettingsModalStore } from '../../../stores/settingsModalStore';
-import { isAndroidRuntime } from '../../../utils/runtime';
 import {
   DashboardQuietAction,
   DashboardSectionHeader,
@@ -264,15 +263,11 @@ export const PersonalizedDashboard: FC = () => {
   const setCustomSeedArtists = useMobileEnhancementsStore(
     (s) => s.setCustomSeedArtists,
   );
-  const openDesktopHub = useMobileEnhancementsStore((s) => s.openDesktopHub);
   const setNowPlayingOpen = useMobileEnhancementsStore(
     (s) => s.setNowPlayingOpen,
   );
   const setNowPlayingTab = useMobileEnhancementsStore(
     (s) => s.setNowPlayingTab,
-  );
-  const setOfflineDrawerOpen = useMobileEnhancementsStore(
-    (s) => s.setOfflineDrawerOpen,
   );
 
   const feed = usePersonalizedFeedStore((s) => s.feed);
@@ -291,8 +286,6 @@ export const PersonalizedDashboard: FC = () => {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
-
-  const isAndroid = isAndroidRuntime();
 
   const toggleShelfExpanded = useCallback((shelfKey: string) => {
     setExpandedShelves((prev) => ({
@@ -575,32 +568,12 @@ export const PersonalizedDashboard: FC = () => {
             className="gap-2"
             onClick={() => {
               haptic('light');
-              if (isAndroid) {
-                setNowPlayingTab('dsp');
-                setNowPlayingOpen(true);
-              } else {
-                openDesktopHub('dsp');
-              }
+              setNowPlayingTab('dsp');
+              setNowPlayingOpen(true);
             }}
           >
             <SlidersHorizontal size={13} />
             <span>Sound Engine &amp; DSP</span>
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="gap-2"
-            onClick={() => {
-              haptic('light');
-              if (isAndroid) {
-                setOfflineDrawerOpen(true);
-              } else {
-                openDesktopHub('wrapped');
-              }
-            }}
-          >
-            <Sparkles size={13} />
-            <span>{isAndroid ? 'Downloads & Local' : 'Sonarium Hub'}</span>
           </Button>
           <Button
             variant="secondary"

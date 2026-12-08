@@ -45,7 +45,9 @@ export const ConnectedPlayerBar: FC = () => {
   const toggleFloatingLyrics = useMobileEnhancementsStore(
     (s) => s.toggleFloatingLyrics,
   );
-  const openDesktopHub = useMobileEnhancementsStore((s) => s.openDesktopHub);
+  const setNowPlayingTab = useMobileEnhancementsStore(
+    (s) => s.setNowPlayingTab,
+  );
   const setDesktopStreamPickerOpen = useMobileEnhancementsStore(
     (s) => s.setDesktopStreamPickerOpen,
   );
@@ -177,7 +179,10 @@ export const ConnectedPlayerBar: FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => openDesktopHub('dsp')}
+              onClick={() => {
+                setNowPlayingTab('dsp');
+                setNowPlayingOpen(true);
+              }}
               title="Audio DSP & Smart Engine"
               aria-label="Open Audio DSP"
               className={`hover:bg-muted flex size-8 items-center justify-center rounded-md transition ${

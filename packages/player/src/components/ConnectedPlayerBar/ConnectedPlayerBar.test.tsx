@@ -17,7 +17,6 @@ beforeEach(() => {
     currentIndex: 0,
   });
   useMobileEnhancementsStore.setState({
-    desktopHubOpen: false,
     nowPlayingOpen: false,
     desktopStreamPickerOpen: false,
     sleepEndAt: null,
@@ -216,7 +215,7 @@ describe('ConnectedVolume', () => {
 });
 
 describe('Desktop Android-Parity Controls', () => {
-  it('opens Nuclear Hub to Spotify Sync and Audio DSP without shake-to-skip', async () => {
+  it('opens the expanded player on the Audio DSP tab without shake-to-skip', async () => {
     await Wrapper.mount();
 
     await userEvent.click(screen.getByRole('button', { name: 'Sleep Timer' }));
@@ -225,8 +224,11 @@ describe('Desktop Android-Parity Controls', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Open Audio DSP' }),
     );
-    expect(screen.getByTestId('desktop-hub-modal')).toBeInTheDocument();
-    expect(screen.getByText('Audio DSP & Output Engine')).toBeInTheDocument();
+    expect(useMobileEnhancementsStore.getState().nowPlayingOpen).toBe(true);
+    expect(useMobileEnhancementsStore.getState().nowPlayingTab).toBe('dsp');
+    expect(
+      screen.getByTestId('desktop-now-playing-overlay'),
+    ).toBeInTheDocument();
     expect(
       screen.queryByText('Shake Phone to Skip Track'),
     ).not.toBeInTheDocument();

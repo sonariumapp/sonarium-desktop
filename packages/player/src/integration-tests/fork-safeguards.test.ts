@@ -113,16 +113,15 @@ describe('Fork safeguards (protects custom features across upstream syncs)', () 
       expect(dashboard).not.toMatch(/TopTracks|TopArtists|TopAlbums/);
     });
 
-    it('keeps both MobileAndroidShell and DesktopEnhancementsShell wired in root route', () => {
+    it('keeps the Audio DSP entry wired in the root route and leaves out the removed desktop hub', () => {
       const root = readPlayerFile('src/routes/__root.tsx');
-      expect(root).toContain('DesktopEnhancementsShell');
-      expect(root).toContain('Sonarium Hub');
+      expect(root).toContain('DesktopNowPlayingOverlay');
       expect(root).toContain('Audio DSP');
     });
 
-    it('omits mobile-only Shake-to-Skip on Desktop and uses shuffled queue helpers in both shells', () => {
+    it('omits mobile-only Shake-to-Skip on Desktop and uses shuffled queue helpers', () => {
       const desktop = readPlayerFile(
-        'src/components/DesktopEnhancementsShell.tsx',
+        'src/components/DesktopNowPlayingOverlay.tsx',
       );
       expect(desktop).toContain('showMobileOnlyControls={false}');
       expect(desktop).toContain('useQueue()');
@@ -233,7 +232,7 @@ describe('Fork safeguards (protects custom features across upstream syncs)', () 
         readPlayerFile('src/views/Playlists/components/PlaylistActions.tsx'),
       ).toContain('sharePlaylist');
       expect(
-        readPlayerFile('src/components/DesktopEnhancementsShell.tsx'),
+        readPlayerFile('src/components/DesktopNowPlayingOverlay.tsx'),
       ).toContain('shareTrack');
     });
 
@@ -436,7 +435,7 @@ describe('Fork safeguards (protects custom features across upstream syncs)', () 
         ),
       ).toContain('MarqueeText');
       expect(
-        readPlayerFile('src/components/DesktopEnhancementsShell.tsx'),
+        readPlayerFile('src/components/DesktopNowPlayingOverlay.tsx'),
       ).toContain('MarqueeText');
 
       const globalCss = readRepoFile('packages/tailwind-config/global.css');

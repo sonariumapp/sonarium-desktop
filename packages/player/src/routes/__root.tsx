@@ -14,7 +14,6 @@ import {
   MusicIcon,
   SettingsIcon,
   SlidersHorizontalIcon,
-  SparklesIcon,
   UserIcon,
 } from 'lucide-react';
 import { useEffect } from 'react';
@@ -40,7 +39,7 @@ import { ConnectedStreamVerification } from '../components/ConnectedStreamVerifi
 import { ConnectedTitleBar } from '../components/ConnectedTitleBar';
 import { ConnectedTopBar } from '../components/ConnectedTopBar';
 import { CustomViewSidebarEntries } from '../components/CustomViewSidebarEntries';
-import { DesktopEnhancementsShell } from '../components/DesktopEnhancementsShell';
+import { DesktopNowPlayingOverlay } from '../components/DesktopNowPlayingOverlay';
 import { DevTools } from '../components/DevTools';
 import { FlatpakWarningBanner } from '../components/FlatpakWarningBanner';
 import { SoundProvider } from '../components/SoundProvider';
@@ -66,7 +65,12 @@ const RootComponent = () => {
   } = useLayoutStore();
   const router = useRouter();
   const openSettings = useSettingsModalStore((state) => state.open);
-  const openDesktopHub = useMobileEnhancementsStore((s) => s.openDesktopHub);
+  const setNowPlayingOpen = useMobileEnhancementsStore(
+    (s) => s.setNowPlayingOpen,
+  );
+  const setNowPlayingTab = useMobileEnhancementsStore(
+    (s) => s.setNowPlayingTab,
+  );
   useStartupStore((state) => state.isStartingUp);
   useEffect(() => {
     if (
@@ -103,10 +107,6 @@ const RootComponent = () => {
       // everything (z-60), then the full-screen sheets (z-50).
       if (mobileState.desktopStreamPickerOpen) {
         mobileState.setDesktopStreamPickerOpen(false);
-        return true;
-      }
-      if (mobileState.desktopHubOpen) {
-        mobileState.setDesktopHubOpen(false);
         return true;
       }
       if (mobileState.mobileStreamPickerOpen) {
@@ -240,14 +240,12 @@ const RootComponent = () => {
                 <CustomViewSidebarEntries />
               </div>
               <SidebarNavigationItem
-                icon={<SparklesIcon />}
-                label="Sonarium Hub"
-                onClick={() => openDesktopHub('offline')}
-              />
-              <SidebarNavigationItem
                 icon={<SlidersHorizontalIcon />}
                 label="Audio DSP"
-                onClick={() => openDesktopHub('dsp')}
+                onClick={() => {
+                  setNowPlayingTab('dsp');
+                  setNowPlayingOpen(true);
+                }}
               />
               <SidebarNavigationItem
                 icon={<SettingsIcon />}
@@ -274,7 +272,7 @@ const RootComponent = () => {
         </PlayerWorkspace>
       </SoundProvider>
 
-      <DesktopEnhancementsShell />
+      <DesktopNowPlayingOverlay />
       <ConnectedPlayerBar />
       <WindowPortals />
       <Toaster />

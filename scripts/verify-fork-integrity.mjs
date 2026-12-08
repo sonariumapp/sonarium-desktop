@@ -66,7 +66,7 @@ const REQUIRED_FORK_FILES = [
   'scripts/verify-fork-integrity.mjs',
   'packages/player/src/integration-tests/fork-safeguards.test.ts',
   'packages/player/fork-changelog.json',
-  'packages/player/src/components/DesktopEnhancementsShell.tsx',
+  'packages/player/src/components/DesktopNowPlayingOverlay.tsx',
   'packages/player/src/components/AudioDspPanel.tsx',
   'packages/player/src/components/BeatVisualizer.tsx',
   'packages/player/src/components/LiveLyricTicker.tsx',
@@ -208,8 +208,8 @@ checkContains(
 );
 checkContains(
   'packages/player/src/routes/__root.tsx',
-  'DesktopEnhancementsShell',
-  'DesktopEnhancementsShell mounted in root route',
+  'DesktopNowPlayingOverlay',
+  'DesktopNowPlayingOverlay mounted in root route',
 );
 checkContains(
   'packages/player/src/views/Dashboard/Dashboard.tsx',
@@ -232,7 +232,7 @@ checkContains(
   'Bug #1 fix: Similar Artists iTunes fallback',
 );
 checkContains(
-  'packages/player/src/components/DesktopEnhancementsShell.tsx',
+  'packages/player/src/components/DesktopNowPlayingOverlay.tsx',
   'showMobileOnlyControls={false}',
   'Desktop omits mobile-only Shake-to-Skip',
 );
