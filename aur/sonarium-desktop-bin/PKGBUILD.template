@@ -1,6 +1,6 @@
 # Maintainer: nukeop
 
-pkgname=nuclear-player-bin
+pkgname=sonarium-desktop-bin
 _pkgname=nuclear-player
 pkgver=${PKGVER}
 pkgrel=${PKGREL}

@@ -155,9 +155,9 @@ jobs:
         run: |
           pnpm --filter @nuclearplayer/player tauri build --bundles deb,rpm,appimage
           mkdir -p dist-assets
-          cp packages/player/src-tauri/target/release/bundle/appimage/*.AppImage dist-assets/Nuclear-Release-x86_64.AppImage
-          cp packages/player/src-tauri/target/release/bundle/deb/*.deb dist-assets/Nuclear-Linux-amd64.deb
-          cp packages/player/src-tauri/target/release/bundle/rpm/*.rpm dist-assets/Nuclear-Linux-x86_64.rpm
+          cp packages/player/src-tauri/target/release/bundle/appimage/*.AppImage dist-assets/Sonarium-Release-x86_64.AppImage
+          cp packages/player/src-tauri/target/release/bundle/deb/*.deb dist-assets/Sonarium-Linux-amd64.deb
+          cp packages/player/src-tauri/target/release/bundle/rpm/*.rpm dist-assets/Sonarium-Linux-x86_64.rpm
 
       - name: Build Linux ARM64 (.deb, .rpm, .AppImage)
         if: steps.select.outputs.run == 'true' && matrix.kind == 'linux-arm64'
@@ -169,12 +169,12 @@ jobs:
         run: |
           pnpm --filter @nuclearplayer/player tauri build --bundles deb,rpm
           mkdir -p dist-assets
-          cp packages/player/src-tauri/target/release/bundle/deb/*.deb dist-assets/Nuclear-Linux-arm64.deb
-          cp packages/player/src-tauri/target/release/bundle/rpm/*.rpm dist-assets/Nuclear-Linux-aarch64.rpm
+          cp packages/player/src-tauri/target/release/bundle/deb/*.deb dist-assets/Sonarium-Linux-arm64.deb
+          cp packages/player/src-tauri/target/release/bundle/rpm/*.rpm dist-assets/Sonarium-Linux-aarch64.rpm
           if pnpm --filter @nuclearplayer/player tauri build --bundles appimage --config '{"bundle":{"linux":{"appimage":{"bundleMediaFramework":false}}}}'; then
-            cp packages/player/src-tauri/target/release/bundle/appimage/*.AppImage dist-assets/Nuclear-Linux-arm64.AppImage
+            cp packages/player/src-tauri/target/release/bundle/appimage/*.AppImage dist-assets/Sonarium-Linux-arm64.AppImage
           else
-            tar -czf dist-assets/Nuclear-Linux-arm64.tar.gz -C packages/player/src-tauri/target/release nuclear-music-player
+            tar -czf dist-assets/Sonarium-Linux-arm64.tar.gz -C packages/player/src-tauri/target/release sonarium
           fi
 
       - name: Build Windows x64 (.exe NSIS & .msi)
@@ -183,8 +183,8 @@ jobs:
         run: |
           pnpm --filter @nuclearplayer/player tauri build --bundles nsis,msi
           mkdir -p dist-assets
-          cp packages/player/src-tauri/target/release/bundle/nsis/*-setup.exe dist-assets/Nuclear-Windows-x64-setup.exe
-          cp packages/player/src-tauri/target/release/bundle/msi/*.msi dist-assets/Nuclear-Windows-x64.msi
+          cp packages/player/src-tauri/target/release/bundle/nsis/*-setup.exe dist-assets/Sonarium-Windows-x64-setup.exe
+          cp packages/player/src-tauri/target/release/bundle/msi/*.msi dist-assets/Sonarium-Windows-x64.msi
 
       - name: Upload packages to GitHub Release
         if: steps.select.outputs.run == 'true'
@@ -209,11 +209,11 @@ jobs:
           - name: "macOS Apple Silicon (arm64)"
             kind: "macos-arm64"
             target: "aarch64-apple-darwin"
-            asset: "Nuclear-macOS-arm64.dmg"
+            asset: "Sonarium-macOS-arm64.dmg"
           - name: "macOS Intel (x64)"
             kind: "macos-x64"
             target: "x86_64-apple-darwin"
-            asset: "Nuclear-macOS-x64.dmg"
+            asset: "Sonarium-macOS-x64.dmg"
 
     name: ${{ matrix.name }}
     runs-on: macos-latest

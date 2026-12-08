@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sonarium
+GenericName=Music Player
+Comment=A mobile and desktop first music player
+Exec=sonarium %u
+Icon=com.sonarium.desktop
+Terminal=false
+Categories=AudioVideo;Audio;Player;Music;
+StartupWMClass=Sonarium
+MimeType=x-scheme-handler/sonarium;

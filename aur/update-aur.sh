@@ -2,8 +2,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-TEMPLATE="${SCRIPT_DIR}/nuclear-player-bin/PKGBUILD.template"
-WORK_DIR="/tmp/nuclear-aur-bin"
+TEMPLATE="${SCRIPT_DIR}/sonarium-desktop-bin/PKGBUILD.template"
+WORK_DIR="/tmp/sonarium-aur-bin"
 
 VERSION=""
 PKGREL=1
@@ -21,7 +21,7 @@ done
 
 [[ -z "${VERSION}" ]] && { echo "${USAGE}"; exit 1; }
 
-DEB_URL="https://github.com/nukeop/nuclear/releases/download/player@${VERSION}/Nuclear_${VERSION}_amd64.deb"
+DEB_URL="https://github.com/nukeop/sonarium/releases/download/player@${VERSION}/Sonarium_${VERSION}_amd64.deb"
 
 export PKGVER="${VERSION}"
 export PKGREL
@@ -45,13 +45,13 @@ if [[ "${DRY_RUN}" == true ]]; then
     exit 0
 fi
 
-AUR_REPO="/tmp/nuclear-aur-repo"
+AUR_REPO="/tmp/sonarium-aur-repo"
 rm -rf "${AUR_REPO}"
-git clone ssh://aur@aur.archlinux.org/nuclear-player-bin.git "${AUR_REPO}"
+git clone ssh://aur@aur.archlinux.org/sonarium-desktop-bin.git "${AUR_REPO}"
 cp "${WORK_DIR}/PKGBUILD" "${WORK_DIR}/.SRCINFO" "${AUR_REPO}/"
 cd "${AUR_REPO}"
 git add PKGBUILD .SRCINFO
 git diff --cached --quiet && { echo "Already up to date."; exit 0; }
-git -c user.name="nukeop" -c user.email="noreply@nuclearplayer.com" \
+git -c user.name="nukeop" -c user.email="noreply@sonariumplayer.com" \
     commit -m "Update to ${VERSION}-${PKGREL}"
 git push origin master

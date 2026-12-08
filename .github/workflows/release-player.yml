@@ -117,7 +117,7 @@ jobs:
             ${{ matrix.bundle-dir }}/macos/Nuclear.app.tar.gz*
             ${{ matrix.bundle-dir }}/appimage/Nuclear_${{ env.VERSION }}_*.AppImage*
             ${{ matrix.bundle-dir }}/deb/Nuclear_${{ env.VERSION }}_*.deb*
-            ${{ matrix.bundle-dir }}/rpm/Nuclear-${{ env.VERSION }}-*.rpm*
+            ${{ matrix.bundle-dir }}/rpm/Sonarium-${{ env.VERSION }}-*.rpm*
             ${{ matrix.bundle-dir }}/msi/Nuclear_${{ env.VERSION }}_*.msi*
             ${{ matrix.bundle-dir }}/nsis/Nuclear_${{ env.VERSION }}_*-setup.exe*
 
