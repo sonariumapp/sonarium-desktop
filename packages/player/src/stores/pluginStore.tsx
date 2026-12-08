@@ -24,6 +24,7 @@ import {
   setRegistryEntryEnabled,
   upsertRegistryEntry,
 } from '../services/plugins/pluginRegistry';
+import { windowManager } from '../services/windows/windowManager';
 import { errorMessage } from '../utils/errorMessage';
 import { reportError } from '../utils/logging';
 
@@ -246,6 +247,7 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
       Logger.plugins.debug(`Calling onDisable for ${id}`);
       await plugin.instance!.onDisable(plugin.api!);
     }
+    await windowManager.closeOwnedBy({ kind: 'plugin', pluginId: id });
     set(
       produce((state: PluginStore) => {
         state.plugins[id].enabled = false;

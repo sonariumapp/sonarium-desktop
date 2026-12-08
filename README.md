@@ -1,52 +1,59 @@
 <div align="center">
   <img src="assets/sonarium-desktop-banner.png" width="720" alt="Sonarium Desktop" />
   <p>a mobile and desktop first music player. local files, downloads, playlists, lyrics, plugins.</p>
-  <p>desktop edition for linux, windows, and macos, built on the nuclear backend</p>
+  <p>desktop edition for linux, windows and macos, built on the nuclear backend.</p>
 </div>
 
-**Sonarium Desktop** brings together the privacy-hardened [Sonarium](https://github.com/sonariumapp/sonarium) sound engine & plugin ecosystem with the full multi-platform desktop feature suite from [nuclear-mobile](https://github.com/ivan-petrovich1/nuclear-mobile), built on upstream [Nuclear](https://github.com/nukeop/nuclear) (`Tauri v2`).
+## what it is
 
-## Features
+sonarium desktop is the desktop edition of [sonarium](https://github.com/sonariumapp/sonarium). same product, same plugin and theme ecosystem, a desktop shell instead of a phone shell.
 
-- **Desktop-first player bar & workspaces**: Multi-column desktop library, collapsible Queue sidebar, SponsorBlock segment skipping, stream verification, custom title bar, MPRIS (`souvlaki` Linux media controls), Discord Rich Presence, MPD server, and Sonarium Jam (`6`-digit PIN pairing + SHA-256 session auth).
-- **Audio DSP & Output Engine**: 3-tab Sound Studio (`Tone & EQ`, `Engine & Fidelity`, `Effects & Studio`) with 5-band EQ + presets, preamp (`-12..+12 dB`), ReplayGain (`Off`/`Track`/`Album`), hard-knee tail limiter & clip light, bit-perfect/external-EQ bypass, AI/real-time Karaoke vocal remover, 8D spatial panner, soundscapes, crossfade, silence trimming, and A-B looping.
-- **Discovery, Sync & Offline**: `Jump Back In` quick-resume shelf, `Library Health` scanner & local ID3/ReplayGain importer, multi-provider lyrics (`LRCLIB` & synced quote cards), M3U8 import/export, Custom Wallpapers, and local Wrapped analytics.
-- **Sonarium ecosystem & privacy**: Wired to `sonarium-plugins` and `sonarium-themes` (`git.cafe` + GitHub mirror), SSRF/CORS stream proxy protection, `/media/` local file streaming, built-in adblocker, and adaptive frame/power-save mode.
+it is an early port. the code is here, but it is not packaged and not released. the android app is the current release.
 
-## Building Locally
+## what it does
 
-Requires Node >= 22, pnpm >= 12 (`corepack`), and Rust stable (`1.84+`).
+- local files, downloads and offline playback
+- queue, playlists, favorites, history and lyrics
+- sonarium plugins and themes from the sonarium registries
+- desktop player bar with a multi-column library and a collapsible queue
+- 5-band eq, preamp, replaygain, limiter, crossfade and a bit-perfect bypass
+- sonarium jam remote control, mpris media controls and discord rich presence
+- no telemetry, no accounts, no tracking; ad and tracker host blocklist in the http layer and stream proxy
 
-```bash
-pnpm install
+## install
+
+not released. there is no download and no supported package yet.
+
+`install.sh` (linux) and `install.ps1` (windows) exist for the first release, but they stop until a public release asset exists. see [docs/install.md](docs/install.md).
+
+## build
+
+needs node 24+, pnpm 12, rust and the linux desktop libraries (webkitgtk 4.1, gtk3, libayatana-appindicator, librsvg, gstreamer).
+
+with nix:
+
+```sh
+nix develop
+corepack pnpm install
+corepack pnpm tauri dev
 ```
 
-### Run Desktop Dev Mode
+without nix:
 
-```bash
-pnpm dev
+```sh
+corepack pnpm install
+corepack pnpm tauri build
 ```
 
-### Build Linux (`.AppImage`, `.deb`, `.rpm`) Locally (via `nuc-ubuntu`)
+packaging and platform notes live in [docs/platform-support.md](docs/platform-support.md) and [docs/nix.md](docs/nix.md).
 
-```bash
-pnpm build:appimage:fast     # AppImage -> ~/Desktop/Sonarium-Desktop-x86_64.AppImage
-pnpm build:linux:local        # AppImage, .deb, .rpm -> dist-local/
-```
+## status
 
-### Build Windows x64 Installer (`.exe`) Locally (via `cargo-xwin` + `makensis`)
+- linux: wayland, x11 and xwayland are the target; not hardware-verified yet
+- windows: webview2, msi/nsis and smtc are the target; not hardware-verified yet
+- macos: inherited from nuclear, not a focus
+- no stable release, no update channel and no signed desktop artifacts yet
 
-```bash
-pnpm build:windows:local      # NSIS setup -> dist-local/Sonarium-Windows-x64-setup.exe
-```
+## attribution
 
-## Credits
-
-- [@visadaking](https://github.com/visadaking) & [sonariumapp/sonarium](https://github.com/sonariumapp/sonarium) — Sonarium identity, icons, `sonarium-plugins` & `sonarium-themes`, Sound Engine DSP upgrades, `mobileLyrics` multi-provider engine, adblock & SSRF/CORS hardening, Jam 6-digit pairing, `api.History`, M3U8 support, local scanner, and mobile/UI architecture.
-- [ivan-petrovich1/nuclear-mobile](https://github.com/ivan-petrovich1/nuclear-mobile) — Desktop/mobile feature parity, `Sonarium Hub` (`Spotify Sync`, `P2P Sync`, `Wrapped`, `Offline & Tools`, `Audio DSP`), Linux/Windows local builder pipelines, self-updater, Custom Wallpapers, Karaoke AI, and Google TV D-pad enhancements.
-- [nukeop/nuclear](https://github.com/nukeop/nuclear) — upstream Nuclear desktop music player & plugin SDK.
-- [@jecka22lr](https://github.com/jecka22lr) — Android `MediaSession` synced lyrics metadata extras (`NotificationLyrics`) & hardware keypad navigation.
-
-## License
-
-[AGPL-3.0-only](LICENSE)
+sonarium desktop is based on [nuclear](https://github.com/nukeop/nuclear), copyright nukeop and nuclear contributors, licensed AGPL-3.0-only. sonarium changes stay AGPL-3.0-only. the android app lives at [sonariumapp/sonarium](https://github.com/sonariumapp/sonarium).

@@ -45,6 +45,7 @@ import { DevTools } from '../components/DevTools';
 import { FlatpakWarningBanner } from '../components/FlatpakWarningBanner';
 import { SoundProvider } from '../components/SoundProvider';
 import { StreamResolver } from '../components/StreamResolver';
+import { WindowPortals } from '../components/WindowPortals/WindowPortals';
 import { useMobileEnhancementsStore } from '../services/mobileEnhancements';
 import { GlobalShortcuts } from '../shortcuts';
 import { useLayoutStore } from '../stores/layoutStore';
@@ -275,6 +276,7 @@ const RootComponent = () => {
 
       <DesktopEnhancementsShell />
       <ConnectedPlayerBar />
+      <WindowPortals />
       <Toaster />
       <ConnectedSettingsModal />
       <DevTools />

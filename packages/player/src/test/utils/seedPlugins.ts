@@ -1,3 +1,6 @@
+import type { NuclearPlugin } from '@nuclearplayer/plugin-sdk';
+
+import { createPluginAPI } from '../../services/plugins/createPluginAPI';
 import { upsertRegistryEntry } from '../../services/plugins/pluginRegistry';
 import { usePluginStore } from '../../stores/pluginStore';
 import { NuclearPluginBuilder } from '../builders/NuclearPluginBuilder';
@@ -13,6 +16,7 @@ type SeedParams = {
   installationMethod?: 'dev' | 'store';
   originalPath?: string;
   warnings?: string[];
+  instance?: NuclearPlugin;
 };
 
 const managedPathFor = (id: string, version: string) =>
@@ -23,7 +27,11 @@ export const seedPlugin = async ({
   version = '1.0.0',
   enabled = false,
   installationMethod = 'store',
-}: Pick<SeedParams, 'id' | 'version' | 'enabled' | 'installationMethod'>) => {
+  instance,
+}: Pick<
+  SeedParams,
+  'id' | 'version' | 'enabled' | 'installationMethod' | 'instance'
+>) => {
   usePluginStore.setState((state) => ({
     plugins: {
       ...state.plugins,
@@ -32,7 +40,8 @@ export const seedPlugin = async ({
         .withVersion(version)
         .withEnabled(enabled)
         .withInstallationMethod(installationMethod)
-        .withInstance(new NuclearPluginBuilder().build())
+        .withInstance(instance ?? new NuclearPluginBuilder().build())
+        .withApi(createPluginAPI(id, id))
         .build(),
     },
   }));

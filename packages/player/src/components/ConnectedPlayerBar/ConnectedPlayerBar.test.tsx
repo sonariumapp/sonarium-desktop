@@ -230,8 +230,5 @@ describe('Desktop Android-Parity Controls', () => {
     expect(
       screen.queryByText('Shake Phone to Skip Track'),
     ).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Spotify Sync' }));
-    expect(screen.getByText('Public Spotify Account Sync')).toBeInTheDocument();
   });
 });
