@@ -1,12 +1,12 @@
-# sonarium desktop
+# sonarium
 
-a mobile and desktop first music player. local files, downloads, playlists, lyrics, plugins.
+a desktop first music player. local files, downloads, playlists, lyrics, plugins.
 
-desktop edition for linux, windows and macos, built on the nuclear backend.
+for linux, windows and macos, built on the nuclear backend.
 
 ## what it is
 
-sonarium desktop is the desktop edition of [sonarium](https://github.com/sonariumapp/sonarium). same product, same plugin and theme ecosystem, a desktop shell instead of a phone shell.
+sonarium is a desktop music player built on the nuclear backend. it uses the sonarium plugin and theme registries.
 
 it is an early port. the code is here, but it is not packaged and not released. the android app is the current release.
 

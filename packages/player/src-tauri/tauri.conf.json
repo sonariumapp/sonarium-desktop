@@ -29,8 +29,8 @@
   "bundle": {
     "active": true,
     "category": "Music",
-    "shortDescription": "A mobile and desktop first music player",
-    "longDescription": "Sonarium is a mobile and desktop first music player. Local files, downloads, playlists, lyrics, plugins. The desktop edition runs on Linux, Windows and macOS, built on the Nuclear backend and the Sonarium plugin/theme ecosystem.",
+    "shortDescription": "A desktop first music player",
+    "longDescription": "Sonarium is a desktop music player. Local files, downloads, playlists, lyrics, plugins. Runs on Linux, Windows and macOS, built on the Nuclear backend and the Sonarium plugin/theme ecosystem.",
     "copyright": "Copyright 2025-2026 sonariumapp contributors",
     "homepage": "https://sonariumapp.github.io",
     "createUpdaterArtifacts": false,
