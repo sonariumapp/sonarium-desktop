@@ -39,9 +39,7 @@ import { useCurrentQueueItem } from '../hooks/useCurrentQueueItem';
 import { useQueue } from '../hooks/useQueue';
 import { useTrackActions } from '../hooks/useTrackActions';
 import { spinForgottenGem } from '../services/endlessRadio';
-import { useKaraokeAiStore } from '../services/karaokeAi';
 import {
-  isAiInstrumentalUrl,
   shuffleRemainingQueue,
   useMobileEnhancementsStore,
   type DesktopHubTab,
@@ -93,9 +91,7 @@ export const DesktopEnhancementsShell: FC = () => {
   const goToId = useQueueStore((s) => s.goToId);
   const clearQueue = useQueueStore((s) => s.clearQueue);
 
-  const { src, status, seek: position, duration } = useSoundStore();
-  const { stage: karaokeAiStage, percent: karaokeAiPercent } =
-    useKaraokeAiStore();
+  const { status, seek: position, duration } = useSoundStore();
   const isPlaying = status === 'playing';
 
   const [shuffleEnabled, setShuffleEnabled] =
@@ -139,7 +135,6 @@ export const DesktopEnhancementsShell: FC = () => {
     trackBookmarks,
     visualizerEnabled,
     karaokeEnabled,
-    karaokeMode,
     setNowPlayingOpen,
     setNowPlayingTab,
     setDesktopHubOpen,
@@ -154,7 +149,6 @@ export const DesktopEnhancementsShell: FC = () => {
     clearLoop,
     setTrackBookmark,
     setKaraokeEnabled,
-    setKaraokeMode,
   } = useMobileEnhancementsStore();
 
   const wrappedStats = useWrappedStatsStore();
@@ -1302,9 +1296,7 @@ export const DesktopEnhancementsShell: FC = () => {
                         setKaraokeEnabled(nextEnabled);
                         toast.info(
                           nextEnabled
-                            ? karaokeMode === 'ai'
-                              ? '✨ AI Karaoke ON (Instant DSP active while preparing)'
-                              : '🎤 Karaoke Vocal Remover ON'
+                            ? '🎤 Karaoke Vocal Remover ON'
                             : '🎤 Karaoke OFF',
                         );
                       }}
@@ -1314,41 +1306,11 @@ export const DesktopEnhancementsShell: FC = () => {
                           : 'bg-black/25 opacity-85'
                       }`}
                     >
-                      {karaokeEnabled &&
-                      karaokeMode === 'ai' &&
-                      !isAiInstrumentalUrl(src?.url) &&
-                      karaokeAiStage !== 'idle' &&
-                      karaokeAiStage !== 'error' ? (
-                        <Loader2 size={13} className="animate-spin" />
-                      ) : (
-                        <MicVocal size={13} />
-                      )}
+                      <MicVocal size={13} />
                       <span>
-                        {!karaokeEnabled
-                          ? 'Karaoke Mode'
-                          : isAiInstrumentalUrl(src?.url)
-                            ? '✨ AI Karaoke ON'
-                            : karaokeMode === 'ai' &&
-                                karaokeAiStage !== 'idle' &&
-                                karaokeAiStage !== 'error'
-                              ? `AI Karaoke ${karaokeAiPercent}%`
-                              : 'Karaoke ON'}
+                        {karaokeEnabled ? 'Karaoke ON' : 'Karaoke Mode'}
                       </span>
                     </button>
-                    {karaokeEnabled && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setKaraokeMode(
-                            karaokeMode === 'ai' ? 'realtime' : 'ai',
-                          )
-                        }
-                        title="Switch between AI Studio vocal removal and Instant Real-Time DSP"
-                        className="rounded-full bg-black/30 px-2.5 py-1 text-[10px] font-extrabold opacity-90 hover:bg-black/45"
-                      >
-                        {karaokeMode === 'ai' ? 'AI' : 'DSP'}
-                      </button>
-                    )}
                   </div>
                 </div>
                 {lyricsLoading ? (

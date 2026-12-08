@@ -6,7 +6,6 @@ pub mod discord;
 pub mod history;
 pub mod http;
 pub mod http_api;
-pub mod karaoke_ai;
 pub mod logging;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod media_controls;
@@ -68,11 +67,6 @@ macro_rules! specta_commands {
             mpd::mpd_start,
             mpd::mpd_stop,
             stream_server::stream_server_port,
-            karaoke_ai::karaoke_ai_status,
-            karaoke_ai::karaoke_ai_ensure_ready,
-            karaoke_ai::karaoke_ai_separate_track,
-            karaoke_ai::karaoke_ai_cancel,
-            karaoke_ai::karaoke_ai_clear_cache,
             ytdlp_setup::ytdlp_ensure_installed,
             discord::discord_connect,
             discord::discord_disconnect,

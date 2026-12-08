@@ -15,12 +15,10 @@ import { useTranslation } from '@nuclearplayer/i18n';
 
 import { useCoreSetting } from '../hooks/useCoreSetting';
 import { haptic } from '../services/androidMediaBridge';
-import { isTauriRuntime, useKaraokeAiStore } from '../services/karaokeAi';
 import {
   BIT_PERFECT_SETTING_KEY,
   EQ_LABELS,
   EQ_PRESETS,
-  isAiInstrumentalUrl,
   PREAMP_MAX_DB,
   PREAMP_MIN_DB,
   PREAMP_SETTING_KEY,
@@ -33,7 +31,6 @@ import {
 import type { AmbientSpace } from '../services/soundSpaces';
 import { useQueueStore } from '../stores/queue/queueStore';
 import { useSettingsStore } from '../stores/settingsStore';
-import { useSoundStore } from '../stores/soundStore';
 import { isAndroidRuntime } from '../utils/runtime';
 import { nativePlaybackAvailable } from './NativeSound';
 
@@ -162,31 +159,12 @@ export const AudioDspPanel: FC<AudioDspPanelProps> = ({
     setShakeSensitivity,
     setVisualizerEnabled,
     setKaraokeEnabled,
-    karaokeMode,
-    karaokeAiModel,
-    setKaraokeMode,
-    setKaraokeAiModel,
     setCrossfadeSeconds,
     setSilenceTrimEnabled,
     setEndlessRadioEnabled,
   } = useMobileEnhancementsStore();
 
   const currentItem = useQueueStore((state) => state.getCurrentItem());
-  const srcUrl = useSoundStore((s) => s.src?.url);
-  const {
-    stage: aiStage,
-    percent: aiPercent,
-    message: aiMessage,
-    status: aiStatus,
-    clearCache: clearAiCache,
-  } = useKaraokeAiStore();
-  const isAiActive = karaokeEnabled && isAiInstrumentalUrl(srcUrl);
-  const isAiBusy =
-    aiStage === 'downloading_runtime' ||
-    aiStage === 'downloading_model' ||
-    aiStage === 'decoding' ||
-    aiStage === 'separating' ||
-    aiStage === 'writing';
 
   useEffect(() => {
     setOutputInfo(readAudioOutputInfo());
@@ -202,7 +180,7 @@ export const AudioDspPanel: FC<AudioDspPanelProps> = ({
   const bitrateKbps = stream?.bitrateKbps ?? localFile?.bitrateKbps;
   const isLossless = Boolean(
     (stream?.codec && /flac|alac|wav|pcm/i.test(stream.codec)) ||
-      (localFormat && /flac|alac|wav|aiff/i.test(localFormat)),
+    (localFormat && /flac|alac|wav|aiff/i.test(localFormat)),
   );
   const gain = currentItem?.track.replayGain;
   const gainMode = typeof replayGainMode === 'string' ? replayGainMode : 'off';
@@ -557,7 +535,9 @@ export const AudioDspPanel: FC<AudioDspPanelProps> = ({
               <span>ReplayGain</span>
               <select
                 className="surface-input border-border h-9 rounded-md border px-2.5 py-1.5 font-mono text-[11px] leading-normal"
-                value={typeof replayGainMode === 'string' ? replayGainMode : 'off'}
+                value={
+                  typeof replayGainMode === 'string' ? replayGainMode : 'off'
+                }
                 onChange={(e) => {
                   void setSettingValue(REPLAY_GAIN_SETTING_KEY, e.target.value);
                   syncAudioElementDsp();
@@ -581,7 +561,10 @@ export const AudioDspPanel: FC<AudioDspPanelProps> = ({
                 checked={bitPerfect}
                 onChange={(e) => {
                   haptic('light');
-                  void setSettingValue(BIT_PERFECT_SETTING_KEY, e.target.checked);
+                  void setSettingValue(
+                    BIT_PERFECT_SETTING_KEY,
+                    e.target.checked,
+                  );
                   syncAudioElementDsp();
                 }}
               />
@@ -775,7 +758,7 @@ export const AudioDspPanel: FC<AudioDspPanelProps> = ({
             )}
           </div>
 
-          {/* AI Karaoke & Transition Effects */}
+          {/* Karaoke & Transition Effects */}
           <div className="surface-card border-border/80 space-y-2.5 rounded-xl border p-3 text-xs font-semibold">
             <div className="space-y-2">
               <label className="flex cursor-pointer items-center justify-between font-bold">
@@ -789,123 +772,6 @@ export const AudioDspPanel: FC<AudioDspPanelProps> = ({
                   }}
                 />
               </label>
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="opacity-75">Engine:</span>
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptic('light');
-                      setKaraokeMode('ai');
-                    }}
-                    className={`cursor-pointer rounded px-2 py-1 font-bold ${dspOptionBtnCls(
-                      karaokeMode === 'ai',
-                    )}`}
-                  >
-                    AI Studio
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptic('light');
-                      setKaraokeMode('realtime');
-                    }}
-                    className={`cursor-pointer rounded px-2 py-1 font-bold ${dspOptionBtnCls(
-                      karaokeMode === 'realtime',
-                    )}`}
-                  >
-                    Instant DSP
-                  </button>
-                </div>
-              </div>
-              {karaokeMode === 'ai' && (
-                <div className="border-border/60 space-y-1.5 border-t pt-1.5 text-[11px]">
-                  {!isTauriRuntime() ? (
-                    <div className="opacity-70">
-                      AI Studio separation requires the native app — Instant
-                      LR4 DSP is active.
-                    </div>
-                  ) : (
-                    <>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="opacity-75">AI Model:</span>
-                        <div className="flex gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              haptic('light');
-                              setKaraokeAiModel('hq');
-                            }}
-                            className={`cursor-pointer rounded px-2 py-0.5 font-bold ${dspOptionBtnCls(
-                              karaokeAiModel === 'hq',
-                            )}`}
-                          >
-                            HQ (~67 MB)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              haptic('light');
-                              setKaraokeAiModel('fast');
-                            }}
-                            className={`cursor-pointer rounded px-2 py-0.5 font-bold ${dspOptionBtnCls(
-                              karaokeAiModel === 'fast',
-                            )}`}
-                          >
-                            Fast (~53 MB)
-                          </button>
-                        </div>
-                      </div>
-                      {isAiBusy && (
-                        <div className="space-y-1">
-                          <div className="flex justify-between text-[10px] opacity-85">
-                            <span className="truncate pr-2">
-                              {aiMessage || 'Preparing AI Studio...'}
-                            </span>
-                            <span className="font-mono">{aiPercent}%</span>
-                          </div>
-                          <div className="surface-input h-1.5 w-full overflow-hidden rounded-full">
-                            <div
-                              className="bg-primary h-full transition-all"
-                              style={{ width: `${Math.max(4, aiPercent)}%` }}
-                            />
-                          </div>
-                        </div>
-                      )}
-                      <div className="flex items-center justify-between gap-2 text-[10px] opacity-75">
-                        <span>
-                          {isAiActive
-                            ? 'Studio instrumental active'
-                            : karaokeEnabled
-                              ? aiStage === 'error'
-                                ? 'Using Instant LR4 DSP fallback'
-                                : 'Instant LR4 DSP active until AI finishes'
-                              : aiStatus?.runtimeInstalled
-                                ? 'AI engine ready on demand'
-                                : 'First use downloads ORT (~15 MB) + model'}
-                        </span>
-                        {aiStatus && aiStatus.cacheCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void clearAiCache().then((bytes) => {
-                                toast.info(
-                                  `Cleared ${(bytes / (1024 * 1024)).toFixed(1)} MB of AI Karaoke cache`,
-                                );
-                              });
-                            }}
-                            className="surface-input border-border shrink-0 cursor-pointer rounded border px-2 py-0.5 font-semibold"
-                          >
-                            Clear Cache ({aiStatus.cacheCount} ·{' '}
-                            {(aiStatus.cacheBytes / (1024 * 1024)).toFixed(0)}{' '}
-                            MB)
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
             </div>
 
             <div className="border-border/50 flex items-center justify-between border-t pt-2">

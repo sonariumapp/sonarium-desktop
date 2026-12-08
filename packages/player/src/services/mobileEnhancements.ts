@@ -17,7 +17,6 @@ import { useSoundStore } from '../stores/soundStore';
 import { haptic, initAndroidMediaBridge } from './androidMediaBridge';
 import { triggerEndlessRadio } from './endlessRadio';
 import { httpHost } from './httpHost';
-import { initKaraokeAi } from './karaokeAi';
 import {
   fetchMobileLyrics,
   findCurrentLyricIndex,
@@ -211,7 +210,7 @@ export const useMobileEnhancementsStore = create<MobileEnhancementsState>()(
       visualizerEnabled: true,
       floatingLyricsEnabled: true,
       karaokeEnabled: false,
-      karaokeMode: 'ai',
+      karaokeMode: 'realtime',
       karaokeAiModel: 'hq',
       crossfadeSeconds: 0,
       silenceTrimEnabled: false,
@@ -1369,7 +1368,6 @@ export const initMobileEnhancements = () => {
   initialized = true;
 
   initAndroidMediaBridge();
-  initKaraokeAi();
 
   if (typeof window !== 'undefined') {
     const resumeDspOnGesture = () => {

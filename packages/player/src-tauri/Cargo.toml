@@ -55,9 +55,6 @@ tauri-specta = { version = "=2.0.0-rc.28", features = ["derive", "typescript"] }
 sha2 = "0.11"
 rand = "0.8"
 pgp = { version = "0.21", default-features = false }
-ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic"] }
-symphonia = { version = "0.5.5", features = ["aac", "isomp4", "mp3", "flac", "ogg", "vorbis", "wav", "pcm", "mkv", "opt-simd"] }
-rustfft = "6.4"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2.12"
