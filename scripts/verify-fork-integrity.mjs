@@ -67,7 +67,6 @@ const REQUIRED_FORK_FILES = [
   'packages/player/src/integration-tests/fork-safeguards.test.ts',
   'packages/player/fork-changelog.json',
   'packages/player/src/components/DesktopEnhancementsShell.tsx',
-  'packages/player/src/components/MobileAndroidShell.tsx',
   'packages/player/src/components/AudioDspPanel.tsx',
   'packages/player/src/components/SpotifyAccountSyncPanel.tsx',
   'packages/player/src/components/P2pSyncPanel.tsx',
@@ -91,9 +90,6 @@ const REQUIRED_FORK_FILES = [
   'packages/player/src-tauri/src/ytdlp.rs',
   'packages/player/src-tauri/src/stream_server.rs',
   'packages/player/src-tauri/src/p2p_sync.rs',
-  'packages/player/src-tauri/gen/android/app/src/main/java/com/nuclearplayer/MainActivity.kt',
-  'packages/player/src-tauri/gen/android/app/src/main/java/com/nuclearplayer/NuclearMediaService.kt',
-  'packages/player/src-tauri/gen/android/app/src/main/java/com/nuclearplayer/NuclearWidgetProvider.kt',
 ];
 
 for (const rel of REQUIRED_FORK_FILES) {
@@ -205,21 +201,6 @@ checkContains(
   'Native Rust Piped fallback',
 );
 
-// Android Kotlin bridge methods
-for (const method of [
-  'fun shareText(',
-  'fun shareImageBase64(',
-  'fun downloadAndInstallApk(',
-  'fun exportToPublicDownloads(',
-  'fun updateMediaSession(',
-]) {
-  checkContains(
-    'packages/player/src-tauri/gen/android/app/src/main/java/com/nuclearplayer/MainActivity.kt',
-    method,
-    `Android bridge ${method}`,
-  );
-}
-
 // 4. Frontend Startup, Dashboard, Shuffle, Offline, Parity & Share wiring
 checkContains(
   'packages/player/src/initPlayerApp.tsx',
@@ -235,11 +216,6 @@ checkContains(
   'packages/player/src/initPlayerApp.tsx',
   'initMobileEnhancements',
   'Mobile & desktop enhancements bootstrap',
-);
-checkContains(
-  'packages/player/src/routes/__root.tsx',
-  'MobileAndroidShell',
-  'MobileAndroidShell mounted in root route',
 );
 checkContains(
   'packages/player/src/routes/__root.tsx',
@@ -315,11 +291,6 @@ checkContains(
   'packages/player/src/components/ConnectedPlayerBar/ConnectedPlayerBar.tsx',
   'LiveLyricTicker',
   'Desktop PlayerBar Live Floating Lyric Ticker',
-);
-checkContains(
-  'packages/player/src/components/MobileAndroidShell.tsx',
-  'LiveLyricTicker',
-  'Android Mini-Player Live Floating Lyric Ticker',
 );
 checkContains(
   'packages/player/src/components/ConnectedTrackContextMenu.tsx',

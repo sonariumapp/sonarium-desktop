@@ -43,10 +43,7 @@ import { CustomViewSidebarEntries } from '../components/CustomViewSidebarEntries
 import { DesktopEnhancementsShell } from '../components/DesktopEnhancementsShell';
 import { DevTools } from '../components/DevTools';
 import { FlatpakWarningBanner } from '../components/FlatpakWarningBanner';
-import { KeypadNavigation } from '../components/KeypadNavigation';
-import { MobileAndroidShell } from '../components/MobileAndroidShell';
 import { SoundProvider } from '../components/SoundProvider';
-import { SplashIntro } from '../components/SplashIntro';
 import { StreamResolver } from '../components/StreamResolver';
 import { useMobileEnhancementsStore } from '../services/mobileEnhancements';
 import { GlobalShortcuts } from '../shortcuts';
@@ -173,7 +170,6 @@ const RootComponent = () => {
   return (
     <PlayerShell onContextMenu={(e) => e.preventDefault()}>
       <GlobalShortcuts />
-      <SplashIntro />
       <div>
         <ConnectedTitleBar />
         <FlatpakWarningBanner />
@@ -277,15 +273,8 @@ const RootComponent = () => {
         </PlayerWorkspace>
       </SoundProvider>
 
-      {isMobileEnv() ? (
-        <MobileAndroidShell />
-      ) : (
-        <>
-          <DesktopEnhancementsShell />
-          <ConnectedPlayerBar />
-        </>
-      )}
-      <KeypadNavigation />
+      <DesktopEnhancementsShell />
+      <ConnectedPlayerBar />
       <Toaster />
       <ConnectedSettingsModal />
       <DevTools />

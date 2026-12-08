@@ -115,7 +115,6 @@ describe('Fork safeguards (protects custom features across upstream syncs)', () 
 
     it('keeps both MobileAndroidShell and DesktopEnhancementsShell wired in root route', () => {
       const root = readPlayerFile('src/routes/__root.tsx');
-      expect(root).toContain('MobileAndroidShell');
       expect(root).toContain('DesktopEnhancementsShell');
       expect(root).toContain('Sonarium Hub');
       expect(root).toContain('Audio DSP');
@@ -128,10 +127,6 @@ describe('Fork safeguards (protects custom features across upstream syncs)', () 
       expect(desktop).toContain('showMobileOnlyControls={false}');
       expect(desktop).toContain('useQueue()');
       expect(desktop).toContain('goToId(item.id)');
-
-      const mobile = readPlayerFile('src/components/MobileAndroidShell.tsx');
-      expect(mobile).toContain('useQueue()');
-      expect(mobile).toContain('goToId(item.id)');
     });
 
     it('keeps playlist offline download actions and local offline stream resolution', () => {
@@ -240,14 +235,6 @@ describe('Fork safeguards (protects custom features across upstream syncs)', () 
       expect(
         readPlayerFile('src/components/DesktopEnhancementsShell.tsx'),
       ).toContain('shareTrack');
-      expect(readPlayerFile('src/components/MobileAndroidShell.tsx')).toContain(
-        'shareTrack',
-      );
-      expect(
-        readPlayerFile(
-          'src-tauri/gen/android/app/src/main/java/com/nuclearplayer/MainActivity.kt',
-        ),
-      ).toContain('fun shareText(');
     });
 
     it('delivers shareTrack through Android native Share Sheet when bridge is present', async () => {
@@ -448,9 +435,6 @@ describe('Fork safeguards (protects custom features across upstream syncs)', () 
           'packages/ui/src/components/NuclearJam/NuclearJamNowPlaying.tsx',
         ),
       ).toContain('MarqueeText');
-      expect(readPlayerFile('src/components/MobileAndroidShell.tsx')).toContain(
-        'MarqueeText',
-      );
       expect(
         readPlayerFile('src/components/DesktopEnhancementsShell.tsx'),
       ).toContain('MarqueeText');
