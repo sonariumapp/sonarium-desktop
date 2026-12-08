@@ -68,7 +68,6 @@ import { AudioDspPanel } from './AudioDspPanel';
 import { BeatVisualizer } from './BeatVisualizer';
 import { ConnectedStreamVerification } from './ConnectedStreamVerification';
 import { CustomWallpaperSection } from './CustomWallpaperSection';
-import { FakeBankModal } from './FakeBankModal';
 
 const formatSeconds = (sec: number): string => {
   if (!Number.isFinite(sec) || sec < 0) {
@@ -160,7 +159,6 @@ export const DesktopEnhancementsShell: FC = () => {
 
   const wrappedStats = useWrappedStatsStore();
 
-  const [fakeBankOpen, setFakeBankOpen] = useState(false);
   const [searchingAllStreams, setSearchingAllStreams] = useState(false);
   const [vinylMode, setVinylMode] = useState(false);
   const [heartBurstKey, setHeartBurstKey] = useState(0);
@@ -462,13 +460,6 @@ export const DesktopEnhancementsShell: FC = () => {
                 <span className="text-base font-extrabold">Sonarium Hub</span>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-300 transition hover:bg-amber-500/25"
-                  onClick={() => setFakeBankOpen(true)}
-                >
-                  🏦 Loans
-                </button>
                 <button
                   type="button"
                   onClick={() => setDesktopHubOpen(false)}
@@ -1648,11 +1639,6 @@ export const DesktopEnhancementsShell: FC = () => {
           </div>
         </div>
       )}
-
-      <FakeBankModal
-        open={fakeBankOpen}
-        onClose={() => setFakeBankOpen(false)}
-      />
     </>
   );
 };

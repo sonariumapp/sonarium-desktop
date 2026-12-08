@@ -69,7 +69,6 @@ const REQUIRED_FORK_FILES = [
   'packages/player/src/components/DesktopEnhancementsShell.tsx',
   'packages/player/src/components/AudioDspPanel.tsx',
   'packages/player/src/components/BeatVisualizer.tsx',
-  'packages/player/src/components/FakeBankModal.tsx',
   'packages/player/src/components/LiveLyricTicker.tsx',
   'packages/player/src/views/Dashboard/components/PersonalizedDashboard.tsx',
   'packages/player/src/services/mobileEnhancements.ts',
