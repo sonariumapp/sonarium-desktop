@@ -1,0 +1,25 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`NuclearJamConnecting > (Snapshot) renders with labels 1`] = `
+<div>
+  <div
+    class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
+    data-testid="jam-connecting"
+  >
+    <span
+      class="animate-pulse rounded-full bg-current/70 size-10"
+      data-testid="loader"
+    />
+    <h1
+      class="text-foreground text-3xl"
+    >
+      Connecting to Nuclear...
+    </h1>
+    <h2
+      class="text-foreground/60 text-xl"
+    >
+      Make sure Nuclear is running
+    </h2>
+  </div>
+</div>
+`;

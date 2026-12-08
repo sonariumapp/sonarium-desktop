@@ -1,0 +1,471 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`FavoriteAlbums view > (Snapshot) renders empty state 1`] = `
+<main
+  class="surface-muted col-start-2 row-start-1 max-w-full min-w-0 overflow-x-hidden overflow-y-auto"
+  data-testid="player-workspace-main"
+>
+  <div
+    class="relative h-full w-full overflow-hidden"
+  >
+    <div
+      animate="center"
+      class="absolute inset-0 h-full w-full will-change-[transform]"
+      exit="exit"
+      initial="enter"
+      transition="[object Object]"
+    >
+      <div
+        class="surface-background relative flex h-full min-h-0 w-full flex-1 flex-col items-start justify-start px-3 pt-3 md:px-6 md:pt-6"
+        data-testid="favorite-albums-view"
+      >
+        <h1
+          class="mb-3 flex w-full flex-0 flex-row text-center text-xl font-bold md:mb-6 md:text-3xl"
+          data-testid="title"
+        >
+          Favorite albums
+        </h1>
+        <div
+          class="relative h-full flex min-h-0 w-full flex-1 flex-col"
+        >
+          <div
+            class="scrollbar-hide flex h-full w-full flex-col overflow-auto"
+            style="scrollbar-width: none;"
+          >
+            <div
+              class="flex flex-col items-center justify-center text-center gap-4 p-8 flex-1"
+              data-testid="empty-state"
+            >
+              <div
+                class="text-foreground"
+              >
+                <svg
+                  aria-hidden="true"
+                  class="lucide lucide-disc3 lucide-disc-3"
+                  fill="none"
+                  height="48"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                  width="48"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="10"
+                  />
+                  <path
+                    d="M6 12c0-1.7.7-3.2 1.8-4.2"
+                  />
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="2"
+                  />
+                  <path
+                    d="M18 12c0 1.7-.7 3.2-1.8 4.2"
+                  />
+                </svg>
+              </div>
+              <div
+                class="flex flex-col gap-1"
+              >
+                <h3
+                  class="text-foreground text-lg font-bold"
+                >
+                  No favorite albums yet
+                </h3>
+                <p
+                  class="text-foreground text-sm opacity-60"
+                >
+                  Albums you mark as favorites will appear here
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+`;
+
+exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
+<main
+  class="surface-muted col-start-2 row-start-1 max-w-full min-w-0 overflow-x-hidden overflow-y-auto"
+  data-testid="player-workspace-main"
+>
+  <div
+    class="relative h-full w-full overflow-hidden"
+  >
+    <div
+      animate="center"
+      class="absolute inset-0 h-full w-full will-change-[transform]"
+      exit="exit"
+      initial="enter"
+      transition="[object Object]"
+    >
+      <div
+        class="surface-background relative flex h-full min-h-0 w-full flex-1 flex-col items-start justify-start px-3 pt-3 md:px-6 md:pt-6"
+        data-testid="favorite-albums-view"
+      >
+        <h1
+          class="mb-3 flex w-full flex-0 flex-row text-center text-xl font-bold md:mb-6 md:text-3xl"
+          data-testid="title"
+        >
+          Favorite albums
+        </h1>
+        <div
+          class="relative h-full flex min-h-0 w-full flex-1 flex-col"
+        >
+          <div
+            class="scrollbar-hide flex h-full w-full flex-col overflow-auto"
+            style="scrollbar-width: none;"
+          >
+            <div
+              class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4 pr-2 pb-4"
+              role="grid"
+            >
+              <div
+                class="group relative w-42 max-w-full"
+                data-testid="card-container"
+              >
+                <button
+                  class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+                  data-headlessui-state=""
+                  data-testid="card"
+                  type="button"
+                >
+                  <div
+                    class="border-border flex h-full rounded-md border-(length:--border-width) shadow-none surface-card relative aspect-square w-full items-center justify-center overflow-hidden p-0"
+                  >
+                    <div
+                      class="overflow-hidden absolute inset-0"
+                    >
+                      <div
+                        class="pointer-events-none absolute inset-0 flex items-center justify-center"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          class="lucide lucide-cassette-tape opacity-20"
+                          fill="none"
+                          height="96"
+                          stroke="currentColor"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="0.5"
+                          viewBox="0 0 24 24"
+                          width="96"
+                          xmlns="http://www.w3.org/2000/svg"
+                        >
+                          <rect
+                            height="16"
+                            rx="2"
+                            width="20"
+                            x="2"
+                            y="4"
+                          />
+                          <circle
+                            cx="8"
+                            cy="10"
+                            r="2"
+                          />
+                          <path
+                            d="M8 12h8"
+                          />
+                          <circle
+                            cx="16"
+                            cy="10"
+                            r="2"
+                          />
+                          <path
+                            d="m6 20 .7-2.9A1.4 1.4 0 0 1 8.1 16h7.8a1.4 1.4 0 0 1 1.4 1l.7 3"
+                          />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    class="min-w-0"
+                  >
+                    <div
+                      class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
+                      data-testid="card-title"
+                    >
+                      Album album-1
+                    </div>
+                  </div>
+                </button>
+                <div
+                  class="group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y pointer-events-none absolute inset-0 border-(length:--border-width) border-transparent p-2 transition-all"
+                >
+                  <div
+                    class="relative aspect-square"
+                  >
+                    <div
+                      class="absolute inset-(--border-width) overflow-hidden rounded-[calc(var(--radius-md)-var(--border-width))]"
+                    >
+                      <div
+                        animate="idle"
+                        class="surface-background border-border absolute right-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-t-(length:--border-width) border-l-(length:--border-width) bg-clip-padding pointer-events-auto"
+                      >
+                        <div>
+                          <div
+                            class="relative"
+                            data-headlessui-state=""
+                          >
+                            <div
+                              aria-expanded="false"
+                              class="cursor-pointer"
+                              data-headlessui-state=""
+                              id="headlessui-popover-button-:r7:"
+                            >
+                              <button
+                                aria-label="More actions"
+                                class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 surface-background hover:surface-muted rounded-none bg-clip-padding"
+                                data-headlessui-state=""
+                                data-testid="card-menu-button"
+                                type="button"
+                              >
+                                <svg
+                                  aria-hidden="true"
+                                  class="lucide lucide-ellipsis-vertical"
+                                  fill="none"
+                                  height="16"
+                                  stroke="currentColor"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  stroke-width="2"
+                                  viewBox="0 0 24 24"
+                                  width="16"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                >
+                                  <circle
+                                    cx="12"
+                                    cy="12"
+                                    r="1"
+                                  />
+                                  <circle
+                                    cx="12"
+                                    cy="5"
+                                    r="1"
+                                  />
+                                  <circle
+                                    cx="12"
+                                    cy="19"
+                                    r="1"
+                                  />
+                                </svg>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                        <div>
+                          <button
+                            aria-label="Play"
+                            class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 surface-primary hover:surface-muted rounded-none bg-clip-padding"
+                            data-headlessui-state=""
+                            data-testid="card-play-button"
+                            type="button"
+                          >
+                            <svg
+                              aria-hidden="true"
+                              class="lucide lucide-play"
+                              fill="none"
+                              height="16"
+                              stroke="currentColor"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              viewBox="0 0 24 24"
+                              width="16"
+                              xmlns="http://www.w3.org/2000/svg"
+                            >
+                              <path
+                                d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+                              />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div
+                class="group relative w-42 max-w-full"
+                data-testid="card-container"
+              >
+                <button
+                  class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+                  data-headlessui-state=""
+                  data-testid="card"
+                  type="button"
+                >
+                  <div
+                    class="border-border flex h-full rounded-md border-(length:--border-width) shadow-none surface-card relative aspect-square w-full items-center justify-center overflow-hidden p-0"
+                  >
+                    <div
+                      class="overflow-hidden absolute inset-0"
+                    >
+                      <div
+                        class="pointer-events-none absolute inset-0 flex items-center justify-center"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          class="lucide lucide-cassette-tape opacity-20"
+                          fill="none"
+                          height="96"
+                          stroke="currentColor"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="0.5"
+                          viewBox="0 0 24 24"
+                          width="96"
+                          xmlns="http://www.w3.org/2000/svg"
+                        >
+                          <rect
+                            height="16"
+                            rx="2"
+                            width="20"
+                            x="2"
+                            y="4"
+                          />
+                          <circle
+                            cx="8"
+                            cy="10"
+                            r="2"
+                          />
+                          <path
+                            d="M8 12h8"
+                          />
+                          <circle
+                            cx="16"
+                            cy="10"
+                            r="2"
+                          />
+                          <path
+                            d="m6 20 .7-2.9A1.4 1.4 0 0 1 8.1 16h7.8a1.4 1.4 0 0 1 1.4 1l.7 3"
+                          />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    class="min-w-0"
+                  >
+                    <div
+                      class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
+                      data-testid="card-title"
+                    >
+                      Album album-2
+                    </div>
+                  </div>
+                </button>
+                <div
+                  class="group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y pointer-events-none absolute inset-0 border-(length:--border-width) border-transparent p-2 transition-all"
+                >
+                  <div
+                    class="relative aspect-square"
+                  >
+                    <div
+                      class="absolute inset-(--border-width) overflow-hidden rounded-[calc(var(--radius-md)-var(--border-width))]"
+                    >
+                      <div
+                        animate="idle"
+                        class="surface-background border-border absolute right-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-t-(length:--border-width) border-l-(length:--border-width) bg-clip-padding pointer-events-auto"
+                      >
+                        <div>
+                          <div
+                            class="relative"
+                            data-headlessui-state=""
+                          >
+                            <div
+                              aria-expanded="false"
+                              class="cursor-pointer"
+                              data-headlessui-state=""
+                              id="headlessui-popover-button-:rb:"
+                            >
+                              <button
+                                aria-label="More actions"
+                                class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 surface-background hover:surface-muted rounded-none bg-clip-padding"
+                                data-headlessui-state=""
+                                data-testid="card-menu-button"
+                                type="button"
+                              >
+                                <svg
+                                  aria-hidden="true"
+                                  class="lucide lucide-ellipsis-vertical"
+                                  fill="none"
+                                  height="16"
+                                  stroke="currentColor"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  stroke-width="2"
+                                  viewBox="0 0 24 24"
+                                  width="16"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                >
+                                  <circle
+                                    cx="12"
+                                    cy="12"
+                                    r="1"
+                                  />
+                                  <circle
+                                    cx="12"
+                                    cy="5"
+                                    r="1"
+                                  />
+                                  <circle
+                                    cx="12"
+                                    cy="19"
+                                    r="1"
+                                  />
+                                </svg>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                        <div>
+                          <button
+                            aria-label="Play"
+                            class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 surface-primary hover:surface-muted rounded-none bg-clip-padding"
+                            data-headlessui-state=""
+                            data-testid="card-play-button"
+                            type="button"
+                          >
+                            <svg
+                              aria-hidden="true"
+                              class="lucide lucide-play"
+                              fill="none"
+                              height="16"
+                              stroke="currentColor"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              viewBox="0 0 24 24"
+                              width="16"
+                              xmlns="http://www.w3.org/2000/svg"
+                            >
+                              <path
+                                d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+                              />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+`;

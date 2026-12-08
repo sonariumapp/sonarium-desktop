@@ -1,0 +1,142 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Playlists view > renders playlist cards when playlists exist 1`] = `
+[
+  <button
+    class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+    data-headlessui-state=""
+    data-testid="card"
+    type="button"
+  >
+    <div
+      class="border-border flex h-full rounded-md border-(length:--border-width) shadow-none surface-card relative aspect-square w-full items-center justify-center overflow-hidden p-0"
+    >
+      <div
+        class="flex h-full w-full items-center justify-center"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-cassette-tape opacity-20"
+          fill="none"
+          height="96"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="0.5"
+          viewBox="0 0 24 24"
+          width="96"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <rect
+            height="16"
+            rx="2"
+            width="20"
+            x="2"
+            y="4"
+          />
+          <circle
+            cx="8"
+            cy="10"
+            r="2"
+          />
+          <path
+            d="M8 12h8"
+          />
+          <circle
+            cx="16"
+            cy="10"
+            r="2"
+          />
+          <path
+            d="m6 20 .7-2.9A1.4 1.4 0 0 1 8.1 16h7.8a1.4 1.4 0 0 1 1.4 1l.7 3"
+          />
+        </svg>
+      </div>
+    </div>
+    <div
+      class="min-w-0"
+    >
+      <div
+        class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
+        data-testid="card-title"
+      >
+        Rock Classics
+      </div>
+      <div
+        class="text-card-foreground truncate text-xs opacity-60"
+        data-testid="card-subtitle"
+      >
+        10 tracks
+      </div>
+    </div>
+  </button>,
+  <button
+    class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+    data-headlessui-state=""
+    data-testid="card"
+    type="button"
+  >
+    <div
+      class="border-border flex h-full rounded-md border-(length:--border-width) shadow-none surface-card relative aspect-square w-full items-center justify-center overflow-hidden p-0"
+    >
+      <div
+        class="flex h-full w-full items-center justify-center"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-cassette-tape opacity-20"
+          fill="none"
+          height="96"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="0.5"
+          viewBox="0 0 24 24"
+          width="96"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <rect
+            height="16"
+            rx="2"
+            width="20"
+            x="2"
+            y="4"
+          />
+          <circle
+            cx="8"
+            cy="10"
+            r="2"
+          />
+          <path
+            d="M8 12h8"
+          />
+          <circle
+            cx="16"
+            cy="10"
+            r="2"
+          />
+          <path
+            d="m6 20 .7-2.9A1.4 1.4 0 0 1 8.1 16h7.8a1.4 1.4 0 0 1 1.4 1l.7 3"
+          />
+        </svg>
+      </div>
+    </div>
+    <div
+      class="min-w-0"
+    >
+      <div
+        class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
+        data-testid="card-title"
+      >
+        Chill Vibes
+      </div>
+      <div
+        class="text-card-foreground truncate text-xs opacity-60"
+        data-testid="card-subtitle"
+      >
+        8 tracks
+      </div>
+    </div>
+  </button>,
+]
+`;

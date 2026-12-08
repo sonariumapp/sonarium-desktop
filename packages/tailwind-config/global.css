@@ -1,0 +1,560 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './utilities.css';
+@import './theme.css';
+
+@source '../player';
+@source '../ui';
+@source '../storybook';
+@source '../videos';
+
+:root {
+  /* Surfaces and their foregrounds */
+  --background: oklch(0.9163 0.0361 7.16);
+  --foreground: oklch(0% 0 0);
+
+  --muted: oklch(100% 0 0);
+  --muted-foreground: oklch(0% 0 0);
+
+  --card: oklch(0.8 0.12 4.56);
+  --card-foreground: oklch(0% 0 0);
+
+  --popover: oklch(0.8 0.12 4.56);
+  --popover-foreground: oklch(0% 0 0);
+
+  --input: oklch(100% 0 0);
+  --input-foreground: oklch(0% 0 0);
+
+  --primary: oklch(0.8 0.12 4.56);
+  --primary-foreground: oklch(0% 0 0);
+
+  /* Accents and their foregrounds */
+  --accent-green: oklch(0.88 0.13 145);
+  --accent-yellow: oklch(0.8882 0.15 95);
+  --accent-purple: oklch(0.82 0.1 300);
+  --accent-blue: oklch(0.84 0.083 250);
+  --accent-orange: oklch(0.88 0.085 65);
+  --accent-cyan: oklch(0.88 0.09 200);
+  --accent-red: oklch(0.7327 0.2428 18);
+
+  --accent-green-foreground: oklch(0% 0 0);
+  --accent-yellow-foreground: oklch(0% 0 0);
+  --accent-purple-foreground: oklch(0% 0 0);
+  --accent-blue-foreground: oklch(0% 0 0);
+  --accent-orange-foreground: oklch(0% 0 0);
+  --accent-cyan-foreground: oklch(0% 0 0);
+  --accent-red-foreground: oklch(100% 0 0);
+
+  /* Borders, rings, overlays */
+  --border: oklch(0% 0 0);
+  --border-width: 2px;
+  --ring: oklch(0% 0 0);
+  --overlay: oklch(0% 0 0 / 0.4);
+
+  /* Surface gradients */
+  --background-gradient: none;
+  --muted-gradient: none;
+  --card-gradient: none;
+  --popover-gradient: none;
+  --input-gradient: none;
+  --primary-gradient: none;
+  --accent-green-gradient: none;
+  --accent-yellow-gradient: none;
+  --accent-purple-gradient: none;
+  --accent-blue-gradient: none;
+  --accent-orange-gradient: none;
+  --accent-cyan-gradient: none;
+  --accent-red-gradient: none;
+
+  /* Wallpaper */
+  --wallpaper: none;
+
+  /* Shadows */
+  --shadow-color: oklch(0% 0 0);
+  --shadow-x: 2px;
+  --shadow-y: 2px;
+  --shadow-blur: 0px;
+
+  /* Typography */
+  --font-size-base: 16px;
+  --font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --default-font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-family-heading: 'Bricolage Grotesque', var(--default-font-family);
+  --font-family-mono:
+    'Space Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+  --font-weight-normal: 400;
+  --font-weight-bold: 700;
+  --font-weight-extra-bold: 800;
+
+  /* Border Radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+@layer base {
+  @media (max-width: 767px) {
+    :root {
+      --font-size-base: 11.5px;
+    }
+  }
+
+  html[data-android='true'] {
+    --font-size-base: 11.5px;
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  html[data-android='true'] body,
+  html[data-android='true'] #root {
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  /* 10-foot Google TV / Android TV adjustments: restore crisp UI scale,
+     overscan safe margins, and unmistakable D-pad focus highlights. */
+  html[data-android-tv='true'] {
+    --font-size-base: 15px;
+  }
+
+  html[data-android-tv='true'] #root {
+    padding: 12px 18px;
+    box-sizing: border-box;
+  }
+
+  html[data-android-tv='true'] *:focus,
+  html[data-android-tv='true'] *:focus-visible {
+    outline: 3px solid var(--foreground) !important;
+    outline-offset: 2px !important;
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 55%, transparent) !important;
+    scroll-margin: 72px;
+  }
+
+  html {
+    font-size: var(--font-size-base);
+  }
+
+  body {
+    @apply text-foreground bg-background cursor-default font-normal select-none;
+  }
+
+  h1 {
+    @apply font-heading font-extrabold;
+  }
+
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-bold;
+  }
+}
+
+/* Launch mark: two rings leave the bat mark like a sonar ping. */
+@keyframes nuclear-sonar {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  35% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+.nuclear-sonar {
+  animation: nuclear-sonar 0.9s ease-out forwards;
+}
+
+.nuclear-sonar-delay {
+  animation-delay: 0.18s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nuclear-sonar {
+    animation: none;
+  }
+}
+
+/* Android power-save: stay responsive instead of spending frames on motion. */
+html[data-power-save='true'] *,
+html[data-power-save='true'] *::before,
+html[data-power-save='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Keyboard focus: a hard 2px foreground outline reads as nuclear chrome on
+   every palette, and keeps D-pad / Tab focus visible without removing the
+   component rings or the seek slider's own offset. */
+:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+[data-transitions='suspended'],
+[data-transitions='suspended'] * {
+  transition: none !important;
+}
+
+[data-theme='dark'] {
+  --background: oklch(0.22 0.03 5);
+  --foreground: oklch(0.9 0.008 5);
+
+  --muted: oklch(0.27 0.035 5);
+  --muted-foreground: oklch(0.9 0.008 5);
+
+  --card: oklch(0.5 0.1 5);
+  --card-foreground: oklch(0.95 0 0);
+
+  --popover: oklch(0.5 0.1 5);
+  --popover-foreground: oklch(0.95 0 0);
+
+  --input: oklch(0.15 0.02 5);
+  --input-foreground: oklch(0.93 0 0);
+
+  --primary: oklch(0.5 0.1 5);
+  --primary-foreground: oklch(0.95 0 0);
+
+  --accent-green: oklch(0.72 0.14 145);
+  --accent-yellow: oklch(0.78 0.14 95);
+  --accent-purple: oklch(0.7 0.13 300);
+  --accent-blue: oklch(0.72 0.12 250);
+  --accent-orange: oklch(0.75 0.12 65);
+  --accent-cyan: oklch(0.75 0.11 200);
+  --accent-red: oklch(0.68 0.14 18);
+
+  --accent-green-foreground: oklch(0.15 0 0);
+  --accent-yellow-foreground: oklch(0.15 0 0);
+  --accent-purple-foreground: oklch(0.95 0 0);
+  --accent-blue-foreground: oklch(0.95 0 0);
+  --accent-orange-foreground: oklch(0.15 0 0);
+  --accent-cyan-foreground: oklch(0.15 0 0);
+  --accent-red-foreground: oklch(0.95 0 0);
+
+  --border: oklch(0.68 0.11 5);
+  --border-width: 1px;
+  --ring: oklch(0.9 0.008 5);
+
+  --shadow-x: 0px;
+  --shadow-y: 0px;
+}
+
+/* Unlayered overrides so OLED tokens and custom wallpaper translucency win over @layer utilities and [data-theme='dark'] */
+html[data-oled='true'],
+html[data-oled='true'][data-theme='dark'] {
+  --background: #000000;
+  --muted: #070709;
+  --card: #101014;
+  --popover: #101014;
+  --input: #0a0a0d;
+}
+
+html[data-custom-wallpaper='true'],
+html[data-custom-wallpaper='true'] body,
+html[data-custom-wallpaper='true'][data-oled='true'] body {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html[data-custom-wallpaper='true'] [data-testid='wallpaper-layer'] {
+  background-image: var(--wallpaper);
+  filter: blur(var(--custom-wallpaper-blur, 2px));
+  transform: scale(1.04);
+}
+
+html[data-custom-wallpaper='true'] [data-testid='wallpaper-layer']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, var(--custom-wallpaper-dim, 0.45));
+}
+
+html[data-custom-wallpaper='true'] .surface-muted,
+html[data-custom-wallpaper='true'] .surface-background,
+html[data-custom-wallpaper='true'] .surface-sidebar-left,
+html[data-custom-wallpaper='true'] .surface-sidebar-right,
+html[data-custom-wallpaper='true'] .surface-topbar,
+html[data-custom-wallpaper='true'] .surface-bottombar {
+  background-color: color-mix(
+    in srgb,
+    var(--background) var(--custom-wallpaper-surface-alpha, 62%),
+    transparent
+  );
+  background-image: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Avoid double/triple-stacking frosted opacity on nested PlayerWorkspace wrappers */
+html[data-custom-wallpaper='true']
+  .surface-muted:has(> [data-testid='player-workspace-main']) {
+  background-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-custom-wallpaper='true']
+  [data-testid='player-workspace-main']:has(> div > .surface-background),
+html[data-custom-wallpaper='true']
+  [data-testid='player-workspace-main']:has(> .surface-background) {
+  background-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-custom-wallpaper='true'] [role='dialog'] .surface-background,
+html[data-custom-wallpaper='true'] .surface-popover {
+  background-color: color-mix(in srgb, var(--background) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Android WebView: backdrop-filter over scrolling content is per-frame GPU
+   work and reads as jank plus battery drain, so wallpaper mode there keeps the
+   translucency but drops the blur and raises surface alpha to hold contrast
+   (R-25) without the frost. */
+html[data-custom-wallpaper='true'][data-android='true'] .surface-muted,
+html[data-custom-wallpaper='true'][data-android='true'] .surface-background,
+html[data-custom-wallpaper='true'][data-android='true'] .surface-sidebar-left,
+html[data-custom-wallpaper='true'][data-android='true'] .surface-sidebar-right,
+html[data-custom-wallpaper='true'][data-android='true'] .surface-topbar,
+html[data-custom-wallpaper='true'][data-android='true'] .surface-bottombar {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-color: color-mix(in srgb, var(--background) 85%, transparent);
+}
+
+html[data-custom-wallpaper='true'][data-android='true']
+  [role='dialog']
+  .surface-background,
+html[data-custom-wallpaper='true'][data-android='true'] .surface-popover {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-color: color-mix(in srgb, var(--background) 92%, transparent);
+}
+
+@keyframes nuclear-vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes nuclear-eq-bar {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes nuclear-heart-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45) translateY(-16px);
+  }
+}
+
+.nuclear-vinyl-spin {
+  animation: nuclear-vinyl-spin 16s linear infinite;
+}
+
+.nuclear-eq-bar {
+  transform-origin: bottom;
+  animation: nuclear-eq-bar 0.85s ease-in-out infinite;
+}
+
+.nuclear-heart-burst {
+  animation: nuclear-heart-burst 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes nuclear-title-marquee {
+  0%,
+  12% {
+    transform: translateX(0);
+  }
+  46%,
+  58% {
+    transform: translateX(var(--marquee-distance, 0px));
+  }
+  92%,
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.nuclear-marquee-content {
+  text-decoration-line: inherit;
+}
+
+.nuclear-marquee-mask {
+  mask-image: linear-gradient(
+    to right,
+    black 0,
+    black calc(100% - 14px),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    black 0,
+    black calc(100% - 14px),
+    transparent 100%
+  );
+}
+
+.nuclear-marquee-animate {
+  will-change: transform;
+  animation-name: nuclear-title-marquee;
+  animation-duration: var(--marquee-duration, 8s);
+  animation-timing-function: linear;
+  animation-delay: 0.8s;
+  animation-iteration-count: infinite;
+}
+
+[data-transitions='suspended'] .nuclear-marquee-animate {
+  animation-play-state: paused;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nuclear-marquee-container:hover .nuclear-marquee-animate {
+    animation-play-state: paused;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nuclear-marquee-mask {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .nuclear-marquee-animate {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    animation: none;
+    transform: none;
+    will-change: auto;
+  }
+}
+
+/* Seek slider: webkit range inputs render no track or thumb with
+   appearance-none, so the player's seek bar styles both explicitly and
+   fills the played portion through the --seek-progress variable the
+   component sets inline. */
+.seek-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--primary) 0%,
+    var(--primary) var(--seek-progress, 0%),
+    color-mix(in oklab, var(--muted-foreground) 35%, transparent)
+      var(--seek-progress, 0%),
+    color-mix(in oklab, var(--muted-foreground) 35%, transparent) 100%
+  );
+  outline-offset: 4px;
+}
+
+.seek-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--primary);
+  border: none;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--background) 80%, transparent);
+}
+
+.seek-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--primary);
+  border: none;
+}
+
+/* Sonner injects this layout with a <style> element at runtime. Some Android
+   WebViews drop runtime <style> sheets (see dynamicStyles.ts), which left
+   toasts in normal document flow under the player. Keep the layout static. */
+[data-sonner-toaster] {
+  position: fixed;
+  width: var(--width);
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  z-index: 999999999;
+}
+[data-sonner-toaster][data-y-position='top'] {
+  top: var(--offset-top);
+}
+[data-sonner-toaster][data-y-position='bottom'] {
+  bottom: var(--offset-bottom);
+}
+[data-sonner-toaster][data-x-position='center'] {
+  left: 50%;
+  transform: translateX(-50%);
+}
+[data-sonner-toaster][data-x-position='right'] {
+  right: var(--offset-right);
+}
+[data-sonner-toaster][data-x-position='left'] {
+  left: var(--offset-left);
+}
+[data-sonner-toast] {
+  position: absolute;
+  box-sizing: border-box;
+}
+@media (max-width: 600px) {
+  [data-sonner-toaster] {
+    left: var(--mobile-offset-left);
+    right: var(--mobile-offset-right);
+    width: 100%;
+  }
+  [data-sonner-toaster][data-x-position='center'] {
+    left: var(--mobile-offset-left);
+    right: var(--mobile-offset-right);
+    transform: none;
+  }
+  [data-sonner-toaster][data-y-position='top'] {
+    top: var(--mobile-offset-top);
+  }
+  [data-sonner-toaster][data-y-position='bottom'] {
+    bottom: var(--mobile-offset-bottom);
+  }
+  [data-sonner-toaster] [data-sonner-toast] {
+    left: 0;
+    right: 0;
+    width: calc(100% - var(--mobile-offset-left) * 2);
+  }
+}

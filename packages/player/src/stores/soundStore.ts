@@ -1,0 +1,102 @@
+import { create } from 'zustand';
+
+import { AudioSource, SoundStatus } from '@nuclearplayer/hifi';
+
+import { eventBus } from '../services/eventBus';
+import { Logger } from '../services/logger';
+import { secondsToMs } from '../utils/time';
+
+type SoundState = {
+  src: AudioSource | null;
+  status: SoundStatus;
+  seek: number;
+  seekVersion: number;
+  seekTarget: number | undefined;
+  seekTargetUrl: string | null;
+  duration: number;
+  crossfadeMs: number;
+  preload: 'none' | 'metadata' | 'auto';
+  crossOrigin: '' | 'anonymous' | 'use-credentials';
+};
+
+type SoundActions = {
+  setSrc: (src: AudioSource | null) => void;
+  play: () => void;
+  pause: () => void;
+  stop: () => void;
+  toggle: () => void;
+  seekTo: (seconds: number) => void;
+  updatePlayback: (position: number, duration: number) => void;
+  setCrossfadeMs: (ms: number) => void;
+  setPreload: (mode: 'none' | 'metadata' | 'auto') => void;
+  setCrossOrigin: (v: '' | 'anonymous' | 'use-credentials') => void;
+};
+
+export const useSoundStore = create<SoundState & SoundActions>((set, get) => ({
+  src: null,
+  status: 'stopped',
+  seek: 0,
+  seekVersion: 0,
+  seekTarget: undefined,
+  seekTargetUrl: null,
+  duration: 0,
+  crossfadeMs: 0,
+  preload: 'auto',
+  crossOrigin: '',
+  setSrc: (src) => {
+    set({
+      src,
+      seek: src?.startPositionSeconds ?? 0,
+      seekTarget: undefined,
+      seekTargetUrl: null,
+      duration: 0,
+    });
+    Logger.playback.debug(`Set source: ${src?.url ?? 'null'}`);
+  },
+  play: () => {
+    set({ status: 'playing' });
+    Logger.playback.debug('Play');
+  },
+  pause: () => {
+    set({ status: 'paused' });
+    Logger.playback.debug('Pause');
+  },
+  stop: () => {
+    set({ status: 'stopped', seek: 0 });
+    Logger.playback.debug('Stop');
+  },
+  toggle: () => {
+    const { status } = get();
+    if (status === 'playing') {
+      get().pause();
+    } else {
+      get().play();
+    }
+  },
+  seekTo: (seconds) => {
+    const state = get();
+    const clamped =
+      state.duration > 0
+        ? Math.max(0, Math.min(seconds, state.duration))
+        : Math.max(0, seconds);
+    eventBus.emit('playbackSeeked', {
+      fromMs: secondsToMs(state.seek),
+      toMs: secondsToMs(clamped),
+    });
+    set((prev) => ({
+      seek: clamped,
+      seekTarget: clamped,
+      seekTargetUrl: prev.src?.url ?? null,
+      seekVersion: prev.seekVersion + 1,
+    }));
+  },
+  updatePlayback: (position, duration) =>
+    set((prev) => ({
+      seek: Number.isFinite(position) ? position : prev.seek,
+      duration:
+        Number.isFinite(duration) && duration > 0 ? duration : prev.duration,
+    })),
+  setCrossfadeMs: (ms) => set({ crossfadeMs: ms }),
+  setPreload: (mode) => set({ preload: mode }),
+  setCrossOrigin: (v) => set({ crossOrigin: v }),
+}));

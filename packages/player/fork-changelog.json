@@ -1,0 +1,222 @@
+[
+  {
+    "date": "2026-12-08T20:00",
+    "description": "Sonarium Desktop v1.0.0-beta.1 Launch (credit: @visadaking, @ivan, @jecka22lr) - Rebranded the unified Sonarium + Nuclear Mobile feature set for Linux, Windows, and macOS desktop (`com.sonarium.desktop`), wired to `sonarium-plugins` and `sonarium-themes`, bringing Desktop PlayerBar controls, 3-tab Sound Engine & DSP studio, MPRIS & Discord Rich Presence, LAN P2P Sync, Spotify Sync, Wrapped analytics, Custom Wallpapers, Library Health diagnostics, Sonarium Jam 6-digit PIN pairing, built-in adblocker, and local Linux/Windows packaging.",
+    "type": "feature",
+    "author": "ivan",
+    "contributors": ["ivan", "visadaking", "jecka22lr"],
+    "tags": [
+      { "label": "v1.0.0-beta.1", "color": "purple" },
+      { "label": "Sonarium Desktop", "color": "blue" },
+      { "label": "Sound Engine", "color": "cyan" }
+    ]
+  },
+  {
+    "date": "2026-12-08T19:00",
+    "description": "Sonarium Sound Engine, Architecture & UX Merge (credit: @visadaking / sonariumapp/sonarium & @jecka22lr) - Ported all Sonarium advancements while keeping 100% of Nuclear Mobile's existing features: added opt-in native Android Media3 ExoPlayer audio engine, WebAudio DSP preamp (-12..+12 dB), ReplayGain 2.0/1.0, hard-knee tail limiter & post-limiter Clip Indicator, bit-perfect / external-EQ bypass, Android USB DAC & sample-rate readout, 3-tab Sound Engine & DSP studio, Jump Back In dashboard quick-resume shelf & Library Health monitor, M3U8 playlist import/export & cover picker, local music folder scanner with ReplayGain/ID3 tag extraction, multi-provider mobileLyrics engine & Android MediaSession lyrics extras, 6-digit Jam PIN pairing & SHA-256 Bearer auth, SSRF/CORS stream server hardening, built-in adblocker, api.History for plugins, and adaptive refresh / power-save mode.",
+    "type": "feature",
+    "author": "ivan",
+    "contributors": ["ivan", "visadaking", "jecka22lr"],
+    "tags": [
+      { "label": "Sound Engine", "color": "cyan" },
+      { "label": "Security", "color": "red" },
+      { "label": "UI Polish", "color": "blue" },
+      { "label": "All Ports", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-12-01T21:05",
+    "description": "Mobile UI polish & Lyrics integration (credit: @visadaking, PR #3) - Redesigned floating rounded mini-player and pill-indicator bottom navigation bar, added dedicated Lyrics tab routing to a mobile-responsive /lyrics view, reduced MobileAndroidShell rerenders with granular Zustand selectors and memoization, and enabled nuclear-mini-player plugin support on mobile.",
+    "type": "improvement",
+    "author": "ivan",
+    "contributors": ["ivan", "visadaking"],
+    "tags": [
+      { "label": "Mobile UI", "color": "blue" },
+      { "label": "Android", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-12-01T02:08",
+    "description": "v1.1.4 - silly little changes",
+    "type": "improvement",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.1.4", "color": "purple" },
+      { "label": "All Ports", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-11-30T08:25",
+    "description": "v1.1.3 - Fixed some bugs",
+    "type": "fix",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.1.3", "color": "purple" },
+      { "label": "All Ports", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-11-28T14:30",
+    "description": "v1.1.2 - Fixed Linux PipeWire/WirePlumber silent playback with moving timer on track switches (removed audio.muted=true on <Sound> teardown, added state.restore-props=false to PULSE_PROP while keeping sink routing, remounted <Sound key={src.url}> and cleanly disconnected Web Audio DSP graphs per track); added Offline Download active card in Switch Audio Stream and 8s per-provider stream search timeout; added Dashboard Grid/Carousel shelf toggle, custom seed artists, and improved multi-seed personalized discovery.",
+    "type": "fix",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.1.2", "color": "purple" },
+      { "label": "All Ports", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-11-27T17:30",
+    "description": "v1.1.1 - Added smooth scrolling MarqueeText titles for overflowing track names across Player Bar, Nuclear Jam, and Now Playing views; added full Spotify public playlist pagination beyond 100 tracks; fixed full-screen Now Playing background turning transparent on track switch; fixed silent playback and timer-moving-in-silence bugs (avoiding Dolby ec-3/ac-3 and 5.1 surround streams, preserving Piped WebM/Opus metadata, catching unsupported MSE codecs, unlocking Web Audio DSP AudioContext, and preventing playback with empty or failed streams).",
+    "type": "fix",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.1.1", "color": "purple" },
+      { "label": "All Ports", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-11-27T01:58",
+    "description": "v1.1.0 - Added inline Add songs panel inside playlists, fixed mobile Add to playlist submenu overflow, synced Stream Verification state across views, capped MSE StallDetector nudges, and added premature stream EOF recovery instead of skipping tracks.",
+    "type": "fix",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.1.0", "color": "purple" },
+      { "label": "All Ports", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-11-26T02:05",
+    "description": "v1.0.9 - Fixed multiple songs playing simultaneously and ghost playback while paused (<audio> unmount teardown, DSP AudioContext cleanup, cancelled stale play promises, and pause-during-load/recovery guards), fixed random segment/song skipping, Cyrillic offline download collisions, stream switching and greyed-out verification, yt-dlp yt:/base64url URLs, YouTube 403 proxy UA/expiry checks, pooled HTTP requests, duplicate finished-track skips, P2P polling backoff, LRCLIB 429/5xx cooldown, and startup updater/plugin/log spam; added Custom Picture Theme & Background (requested by milana) and opt-outable anonymous install/usage counter.",
+    "type": "fix",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.0.9", "color": "purple" },
+      { "label": "All Ports", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-11-25T10:05",
+    "description": "v1.0.8 — Fixed SponsorBlock toast spam (merged overlapping segments, per-track skip tracking & toast deduplication), added Track Stream Verification to Android APK (Now Playing quick pill, Queue footer & Stream Switcher + native HTTP fallback), and fixed brief 0.2s bleed of Track #0 / previous track at the start of every song.",
+    "type": "fix",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.0.8", "color": "purple" },
+      { "label": "All Ports", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-11-25T08:05",
+    "description": "v1.0.7 — Fixed Repeat One pausing at track end instead of looping automatically (WebKitGTK/GStreamer, MSE & Chromium WebView) and fixed Live Lyric Ticker stale-track race & duration matching.",
+    "type": "fix",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.0.7", "color": "purple" },
+      { "label": "Playback", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-11-25T06:58",
+    "description": "v1.0.7 — Live Floating Lyric Line on the Desktop Player Bar & Android Mini-Player (click to open full synced lyrics, 1-click toggle) + hidden search Easter Egg.",
+    "type": "feature",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.0.7", "color": "purple" },
+      { "label": "Lyrics", "color": "cyan" }
+    ]
+  },
+  {
+    "date": "2026-11-25T06:30",
+    "description": "v1.0.7 — Native cross-platform Share button added across Linux, Windows, macOS, and Android (Player Bar, Mini-Player, Expanded Now Playing, Song Context Menu, and Playlists; native Android Share Sheet & Desktop clipboard copy).",
+    "type": "feature",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.0.7", "color": "purple" },
+      { "label": "All Ports", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-11-25T06:15",
+    "description": "v1.0.7 — Fixed Shuffle: toggling Shuffle now visibly reorders the Queue Panel & restores original order when turned off, pressing Play on a playlist starts on a random track, and pre-resolving / drag-reorder stay synced with shuffle order.",
+    "type": "fix",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.0.7", "color": "purple" },
+      { "label": "Queue", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-11-25T06:45",
+    "description": "v1.0.7 — Hardened upstream sync safeguards: weekly sync schedule, protected fork-file policy, fast pre-commit integrity verifier, Android Rust cross-compile CI check, blast-radius Draft gate, and branch protection on main.",
+    "type": "improvement",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [{ "label": "Safeguards", "color": "orange" }]
+  },
+  {
+    "date": "2026-11-24T23:55",
+    "description": "v1.0.6 — Fixed Linux AppImage WebKitGTK/Skia SIGABRT crash on Bazzite, Fedora 43/44, and Arch by automatically filtering COLRv1 emoji fonts via Fontconfig when running as an AppImage.",
+    "type": "fix",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.0.6", "color": "purple" },
+      { "label": "Linux", "color": "yellow" }
+    ]
+  },
+  {
+    "date": "2026-11-24T23:00",
+    "description": "v1.0.6 — Brought full Android feature parity to Desktop: Nuclear Hub (Spotify Account Sync, Offline & Tools, Wrapped Stats, P2P Sync, Audio DSP), Immersive Now Playing Overlay (Vinyl Mode, Beat Visualizer, Synced Lyrics, Karaoke, A-B Loop, Drop Bookmarks), Multi-Source Stream Switcher, OLED Black Mode, and fixed Dashboard Similar Artists play button clipping.",
+    "type": "feature",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.0.6", "color": "purple" },
+      { "label": "Desktop", "color": "blue" }
+    ]
+  },
+  {
+    "date": "2026-11-24T08:15",
+    "description": "v1.0.5 — Added native macOS (Apple Silicon & Intel) DMG releases with built-in macOS self-updater and verified multi-platform Linux (.AppImage/.deb/.rpm) & Windows (.exe/.msi) builds.",
+    "type": "feature",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.0.5", "color": "purple" },
+      { "label": "macOS", "color": "cyan" }
+    ]
+  },
+  {
+    "date": "2026-11-24T03:30",
+    "description": "v1.0.3 — Replaced global Top 100 widgets with a 100% Personalized Dashboard feed (Mixes, Quick Picks, Similar Artists, Rediscover) and made offline auto-downloads toggleable (OFF by default).",
+    "type": "feature",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.0.3", "color": "purple" },
+      { "label": "Dashboard", "color": "green" }
+    ]
+  },
+  {
+    "date": "2026-11-22T05:45",
+    "description": "v1.0.1 — Launched Nuclear Mobile for Android with native Kotlin MediaSession & Home Widget, P2P Desktop↔Mobile Sync & Playback Handoff, Offline Library, Spotify Profile Sync, and native Rust InnerTube/Piped streaming.",
+    "type": "feature",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.0.1", "color": "purple" },
+      { "label": "Android", "color": "green" }
+    ]
+  }
+]

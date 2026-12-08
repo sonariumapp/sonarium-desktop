@@ -1,0 +1,727 @@
+{
+  "common": {
+    "app": {
+      "name": "Sonarium",
+      "description": "デスクトップ用の音楽ストリーミングアプリ"
+    },
+    "actions": {
+      "save": "保存",
+      "cancel": "キャンセル",
+      "delete": "削除",
+      "edit": "編集",
+      "close": "閉じる",
+      "back": "戻る",
+      "next": "次へ",
+      "confirm": "確認",
+      "apply": "適用",
+      "reset": "リセット",
+      "clear": "クリア",
+      "search": "検索",
+      "loading": "読み込み中...",
+      "retry": "再試行",
+      "moreActions": "その他の操作"
+    },
+    "errors": {
+      "network": "ネットワークエラー。接続を確認してください。",
+      "notFound": "見つかりません"
+    },
+    "errorRoute": {
+      "title": "問題が発生しました",
+      "description": "予期しないエラーでこの画面が停止しました。ライブラリと設定には影響ありません。",
+      "retry": "再試行",
+      "home": "ホームへ戻る",
+      "details": "技術的な詳細"
+    }
+  },
+  "navigation": {
+    "explore": "エクスプローラー",
+    "dashboard": "ダッシュボード",
+    "collection": "コレクション",
+    "favoriteAlbums": "お気に入りのアルバム",
+    "favoriteTracks": "お気に入りのトラック",
+    "favoriteArtists": "お気に入りのアーティスト",
+    "playlists": "プレイリスト",
+    "history": "履歴",
+    "lyrics": "歌詞",
+    "sources": "ソース"
+  },
+  "history": {
+    "title": "履歴",
+    "empty": "まだ何も再生されていません",
+    "emptyDescription": "再生したトラックがここに表示されます",
+    "today": "今日",
+    "yesterday": "昨日",
+    "tabs": {
+      "stats": "統計",
+      "listeningHistory": "再生履歴"
+    },
+    "row": {
+      "favorite": "お気に入りに追加",
+      "unfavorite": "お気に入りから削除",
+      "addToQueue": "キューに追加"
+    },
+    "stats": {
+      "busiestHour": "最も再生が多い時間帯",
+      "listeningTime": "再生時間",
+      "hourOfDay": "時間帯別",
+      "dayOfWeek": "曜日別",
+      "calendar": "再生カレンダー",
+      "topArtists": "トップアーティスト",
+      "topAlbums": "トップアルバム",
+      "topTracks": "トップトラック",
+      "empty": "再生データがまだありません",
+      "emptyDescription": "聴いたトラックが統計に表示されます",
+      "legendLess": "少",
+      "legendMore": "多",
+      "range": {
+        "last7Days": "過去7日間",
+        "last30Days": "過去30日間",
+        "last90Days": "過去90日間",
+        "last12Months": "過去12ヶ月",
+        "allTime": "全期間"
+      }
+    }
+  },
+  "sources": {
+    "title": "ソース",
+    "streaming": "ストリーミング",
+    "streamingDescription": "ストリーミングソースは音声を提供します。トラックを再生すると、ストリーミングソースが音声ストリームを見つけて配信します。",
+    "metadata": "メタデータ",
+    "metadataDescription": "メタデータソースはアーティスト、アルバム、トラックの情報を提供します。検索結果、アーティストページ、アルバムの詳細はアクティブなメタデータソースから取得されます。",
+    "dashboard": "ダッシュボード",
+    "dashboardDescription": "ダッシュボードソースは、ホーム画面にトップトラック、新着リリース、おすすめなどのパーソナライズされたコンテンツを提供します。",
+    "playlists": "プレイリスト",
+    "playlistsDescription": "プレイリストソースでは、URL から外部サービスのプレイリストをインポートできます。",
+    "discovery": "ディスカバリー",
+    "discoveryDescription": "ディスカバリーソースは、あなたが聴いている音楽に基づいて新しいトラックを推薦します。下部バーのラジカセアイコンで音楽ディスカバリーを有効にできます。",
+    "lyrics": "歌詞",
+    "lyricsDescription": "歌詞ソースは、現在再生中の曲の歌詞を提供します。Sonariumは、すべての歌詞ソースから同時に歌詞を取得し、最適な結果を表示します。「歌詞」ビューでは、別のソースの歌詞を選択することができます。",
+    "lockedReason": "<metadata>{{metadataName}}</metadata> メタデータソースには <streaming>{{streamingName}}</streaming> ストリーミングソースが必要です。",
+    "missingStreamingProvider": "必要なストリーミングプロバイダー \"{{providerId}}\" が利用できません",
+    "noProviders": "プロバイダーがインストールされていません"
+  },
+  "discovery": {
+    "recommendationError": "おすすめの取得に失敗しました"
+  },
+  "favorites": {
+    "albums": {
+      "title": "お気に入りのアルバム",
+      "empty": "お気に入りのアルバムはまだありません",
+      "emptyDescription": "お気に入りに登録したアルバムがここに表示されます"
+    },
+    "tracks": {
+      "title": "お気に入りのトラック",
+      "empty": "お気に入りのトラックはまだありません",
+      "emptyDescription": "お気に入りに登録したトラックがここに表示されます"
+    },
+    "artists": {
+      "title": "お気に入りのアーティスト",
+      "empty": "お気に入りのアーティストはまだいません",
+      "emptyDescription": "お気に入りに登録したアーティストがここに表示されます"
+    }
+  },
+  "playlists": {
+    "title": "プレイリスト",
+    "empty": "プレイリストはまだありません",
+    "emptyDescription": "プレイリストを作成するかインポートして始めましょう",
+    "emptyTracks": "このプレイリストにはトラックがありません",
+    "emptyTracksDescription": "検索結果やライブラリからトラックを追加してください",
+    "create": "新規作成",
+    "importJson": "JSON からインポート",
+    "exportJson": "JSON としてエクスポート",
+    "add": "追加",
+    "delete": "プレイリストを削除",
+    "deleteConfirm": "このプレイリストを削除してもよろしいですか？",
+    "play": "再生",
+    "addToQueue": "キューに追加",
+    "saveLocally": "ローカルに保存",
+    "readOnlyBadge": "{{source}}",
+    "readOnlyTooltip": "このプレイリストは{{source}}のもので読み取り専用です。編集するにはローカルコピーを保存してください。",
+    "trackCount_one": "{{count}} 曲",
+    "trackCount_other": "{{count}} 曲",
+    "addToPlaylist": "プレイリストに追加",
+    "filterPlaylists": "プレイリストを絞り込む...",
+    "sortBy": {
+      "custom": "カスタム",
+      "name": "名前",
+      "dateAdded": "追加日",
+      "dateModified": "更新日",
+      "trackCount": "トラック数",
+      "duration": "長さ"
+    },
+    "filterNoResults": "フィルターに一致するプレイリストがありません",
+    "filterNoResultsDescription": "検索クエリを変更または削除してください",
+    "createNew": "新しいプレイリストを作成",
+    "saveQueueAsPlaylist": "キューをプレイリストとして保存",
+    "name": "名前",
+    "namePlaceholder": "プレイリスト名...",
+    "exportSuccess": "プレイリストをエクスポートしました",
+    "exportError": "プレイリストのエクスポートに失敗しました",
+    "importSuccess": "プレイリストをインポートしました",
+    "importBatchSuccess_one": "{{count}} 件のプレイリストをインポートしました",
+    "importBatchSuccess_other": "{{count}} 件のプレイリストをインポートしました",
+    "importError": "プレイリストのインポートに失敗しました",
+    "importNoPlaylists": "このファイルにプレイリストが見つかりません",
+    "importUrl": "URL からインポート",
+    "importUrlTitle": "URL からプレイリストをインポート",
+    "importUrlPlaceholder": "プレイリストの URL を貼り付け...",
+    "importUrlNoProvider": "この URL を処理できるプラグインがありません。このサービスをサポートするプラグインをインストールしてください。",
+    "importUrlImporting": "インポート中...",
+    "descriptionPlaceholder": "説明を追加...",
+    "folders": {
+      "create": "新規フォルダー",
+      "createTitle": "新規フォルダーの作成",
+      "namePlaceholder": "フォルダー名…",
+      "rename": "フォルダー名の変更",
+      "delete": "フォルダーを削除",
+      "deleteConfirm": "このフォルダー内のプレイリストは、このフォルダーから移動されます。削除されることはありません。",
+      "playlistCount_one": "{{count}} 個のプレイリスト",
+      "playlistCount_other": "{{count}} 個のプレイリスト",
+      "moveTo": "フォルダーへ移動",
+      "removeFrom": "フォルダーから削除",
+      "empty": "このフォルダーは空です",
+      "emptyDescription": "メニューからプレイリストをここに移動するか、新しいプレイリストを作成してください"
+    },
+    "importM3u8": "Import from M3U/M3U8",
+    "exportM3u8": "Export as M3U/M3U8"
+  },
+  "search": {
+    "title": "検索",
+    "query": "クエリ",
+    "placeholder": "検索",
+    "noResults": "結果が見つかりません",
+    "searching": "検索中...",
+    "failedToLoad": "結果の読み込みに失敗しました。",
+    "clearRecentSearches": "最近の検索をクリア",
+    "recentSearches": "最近の検索",
+    "results": {
+      "tracks": "トラック",
+      "albums": "アルバム",
+      "artists": "アーティスト",
+      "playlists": "プレイリスト"
+    },
+    "filters": {
+      "all": "すべて",
+      "tracks": "トラック",
+      "albums": "アルバム",
+      "artists": "アーティスト",
+      "playlists": "プレイリスト"
+    },
+    "empty-state": "メタデータプラグインがインストールされていません",
+    "empty-state-description": "音楽を検索するにはメタデータプラグインをインストールしてください。",
+    "empty-state-action": "プラグインを探す"
+  },
+  "artist": {
+    "title": "アーティスト",
+    "albums": "アルバム",
+    "tracks": "トラック",
+    "similar": "似ているアーティスト",
+    "popularTracks": "人気のトラック",
+    "biography": "バイオグラフィー",
+    "discography": "ディスコグラフィー",
+    "topTracks": "トップトラック",
+    "onTour": "ツアー中",
+    "notOnTour": "ツアーなし",
+    "followers": "フォロワー",
+    "followings": "フォロー中",
+    "playlists": "プレイリスト",
+    "errors": {
+      "failedToLoadDetails": "アーティストの詳細の読み込みに失敗しました。",
+      "failedToLoadAlbums": "アルバムの読み込みに失敗しました。",
+      "failedToLoadPopularTracks": "人気トラックの読み込みに失敗しました。",
+      "failedToLoadSimilarArtists": "似ているアーティストの読み込みに失敗しました。",
+      "failedToLoadSocialStats": "アーティスト統計の読み込みに失敗しました。",
+      "failedToLoadPlaylists": "プレイリストの読み込みに失敗しました。"
+    }
+  },
+  "album": {
+    "title": "アルバム",
+    "genre": "ジャンル",
+    "year": "年",
+    "tracks": "トラック",
+    "errors": {
+      "failedToLoadDetails": "アルバムの詳細の読み込みに失敗しました。",
+      "failedToLoadTracks": "トラックの読み込みに失敗しました。"
+    }
+  },
+  "themes": {
+    "title": "テーマ",
+    "basic": "基本テーマ",
+    "advanced": "高度なテーマ",
+    "marketplace": "テーマストア",
+    "default": "デフォルト",
+    "selectPlaceholder": "テーマを選択",
+    "description": "アプリデータのテーマディレクトリにあるテーマ",
+    "tabs": {
+      "myThemes": "マイテーマ",
+      "store": "ストア"
+    },
+    "store": {
+      "searchPlaceholder": "テーマを検索...",
+      "install": "インストール",
+      "installing": "インストール中",
+      "installed": "インストール済み",
+      "by": "作者:",
+      "installError": "{{name}} のインストールに失敗しました",
+      "loadError": "テーマストアの読み込みに失敗しました。",
+      "apply": "適用",
+      "active": "適用中",
+      "uninstall": "アンインストール",
+      "uninstallError": "{{name}} のアンインストールに失敗しました"
+    }
+  },
+  "dashboard": {
+    "title": "ダッシュボード",
+    "empty-state": "Sonarium へようこそ",
+    "empty-state-description": "プラグインをインストールすると、トップトラック、新着リリース、おすすめがここに表示されます。",
+    "empty-state-action": "プラグインを探す",
+    "top-tracks": "トップトラック",
+    "top-artists": "トップアーティスト",
+    "top-albums": "トップアルバム",
+    "editorial-playlists": "トッププレイリスト",
+    "new-releases": "新着リリース",
+    "filter-artists": "アーティストを絞り込む...",
+    "filter-albums": "アルバムを絞り込む...",
+    "filter-playlists": "プレイリストを絞り込む...",
+    "filter-releases": "リリースを絞り込む...",
+    "nothing-found": "何も見つかりません"
+  },
+  "plugins": {
+    "title": "プラグイン",
+    "addPlugin": "プラグインを追加",
+    "tabs": {
+      "installed": "インストール済み",
+      "store": "ストア"
+    },
+    "installed": {
+      "empty-state": "プラグインがインストールされていません",
+      "empty-state-description": "プラグインストアでストリーミング、メタデータ、その他のプラグインを探しましょう。",
+      "empty-state-action": "ストアへ",
+      "update-available": "更新あり",
+      "by": "作者 :"
+    },
+    "store": {
+      "searchPlaceholder": "プラグインを検索...",
+      "install": "インストール",
+      "installing": "インストール中",
+      "installed": "インストール済み",
+      "by": "作者:",
+      "categories": {
+        "all": "すべて",
+        "streaming": "ストリーミング",
+        "metadata": "メタデータ",
+        "lyrics": "歌詞",
+        "scrobbling": "スクロブリング",
+        "dashboard": "ダッシュボード",
+        "playlists": "プレイリスト",
+        "discovery": "ディスカバリー",
+        "other": "その他"
+      },
+      "error": {
+        "title": "プラグインの読み込みに失敗しました",
+        "description": "プラグインレジストリを取得できませんでした。インターネット接続を確認してください。",
+        "retry": "再試行"
+      },
+      "noResults": {
+        "title": "プラグインが見つかりません",
+        "filtered": "検索条件やフィルターを調整してください。",
+        "empty": "利用可能なプラグインはまだありません。"
+      },
+      "installError": {
+        "title": "{{name}} のインストールに失敗しました",
+        "unverifiedRelease": "プラグインレジストリには、このプラグインの検証済みリリースは存在しません。"
+      }
+    }
+  },
+  "updater": {
+    "updateAvailable": "更新があります",
+    "clickToUpdate": "クリックして更新",
+    "downloading": "ダウンロード中... {{progress}}%",
+    "clickToRestart": "クリックして再起動"
+  },
+  "flatpak": {
+    "sandboxWarning": "Sonarium は Flatpak サンドボックス内で実行されています。一部の機能が正常に動作しない可能性があります。問題が発生した場合は、.deb または AppImage を試してください。",
+    "dismiss": "了解"
+  },
+  "preferences": {
+    "title": "環境設定",
+    "navigation": {
+      "general": "設定",
+      "app": "App"
+    },
+    "general": {
+      "title": "全般",
+      "language": {
+        "title": "言語",
+        "description": "優先する言語を選択してください"
+      }
+    },
+    "plugins": {
+      "title": "プラグイン",
+      "auto-update": {
+        "title": "プラグインを自動更新",
+        "description": "起動時にストアプラグインの新しいバージョンを自動的にダウンロードしてインストールします"
+      }
+    },
+    "themes": {
+      "title": "テーマ"
+    },
+    "logs": {
+      "title": "ログ"
+    },
+    "whats-new": {
+      "title": "新着情報"
+    },
+    "shortcuts": {
+      "title": "キーボードショートカット",
+      "sections": {
+        "playback": "再生",
+        "general": "全般"
+      },
+      "commands": {
+        "playback.toggle": "再生 / 一時停止",
+        "playback.next": "次のトラック",
+        "playback.previous": "前のトラック",
+        "playback.seekForward": "早送り",
+        "playback.seekBackward": "巻き戻し",
+        "playback.volumeUp": "音量を上げる",
+        "playback.volumeDown": "音量を下げる",
+        "playback.mute": "ミュート / ミュート解除",
+        "general.toggleSettings": "設定を開く"
+      },
+      "recording": "キーの組み合わせを押してください...",
+      "resetAll": "すべてデフォルトに戻す",
+      "reset": "リセット",
+      "conflict": "このショートカットは既に「{{command}}」で使用されています"
+    },
+    "appearance": {
+      "title": "外観",
+      "framelessWindow": {
+        "title": "フレームレスウィンドウ",
+        "description": "ネイティブのタイトルバーを非表示にします。上部バーをドラッグしてウィンドウを移動できます。"
+      },
+      "customTitleBar": {
+        "title": "カスタムタイトルバー",
+        "description": "ネイティブのタイトルバーをアプリに合わせたスタイルのものに置き換えます。"
+      },
+      "titleBarStyle": {
+        "title": "タイトルバーのスタイル",
+        "description": "カスタムタイトルバーのコントロールの見た目のスタイルを選択してください。"
+      },
+      "themeMode": {
+        "title": "テーマモード",
+        "description": "システムのダーク/ライト設定に従うか、固定のテーマを選択します。"
+      }
+    },
+    "lyrics": {
+      "textSize": {
+        "title": "歌詞のテキストサイズ",
+        "description": "歌詞表示画面の文字サイズ。"
+      },
+      "autoScroll": {
+        "title": "歌詞の自動スクロール",
+        "description": "曲に合わせて歌詞を同期スクロールします。"
+      }
+    },
+    "playback": {
+      "title": "再生",
+      "skipSeconds": {
+        "title": "スキップ時間",
+        "description": "早送り/巻き戻しする秒数"
+      },
+      "crossfadeMs": {
+        "title": "クロスフェード",
+        "description": "トラック間のクロスフェード時間 (ミリ秒)"
+      },
+      "streamExpiryMs": {
+        "title": "ストリーム有効期限",
+        "description": "解決済みストリーム URL が期限切れと見なされ、再解決が必要になるまでの時間"
+      },
+      "streamResolutionRetries": {
+        "title": "ストリーム解決の再試行回数",
+        "description": "次の候補に移る前にストリームURLの解決を再試行する回数"
+      },
+      "discoveryVariety": {
+        "title": "ディスカバリーの多様性",
+        "description": "おすすめが現在の再生傾向からどれだけ逸脱するか。低いほど近くなります。",
+        "startLabel": "控えめ",
+        "endLabel": "大胆"
+      },
+      "streamVerification": {
+        "title": "ストリームの検証",
+        "description": "Nuclearは、検証済みのストリームを再生し、検証バーを表示します。この設定がオフの場合、Nuclearはすべての検証を無視します。"
+      },
+      "streamVerificationService": {
+        "title": "オンライン検証",
+        "description": "Nuclearは、あなたの検証データを検証サービスに送信し、他のユーザーが検証したストリームを取得します。ストリームの検証機能が無効になっている場合、この設定は適用されません。"
+      }
+    },
+    "history": {
+      "title": "履歴",
+      "enabled": {
+        "title": "再生履歴を記録",
+        "description": "再生した音楽のローカル記録を保持します。"
+      }
+    },
+    "layout": {
+      "title": "レイアウト"
+    },
+    "updates": {
+      "title": "アップデート",
+      "checkForUpdates": {
+        "title": "アップデートを確認",
+        "description": "起動時に新しいバージョンを自動的に確認します"
+      },
+      "autoInstall": {
+        "title": "アップデートを自動インストール",
+        "description": "利用可能な場合、アップデートを自動的にダウンロードしてインストールします"
+      }
+    },
+    "integrations": {
+      "title": "連携",
+      "jam": {
+        "enabled": {
+          "title": "Sonarium Jam",
+          "description": "ネットワーク上の他のデバイスから Sonarium を操作できるローカル Web サーバーを起動します。"
+        },
+        "remoteUrl": {
+          "title": "リモートURL",
+          "description": "別のデバイスでこの URL を開くと Sonarium を操作できます。"
+        },
+        "apiUrl": {
+          "title": "API URL",
+          "description": "プログラムからアクセスするための HTTP API ベース URL。"
+        }
+      },
+      "mcp": {
+        "enabled": {
+          "title": "MCP サーバーを有効化",
+          "description": "AI ツールが Nuclear を操作できるローカル MCP サーバーを起動します。"
+        },
+        "serverUrl": {
+          "title": "MCP サーバー URL",
+          "description": "AI ツールをこの URL に向けて Nuclear に接続します。"
+        }
+      },
+      "mpd": {
+        "enabled": {
+          "title": "MPD サーバーを有効化",
+          "description": "MPD クライアントが Sonarium を操作できるローカル MPD 互換サーバーを起動します。"
+        },
+        "serverUrl": {
+          "title": "MPD サーバー URL",
+          "description": "MPD クライアントをこのアドレスに向けて Sonarium に接続します。"
+        }
+      },
+      "discord": {
+        "enabled": {
+          "title": "Discord Rich Presence",
+          "description": "Discord プロフィールに再生中の音楽を表示します。"
+        }
+      }
+    }
+  },
+  "queue": {
+    "title": "キュー",
+    "empty": {
+      "title": "キューは空です",
+      "subtitle": "トラックを追加して再生を開始しましょう"
+    },
+    "actions": {
+      "remove": "キューから削除",
+      "clear": "キューをクリア",
+      "saveAsPlaylist": "キューをプレイリストとして保存"
+    },
+    "errors": {
+      "playback": "再生エラー"
+    },
+    "candidates": {
+      "empty": "ストリーム候補がありません",
+      "failed": "失敗"
+    },
+    "streamVerification": {
+      "unverified": "未検証",
+      "weaklyVerified": "検証が不十分",
+      "verified": "検証済み",
+      "verifiedByUser": "本人による検証済み",
+      "verify": "検証",
+      "unverify": "検証解除",
+      "failed": "ストリームの検証に失敗しました",
+      "notShared": "ストリームはローカルで検証されましたが、Nuclear は検証サービスに接続できませんでした。",
+      "help": "ストリーム検証の仕組み",
+      "explanation": "Nuclear は、時に楽曲の誤ったバージョンを再生することがあります。これを修正するには、キュー内の項目を右クリックして正しいストリームを選択し、「検証」をクリックしてください。Nuclear は検証結果をコンピュータに保存し、そのトラックについては常にそのストリームを再生するようになります。\n\n「オンライン検証」が有効になっている場合、検証結果は他のユーザーとも共有され、彼らもそのストリームを優先的に利用できるようになります。未検証のトラックについては、Nuclear は検証サービスに対して、最も多くの票を集めたストリームを問い合わせます。その際、アーティスト名、曲名、およびランダムな ID が送信されます。",
+      "learnMore": "詳細はこちら"
+    }
+  },
+  "track": {
+    "actions": {
+      "playNow": "今すぐ再生",
+      "playNext": "次に再生",
+      "addToQueue": "キューに追加",
+      "addToFavorites": "お気に入りに追加",
+      "removeFromFavorites": "お気に入りから削除"
+    }
+  },
+  "trackTable": {
+    "headers": {
+      "artist": "アーティスト",
+      "title": "タイトル",
+      "album": "アルバム",
+      "duration": "長さ"
+    },
+    "favorite": "お気に入りに追加",
+    "unfavorite": "お気に入りから削除",
+    "playAll": "すべて再生",
+    "addAllToQueue": "すべてキューに追加",
+    "addToQueue": "キューに追加",
+    "trackOptions": "トラックオプション",
+    "remove": "リストから削除",
+    "filterPlaceholder": "トラックを絞り込む"
+  },
+  "pagination": {
+    "navigation": "ページネーション",
+    "previous": "前のページ",
+    "next": "次のページ",
+    "page": "ページ {{pageNumber}}"
+  },
+  "streaming": {
+    "ytdlp": {
+      "install": {
+        "progress": "yt-dlp のダウンロード中… {{percent}}%",
+        "progressUnknown": "yt-dlp のダウンロード中…",
+        "finished": "yt-dlp ダウンロード済み",
+        "failed": "yt-dlp をダウンロードできません"
+      },
+      "update": {
+        "progress": "yt-dlp の更新中… {{percent}}%",
+        "progressUnknown": "yt-dlp の更新中…",
+        "finished": "yt-dlp 更新済み",
+        "failed": "yt-dlp を更新できません"
+      }
+    },
+    "errors": {
+      "noCandidatesFound": "ストリーム候補が見つかりませんでした",
+      "allCandidatesFailed": "すべてのストリーム候補が失敗しました",
+      "noProviderAvailable": "利用可能なストリーミングプロバイダーがありません。音楽を再生するにはストリーミングプラグインをインストールしてください。",
+      "streamRecoveryFailed": "ストリームが利用できなくなり、復元できませんでした",
+      "hifi": {
+        "loadFailed": "音声ストリームを読み込めませんでした : {{details}}",
+        "unsupportedFormat": "音声ストリームがサポートされていない形式です。このトラックには別のソースを試してください。",
+        "mseUnavailable": "このシステムには MediaSource Extensions がないため、ストリーミングを利用できません。システムの Web エンジンを更新すると解決する場合があります。",
+        "appendRejected": "音声エンジンがストリームデータを拒否しました。コーデックがサポートされていない可能性があります。このトラックには別のソースを試してください。"
+      }
+    }
+  },
+  "playerBar": {
+    "noTrackPlaying": "再生中のトラックはありません",
+    "shuffleOn": "シャッフル : オン",
+    "shuffleOff": "シャッフル : オフ",
+    "repeatOff": "リピート : オフ",
+    "repeatAll": "リピート : すべて",
+    "repeatOne": "リピート : 1曲",
+    "discoveryOn": "ディスカバリー : オン",
+    "discoveryOff": "ディスカバリー : オフ"
+  },
+  "lyrics": {
+    "nothingPlaying": "何も再生されていません",
+    "nothingPlayingDescription": "曲を再生すると、ここに歌詞が表示されます。",
+    "noPlugins": "歌詞プラグインがインストールされていません",
+    "noPluginsDescription": "歌詞を表示するには、歌詞プラグインをインストールしてください。",
+    "browsePlugins": "歌詞プラグインを参照",
+    "noLyrics": "このトラックの歌詞はありません",
+    "noLyricsDescription": "{{providers, list}} は結果を返しませんでした。",
+    "noLyricsFromAnyProvider": "歌詞プロバイダーから結果が返されませんでした。",
+    "loadError": "歌詞を読み込めませんでした",
+    "loadErrorDescription": "Sonarium への接続を確認し、再度試してください。",
+    "providerError": "歌詞プロバイダーが歌詞の読み込みに失敗しました",
+    "instrumental": "インストルメンタル",
+    "instrumentalDescription": "このトラックには歌詞がありません。",
+    "currentLine": "現在の行",
+    "showEarlier": "歌詞を早く表示",
+    "showLater": "歌詞を遅く表示",
+    "smaller": "歌詞を小さく",
+    "larger": "歌詞を大きく",
+    "autoScroll": "自動スクロール",
+    "types": {
+      "wordSynced": "単語同期",
+      "lineSynced": "行同期",
+      "plain": "プレーン"
+    },
+    "offsetValue": "{{offset, number(minimumFractionDigits: 1; maximumFractionDigits: 1; signDisplay: exceptZero)}} 秒"
+  },
+  "logs": {
+    "title": "ログ",
+    "searchPlaceholder": "ログを検索...",
+    "searchAriaLabel": "ログを検索",
+    "levelLabel": "レベル :",
+    "scopeLabel": "スコープ :",
+    "clearButton": "クリア",
+    "exportButton": "エクスポート",
+    "openLogFolderButton": "ログフォルダーを開く",
+    "noLogsMessage": "表示するログがありません",
+    "invalidRegexMessage": "無効な正規表現パターンです",
+    "entryCount_one": "{{count}} 件",
+    "entryCount_other": "{{count}} 件",
+    "exportSuccess": "ログをエクスポートしました"
+  },
+  "remote": {
+    "connecting": {
+      "title": "Sonarium に接続中...",
+      "subtitle": "Sonarium が起動しており、Sonarium Jam が有効になっていることを確認してください"
+    },
+    "error": {
+      "title": "Sonarium に接続できませんでした",
+      "subtitle": "Sonarium が起動しており、設定で Sonarium Jam が有効になっていることを確認してください"
+    },
+    "connection": {
+      "connecting": "接続中",
+      "connected": "接続済み",
+      "reconnecting": "再接続中",
+      "failed": "切断されました"
+    },
+    "lyrics": {
+      "open": "歌詞を表示",
+      "back": "戻る"
+    },
+    "queue": {
+      "upNext": "次の再生",
+      "emptyTitle": "キューは空です",
+      "emptySubtitle": "Sonarium でトラックを追加するとここに表示されます"
+    },
+    "search": {
+      "placeholder": "音楽を検索",
+      "emptyTitle": "結果なし",
+      "emptyDescription": "検索条件に一致するものが見つかりませんでした",
+      "errorTitle": "検索に失敗しました",
+      "errorDescription": "Sonarium への接続を確認して再試行してください"
+    },
+    "qrCode": {
+      "tooltip": "Sonarium Jam リモートコントロール",
+      "instructions": "QR コードをスキャンするか、以下のアドレスをコピーして Sonarium Jam に接続してください"
+    }
+  },
+  "titleBar": {
+    "title": "Sonarium",
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "close": "閉じる"
+  },
+  "changelog": {
+    "title": "新着情報",
+    "seeMore_one": "もっと見る (過去 {{count}} 件)",
+    "seeMore_other": "もっと見る (過去 {{count}} 件)",
+    "types": {
+      "feature": "新機能",
+      "fix": "修正",
+      "improvement": "改善",
+      "chore": "雑務",
+      "plugin": "プラグイン",
+      "docs": "ドキュメント"
+    }
+  },
+  "dsp": {
+    "preamp": "プリアンプ",
+    "clipLight": "クリップインジケーター",
+    "clipLightTitle": "直近1秒で出力がフルスケールに達すると点灯します。点灯し続ける場合はプリアンプを下げてください。"
+  }
+}
