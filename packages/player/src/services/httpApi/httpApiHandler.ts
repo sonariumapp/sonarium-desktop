@@ -13,6 +13,7 @@ import { useSoundStore } from '../../stores/soundStore';
 import { errorMessage } from '../../utils/errorMessage';
 import { Logger } from '../logger';
 import { playbackSettings } from '../playbackSettings';
+import { getEffectiveDark } from '../themePreference';
 
 const JAM_ENABLED_SETTING = 'core.integrations.jam.enabled';
 const JAM_REMOTE_URL_SETTING = 'core.integrations.jam.remoteUrl';
@@ -21,6 +22,7 @@ const JAM_API_URL_SETTING = 'core.integrations.jam.apiUrl';
 type HttpApiStartResult = {
   port: number;
   lan_address: string | null;
+  pairing_code: string;
 };
 
 type Unsubscribe = () => void;
@@ -53,7 +55,7 @@ const getSettingsSnapshot = () => {
     repeat: playbackSettings.repeatMode,
     discovery: (getValue('core.playback.discovery') as boolean) ?? false,
     language: (getValue('core.general.language') as string) ?? 'en_US',
-    dark: (getValue('core.theme.dark') as boolean) ?? false,
+    dark: getEffectiveDark(),
     themeId: (getValue('core.theme.active.id') as string) ?? DEFAULT_THEME_ID,
     lyricsTextSize: (getValue('core.lyrics.textSize') as number) ?? 1,
   };
@@ -76,10 +78,14 @@ const startServer = async () => {
   const host = result.lan_address ?? '127.0.0.1';
   const apiBaseUrl = `http://${host}:${result.port}`;
   const remotePort = import.meta.env.DEV ? DEV_VITE_PORT : result.port;
-  const remoteUrl = `http://${host}:${remotePort}`;
+  // The QR/code pairs a browser with this server instance. Existing paired
+  // devices keep their own tokens across restarts.
+  const remoteUrl = `http://${host}:${remotePort}/?pair=${encodeURIComponent(
+    result.pairing_code,
+  )}`;
 
   await setSetting(JAM_REMOTE_URL_SETTING, remoteUrl);
-  await setSetting(JAM_API_URL_SETTING, `${apiBaseUrl}/api`);
+  await setSetting(JAM_API_URL_SETTING, `${apiBaseUrl}/api/v1`);
 
   Logger['http-api'].info(`HTTP API server started on ${apiBaseUrl}`);
   activeUnsubscribers = [
@@ -93,6 +99,8 @@ const stopServer = async () => {
   await invoke('http_api_stop');
   activeUnsubscribers.forEach((unsubscribe) => unsubscribe());
   activeUnsubscribers = [];
+  await setSetting(JAM_REMOTE_URL_SETTING, '');
+  await setSetting(JAM_API_URL_SETTING, '');
 };
 
 const watchEnabledSetting = () => {

@@ -3,11 +3,11 @@
 exports[`Card > (Snapshot) renders correctly 1`] = `
 <div>
   <div
-    class="group relative w-42"
+    class="group relative w-42 max-w-full"
     data-testid="card-container"
   >
     <button
-      class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+      class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
       data-headlessui-state=""
       data-testid="card"
       type="button"
@@ -72,7 +72,7 @@ exports[`Card > (Snapshot) renders correctly 1`] = `
         class="min-w-0"
       >
         <div
-          class="text-card-foreground truncate text-sm font-bold"
+          class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
           data-testid="card-title"
         >
           Test album
@@ -92,11 +92,11 @@ exports[`Card > (Snapshot) renders correctly 1`] = `
 exports[`Card > (Snapshot) renders while loading 1`] = `
 <div>
   <div
-    class="group relative w-42"
+    class="group relative w-42 max-w-full"
     data-testid="card-container"
   >
     <button
-      class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+      class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
       data-headlessui-state=""
       data-testid="card"
       type="button"
@@ -161,7 +161,7 @@ exports[`Card > (Snapshot) renders while loading 1`] = `
         class="min-w-0"
       >
         <div
-          class="text-card-foreground truncate text-sm font-bold"
+          class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
           data-testid="card-title"
         >
           Test album
@@ -200,7 +200,7 @@ exports[`Card > (Snapshot) renders while loading 1`] = `
                 >
                   <button
                     aria-label="More actions"
-                    class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center surface-background hover:surface-muted rounded-none bg-clip-padding"
+                    class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 surface-background hover:surface-muted rounded-none bg-clip-padding"
                     data-headlessui-state=""
                     data-testid="card-menu-button"
                     type="button"
@@ -241,7 +241,7 @@ exports[`Card > (Snapshot) renders while loading 1`] = `
             <div>
               <button
                 aria-label="Play"
-                class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center surface-primary hover:surface-muted rounded-none bg-clip-padding"
+                class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 surface-primary hover:surface-muted rounded-none bg-clip-padding"
                 data-headlessui-state=""
                 data-testid="card-play-button"
                 type="button"
@@ -283,11 +283,11 @@ exports[`Card > (Snapshot) renders while loading 1`] = `
 exports[`Card > (Snapshot) renders with play and menu buttons 1`] = `
 <div>
   <div
-    class="group relative w-42"
+    class="group relative w-42 max-w-full"
     data-testid="card-container"
   >
     <button
-      class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+      class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
       data-headlessui-state=""
       data-testid="card"
       type="button"
@@ -352,7 +352,7 @@ exports[`Card > (Snapshot) renders with play and menu buttons 1`] = `
         class="min-w-0"
       >
         <div
-          class="text-card-foreground truncate text-sm font-bold"
+          class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
           data-testid="card-title"
         >
           Test album
@@ -391,7 +391,7 @@ exports[`Card > (Snapshot) renders with play and menu buttons 1`] = `
                 >
                   <button
                     aria-label="More actions"
-                    class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center surface-background hover:surface-muted rounded-none bg-clip-padding"
+                    class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 surface-background hover:surface-muted rounded-none bg-clip-padding"
                     data-headlessui-state=""
                     data-testid="card-menu-button"
                     type="button"
@@ -432,7 +432,7 @@ exports[`Card > (Snapshot) renders with play and menu buttons 1`] = `
             <div>
               <button
                 aria-label="Play"
-                class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center surface-primary hover:surface-muted rounded-none bg-clip-padding"
+                class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 surface-primary hover:surface-muted rounded-none bg-clip-padding"
                 data-headlessui-state=""
                 data-testid="card-play-button"
                 type="button"

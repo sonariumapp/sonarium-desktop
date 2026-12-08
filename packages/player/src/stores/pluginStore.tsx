@@ -1,15 +1,21 @@
 import { produce } from 'immer';
 import { create } from 'zustand';
 
-import type { NuclearPlugin, PluginMetadata } from '@nuclearplayer/plugin-sdk';
+import type {
+  NuclearPlugin,
+  PluginIcon,
+  PluginMetadata,
+} from '@nuclearplayer/plugin-sdk';
 import { NuclearPluginAPI } from '@nuclearplayer/plugin-sdk';
 
 import { Logger } from '../services/logger';
 import { createPluginAPI } from '../services/plugins/createPluginAPI';
 import {
   installPluginToManagedDir,
+  isManagedPluginPath,
   removeManagedPluginInstall,
 } from '../services/plugins/pluginDir';
+import { withRegistryIcon } from '../services/plugins/pluginIcon';
 import { PluginLoader } from '../services/plugins/PluginLoader';
 import {
   getRegistryEntry,
@@ -18,7 +24,6 @@ import {
   setRegistryEntryEnabled,
   upsertRegistryEntry,
 } from '../services/plugins/pluginRegistry';
-import { windowManager } from '../services/windows/windowManager';
 import { errorMessage } from '../utils/errorMessage';
 import { reportError } from '../utils/logging';
 
@@ -48,6 +53,7 @@ type PluginStore = {
   removePlugin: (id: string) => Promise<void>;
   getPlugin: (id: string) => PluginState | undefined;
   getAllPlugins: () => PluginState[];
+  setPluginIcon: (id: string, icon: PluginIcon) => void;
 };
 
 const requireInstance = (id: string) => {
@@ -65,6 +71,7 @@ type LoadedPluginData = {
   metadata: PluginMetadata;
   managedPath: string;
   instance: NuclearPlugin;
+  api: NuclearPluginAPI;
   warnings: string[];
 };
 
@@ -73,8 +80,25 @@ const loadPluginData = async (
   id: string,
   version: string,
 ): Promise<LoadedPluginData> => {
+  // On android, plugin code execution is restricted to store installs
+  // (registry entries pinned by sha256). Local/dev plugin paths are refused
+  // so a stale UI or deep link cannot sideload arbitrary code.
+  const isAndroid =
+    typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+  if (isAndroid && !(await isManagedPluginPath(sourcePath))) {
+    throw new Error(
+      'Loading plugins from a local path is not allowed on android. Install from the plugin store instead.',
+    );
+  }
+
   const loader = new PluginLoader(sourcePath);
-  const metadata = await loader.loadMetadata();
+  // The install path writes the registry icon before loading, so it wins over
+  // the icon bundled in the plugin manifest.
+  const registryEntry = await getRegistryEntry(id);
+  const metadata = withRegistryIcon(
+    await loader.loadMetadata(),
+    registryEntry?.icon,
+  );
 
   const permissions = metadata.permissions || [];
   const unknownPermissions = permissions.filter(
@@ -91,10 +115,14 @@ const loadPluginData = async (
   }
 
   const managedPath = await installPluginToManagedDir(id, version, sourcePath);
+  // Same api instance for onLoad and the store state, so a plugin's onLoad
+  // setup (providers, views, settings) is live right after install, matching
+  // the boot-time hydration path.
+  const api = createPluginAPI(id, metadata.displayName);
   const managedPluginLoader = new PluginLoader(managedPath);
-  const { instance } = await managedPluginLoader.load();
+  const { instance } = await managedPluginLoader.load(api);
 
-  return { metadata, managedPath, instance, warnings };
+  return { metadata, managedPath, instance, api, warnings };
 };
 
 export const usePluginStore = create<PluginStore>((set, get) => ({
@@ -126,6 +154,7 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
         metadata: loadedMetadata,
         managedPath,
         instance,
+        api,
         warnings,
       } = await loadPluginData(path, id, metadata.version);
 
@@ -138,13 +167,12 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
         path: managedPath,
         installationMethod,
         originalPath,
+        icon: existing?.icon,
         enabled,
         installedAt: existing ? existing.installedAt : now,
         lastUpdatedAt: now,
         warnings,
       });
-
-      const api = createPluginAPI(id, loadedMetadata.displayName);
 
       set(
         produce((state: PluginStore) => {
@@ -218,7 +246,6 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
       Logger.plugins.debug(`Calling onDisable for ${id}`);
       await plugin.instance!.onDisable(plugin.api!);
     }
-    await windowManager.closeOwnedBy({ kind: 'plugin', pluginId: id });
     set(
       produce((state: PluginStore) => {
         state.plugins[id].enabled = false;
@@ -315,18 +342,17 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
       const loader = new PluginLoader(originalPath);
       const metadata = await loader.loadMetadata();
       const newVersion = metadata.version;
+      const existingEntry = await getRegistryEntry(id);
 
       const {
         metadata: loadedMetadata,
         managedPath,
         instance,
+        api,
         warnings,
       } = await loadPluginData(originalPath, id, newVersion);
 
-      const api = createPluginAPI(id, loadedMetadata.displayName);
-
       const now = new Date().toISOString();
-      const existingEntry = await getRegistryEntry(id);
       const installedAt =
         currentVersion === newVersion && existingEntry
           ? existingEntry.installedAt
@@ -338,6 +364,7 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
         path: managedPath,
         installationMethod: 'dev',
         originalPath,
+        icon: existingEntry?.icon,
         enabled: wasEnabled,
         installedAt,
         lastUpdatedAt: now,
@@ -411,4 +438,14 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
 
   getPlugin: (id: string) => get().plugins[id],
   getAllPlugins: () => Object.values(get().plugins),
+
+  setPluginIcon: (id: string, icon: PluginIcon) => {
+    set(
+      produce((state: PluginStore) => {
+        if (state.plugins[id]) {
+          state.plugins[id].metadata.icon = icon;
+        }
+      }),
+    );
+  },
 }));

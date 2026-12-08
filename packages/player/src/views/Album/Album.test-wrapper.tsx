@@ -1,14 +1,27 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter } from '@tanstack/react-router';
+import { platform } from '@tauri-apps/plugin-os';
 import { render, RenderResult, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { I18nextProvider } from 'react-i18next';
+
+import { i18n } from '@nuclearplayer/i18n';
+import { Platform, PlatformProvider } from '@nuclearplayer/ui';
 
 import App from '../../App';
+import { ConnectedPlayerBar } from '../../components/ConnectedPlayerBar';
 import { routeTree } from '../../routeTree.gen';
 import { SearchWrapper } from '../Search/Search.test-wrapper';
 
 type MountResult = RenderResult & {
   router: ReturnType<typeof createRouter<typeof routeTree>>;
+};
+
+type MountOptions = {
+  // The mobile-only shell replaced the desktop player bar in the app chrome;
+  // suites that drive shuffle/repeat through the bar's testids opt in here.
+  // Skipped automatically if the app already renders a bar.
+  withPlayerBar?: boolean;
 };
 
 const user = userEvent.setup();
@@ -36,6 +49,7 @@ export const AlbumWrapper = {
   },
   async mountDirectly(
     url: string = '/album/test-metadata-provider/album-1',
+    { withPlayerBar = false }: MountOptions = {},
   ): Promise<MountResult> {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -46,6 +60,21 @@ export const AlbumWrapper = {
       <App queryClientProp={queryClient} routerProp={router} />,
     );
     await screen.findByTestId('album-view');
+
+    if (
+      withPlayerBar &&
+      !document.querySelector('[data-testid="player-shuffle-button"]')
+    ) {
+      render(
+        <PlatformProvider platform={platform() as Platform}>
+          <I18nextProvider i18n={i18n}>
+            <QueryClientProvider client={queryClient}>
+              <ConnectedPlayerBar />
+            </QueryClientProvider>
+          </I18nextProvider>
+        </PlatformProvider>,
+      );
+    }
 
     return { ...component, router };
   },

@@ -2,6 +2,7 @@ import '../../test/mocks/plugin-fs';
 
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import omit from 'lodash-es/omit';
 
 import { usePluginStore } from '../../stores/pluginStore';
@@ -16,7 +17,7 @@ import {
 } from './Plugins.test.data';
 
 const setupRegistryMock = (plugins = fakeMarketplacePlugins) => {
-  FetchMock.get('plugin-registry', {
+  FetchMock.get('sonarium-plugins', {
     version: 1,
     plugins,
   });
@@ -49,6 +50,9 @@ describe('Plugin Store', () => {
     await screen.findAllByTestId('plugin-store-item');
 
     const storePlugins = PluginsWrapper.getStorePlugins();
+    expect(storePlugins[0].iconSrc).toBe(
+      'https://example.com/registry-youtube-icon.png',
+    );
     expect(storePlugins.map((p) => p.data)).toMatchInlineSnapshot(`
       [
         {
@@ -114,6 +118,21 @@ describe('Plugin Store', () => {
     expect(screen.getByText('No plugins found')).toBeVisible();
   });
 
+  it('asks before installing a plugin', async () => {
+    setupRegistryMock([fakeInstallableYouTubePlugin]);
+
+    await PluginsWrapper.mount();
+    await PluginsWrapper.goToStoreTab();
+    await screen.findAllByTestId('plugin-store-item');
+
+    const youtubePlugin = PluginsWrapper.getStorePlugins()[0];
+    expect(youtubePlugin.isInstalled).toBe(false);
+
+    await userEvent.click(youtubePlugin.installButton);
+
+    expect(await screen.findByTestId('confirm-install-plugin')).toBeVisible();
+  });
+
   it('installs a plugin from the store', async () => {
     setupRegistryMock([fakeInstallableYouTubePlugin]);
 
@@ -153,6 +172,9 @@ describe('Plugin Store', () => {
     const installedPlugins = PluginsWrapper.getPlugins();
     expect(installedPlugins).toHaveLength(1);
     expect(installedPlugins[0].name).toBe('YouTube Music');
+    expect(installedPlugins[0].iconSrc).toBe(
+      'https://example.com/registry-youtube-icon.png',
+    );
   });
 
   it('does not install a plugin whose registry entry has no sha256', async () => {

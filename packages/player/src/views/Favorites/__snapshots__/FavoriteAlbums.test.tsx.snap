@@ -2,7 +2,7 @@
 
 exports[`FavoriteAlbums view > (Snapshot) renders empty state 1`] = `
 <main
-  class="surface-muted overflow-auto"
+  class="surface-muted col-start-2 row-start-1 max-w-full min-w-0 overflow-x-hidden overflow-y-auto"
   data-testid="player-workspace-main"
 >
   <div
@@ -10,17 +10,17 @@ exports[`FavoriteAlbums view > (Snapshot) renders empty state 1`] = `
   >
     <div
       animate="center"
-      class="absolute inset-0 h-full w-full will-change-[transform,filter]"
+      class="absolute inset-0 h-full w-full will-change-[transform]"
       exit="exit"
       initial="enter"
       transition="[object Object]"
     >
       <div
-        class="surface-background relative flex h-full min-h-0 w-full flex-1 flex-col items-start justify-start px-6 pt-6"
+        class="surface-background relative flex h-full min-h-0 w-full flex-1 flex-col items-start justify-start px-3 pt-3 md:px-6 md:pt-6"
         data-testid="favorite-albums-view"
       >
         <h1
-          class="mb-6 flex w-full flex-0 flex-row text-center text-3xl font-bold"
+          class="mb-3 flex w-full flex-0 flex-row text-center text-xl font-bold md:mb-6 md:text-3xl"
           data-testid="title"
         >
           Favorite albums
@@ -95,7 +95,7 @@ exports[`FavoriteAlbums view > (Snapshot) renders empty state 1`] = `
 
 exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
 <main
-  class="surface-muted overflow-auto"
+  class="surface-muted col-start-2 row-start-1 max-w-full min-w-0 overflow-x-hidden overflow-y-auto"
   data-testid="player-workspace-main"
 >
   <div
@@ -103,17 +103,17 @@ exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
   >
     <div
       animate="center"
-      class="absolute inset-0 h-full w-full will-change-[transform,filter]"
+      class="absolute inset-0 h-full w-full will-change-[transform]"
       exit="exit"
       initial="enter"
       transition="[object Object]"
     >
       <div
-        class="surface-background relative flex h-full min-h-0 w-full flex-1 flex-col items-start justify-start px-6 pt-6"
+        class="surface-background relative flex h-full min-h-0 w-full flex-1 flex-col items-start justify-start px-3 pt-3 md:px-6 md:pt-6"
         data-testid="favorite-albums-view"
       >
         <h1
-          class="mb-6 flex w-full flex-0 flex-row text-center text-3xl font-bold"
+          class="mb-3 flex w-full flex-0 flex-row text-center text-xl font-bold md:mb-6 md:text-3xl"
           data-testid="title"
         >
           Favorite albums
@@ -130,11 +130,11 @@ exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
               role="grid"
             >
               <div
-                class="group relative w-42"
+                class="group relative w-42 max-w-full"
                 data-testid="card-container"
               >
                 <button
-                  class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+                  class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
                   data-headlessui-state=""
                   data-testid="card"
                   type="button"
@@ -192,7 +192,7 @@ exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
                     class="min-w-0"
                   >
                     <div
-                      class="text-card-foreground truncate text-sm font-bold"
+                      class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
                       data-testid="card-title"
                     >
                       Album album-1
@@ -221,11 +221,11 @@ exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
                               aria-expanded="false"
                               class="cursor-pointer"
                               data-headlessui-state=""
-                              id="headlessui-popover-button-:r9:"
+                              id="headlessui-popover-button-:r7:"
                             >
                               <button
                                 aria-label="More actions"
-                                class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center surface-background hover:surface-muted rounded-none bg-clip-padding"
+                                class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 surface-background hover:surface-muted rounded-none bg-clip-padding"
                                 data-headlessui-state=""
                                 data-testid="card-menu-button"
                                 type="button"
@@ -266,7 +266,7 @@ exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
                         <div>
                           <button
                             aria-label="Play"
-                            class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center surface-primary hover:surface-muted rounded-none bg-clip-padding"
+                            class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 surface-primary hover:surface-muted rounded-none bg-clip-padding"
                             data-headlessui-state=""
                             data-testid="card-play-button"
                             type="button"
@@ -296,11 +296,11 @@ exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
                 </div>
               </div>
               <div
-                class="group relative w-42"
+                class="group relative w-42 max-w-full"
                 data-testid="card-container"
               >
                 <button
-                  class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+                  class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
                   data-headlessui-state=""
                   data-testid="card"
                   type="button"
@@ -358,7 +358,7 @@ exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
                     class="min-w-0"
                   >
                     <div
-                      class="text-card-foreground truncate text-sm font-bold"
+                      class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
                       data-testid="card-title"
                     >
                       Album album-2
@@ -387,11 +387,11 @@ exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
                               aria-expanded="false"
                               class="cursor-pointer"
                               data-headlessui-state=""
-                              id="headlessui-popover-button-:rd:"
+                              id="headlessui-popover-button-:rb:"
                             >
                               <button
                                 aria-label="More actions"
-                                class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center surface-background hover:surface-muted rounded-none bg-clip-padding"
+                                class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 surface-background hover:surface-muted rounded-none bg-clip-padding"
                                 data-headlessui-state=""
                                 data-testid="card-menu-button"
                                 type="button"
@@ -432,7 +432,7 @@ exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
                         <div>
                           <button
                             aria-label="Play"
-                            class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center surface-primary hover:surface-muted rounded-none bg-clip-padding"
+                            class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 surface-primary hover:surface-muted rounded-none bg-clip-padding"
                             data-headlessui-state=""
                             data-testid="card-play-button"
                             type="button"

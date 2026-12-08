@@ -98,10 +98,29 @@ export function setBasicTheme(id: string): void {
   setThemeId(id);
 }
 
+let adoptedThemeSheet: CSSStyleSheet | null = null;
+
+const supportsAdoptedStyles = (): boolean =>
+  typeof document !== 'undefined' &&
+  typeof CSSStyleSheet !== 'undefined' &&
+  'replaceSync' in CSSStyleSheet.prototype &&
+  'adoptedStyleSheets' in document;
+
 export function applyAdvancedTheme(theme: AdvancedTheme): void {
   const parsed = AdvancedThemeSchema.parse(theme);
   const css = generateAdvancedThemeCSS(parsed);
   withTransitionsSuspended(() => {
+    if (supportsAdoptedStyles()) {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      const others = Array.from(document.adoptedStyleSheets).filter(
+        (candidate) => candidate !== adoptedThemeSheet,
+      );
+      document.adoptedStyleSheets = [...others, sheet];
+      adoptedThemeSheet = sheet;
+      document.getElementById('advanced-theme')?.remove();
+      return;
+    }
     let style = document.getElementById(
       'advanced-theme',
     ) as HTMLStyleElement | null;
@@ -116,6 +135,12 @@ export function applyAdvancedTheme(theme: AdvancedTheme): void {
 
 export function clearAdvancedTheme(): void {
   withTransitionsSuspended(() => {
+    if (adoptedThemeSheet) {
+      document.adoptedStyleSheets = Array.from(
+        document.adoptedStyleSheets,
+      ).filter((candidate) => candidate !== adoptedThemeSheet);
+      adoptedThemeSheet = null;
+    }
     const style = document.getElementById('advanced-theme');
     if (style?.parentNode) {
       style.parentNode.removeChild(style);

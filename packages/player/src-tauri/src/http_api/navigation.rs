@@ -3,7 +3,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::actions::bridge_action;
-use super::routes::{AppState, BridgeErrorResponse};
+use super::routes::{AppState, ApiError};
 
 #[derive(Deserialize)]
 pub struct NavigateBody {
@@ -13,7 +13,7 @@ pub struct NavigateBody {
 pub async fn navigate(
     State(state): State<AppState>,
     Json(body): Json<NavigateBody>,
-) -> Result<StatusCode, BridgeErrorResponse> {
+) -> Result<StatusCode, ApiError> {
     bridge_action(
         &state.bridge,
         "Navigation.navigate",
@@ -22,19 +22,19 @@ pub async fn navigate(
     .await
 }
 
-pub async fn back(State(state): State<AppState>) -> Result<StatusCode, BridgeErrorResponse> {
+pub async fn back(State(state): State<AppState>) -> Result<StatusCode, ApiError> {
     bridge_action(&state.bridge, "Navigation.back", json!({})).await
 }
 
-pub async fn forward(State(state): State<AppState>) -> Result<StatusCode, BridgeErrorResponse> {
+pub async fn forward(State(state): State<AppState>) -> Result<StatusCode, ApiError> {
     bridge_action(&state.bridge, "Navigation.forward", json!({})).await
 }
 
-pub async fn current(State(state): State<AppState>) -> Result<Json<Value>, BridgeErrorResponse> {
+pub async fn current(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
     state
         .bridge
         .call("Navigation.current", json!({}))
         .await
         .map(Json)
-        .map_err(BridgeErrorResponse)
+        .map_err(ApiError::bridge)
 }

@@ -112,8 +112,7 @@ describe('Plugins view', () => {
       expect(readTextFileMock).toHaveBeenCalled();
     });
 
-    const reloadButton = await screen.findByTestId('plugin-action-reload');
-    const removeButton = await screen.findByTestId('plugin-action-remove');
+    const menuButton = await screen.findByTestId('plugin-actions-menu');
 
     const reloadSpy = vi
       .spyOn(usePluginStore.getState(), 'reloadPlugin')
@@ -123,10 +122,11 @@ describe('Plugins view', () => {
       .mockResolvedValue(undefined);
 
     try {
-      await userEvent.click(reloadButton);
+      await userEvent.click(menuButton);
+      await userEvent.click(await screen.findByTestId('plugin-action-reload'));
       expect(reloadSpy).toHaveBeenCalledWith('nuclear-fake-plugin');
 
-      await userEvent.click(removeButton);
+      await userEvent.click(await screen.findByTestId('plugin-action-remove'));
       expect(removeSpy).toHaveBeenCalledWith('nuclear-fake-plugin');
     } finally {
       reloadSpy.mockRestore();

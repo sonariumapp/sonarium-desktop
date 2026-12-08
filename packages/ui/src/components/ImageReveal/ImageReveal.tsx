@@ -74,12 +74,14 @@ export const ImageReveal: FC<ImageRevealProps> = ({
             src={src}
             alt={alt}
             className={cn('h-full w-full object-cover', imgClassName)}
-            initial={{ opacity: 0, scale: 0.98, filter: 'blur(8px)' }}
+            initial={{ opacity: 0, scale: 0.98 }}
             animate={{
               opacity: loaded ? 1 : 0,
               scale: loaded ? 1 : 0.98,
-              filter: loaded ? 'blur(0px)' : 'blur(8px)',
             }}
+            // No blur filter here: blur-in on every image re-rasterizes many
+            // layers at once in grids; opacity+scale keeps the reveal feel
+            // without the per-image GPU cost on Android WebView.
             transition={{ duration: transitionDuration, ease }}
             onLoad={handleLoad}
             onError={handleError}

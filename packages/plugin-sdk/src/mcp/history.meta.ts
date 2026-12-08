@@ -14,7 +14,7 @@ export const HistoryAPIMeta: DomainMeta = {
     getTopArtists: {
       name: 'getTopArtists',
       description:
-        'Get up to limit top artists by listening time (msPlayed descending, then name ascending) in the range, crediting every artist on multi-artist tracks.',
+        'Get up to limit top artists by listening time in the range, crediting every artist on multi-artist tracks.',
       params: [
         { name: 'range', type: 'HistoryTimeRange' },
         { name: 'limit', type: 'number' },
@@ -24,7 +24,7 @@ export const HistoryAPIMeta: DomainMeta = {
     getTopAlbums: {
       name: 'getTopAlbums',
       description:
-        'Get up to limit top albums by listening time (msPlayed descending, then title ascending) in the range, grouped by title and primary artist and excluding tracks without an album title.',
+        'Get up to limit top albums by listening time in the range, grouped by title and primary artist.',
       params: [
         { name: 'range', type: 'HistoryTimeRange' },
         { name: 'limit', type: 'number' },
@@ -33,8 +33,7 @@ export const HistoryAPIMeta: DomainMeta = {
     },
     getTopTracks: {
       name: 'getTopTracks',
-      description:
-        'Get up to limit top tracks by listening time (msPlayed descending, then title ascending) in the range.',
+      description: 'Get up to limit top tracks by listening time in the range.',
       params: [
         { name: 'range', type: 'HistoryTimeRange' },
         { name: 'limit', type: 'number' },
@@ -44,7 +43,7 @@ export const HistoryAPIMeta: DomainMeta = {
     getSummary: {
       name: 'getSummary',
       description:
-        'Get a plain-text listening summary for a rolling period ending now ("week" 7d, "month" 30d, "year" 365d, or "all" from the start of history) with total time and up to limit (default 10) top artists, albums, and tracks—prefer this for general listening questions and use the JSON methods for structured data or custom ranges.',
+        'Get a plain-text listening summary for a rolling period ("week", "month", "year" or "all") with total time and top artists, albums and tracks.',
       params: [
         { name: 'period', type: '"week" | "month" | "year" | "all"' },
         { name: 'limit', type: 'number?' },

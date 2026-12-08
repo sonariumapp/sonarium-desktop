@@ -51,6 +51,34 @@ const setupMatchMediaMock = () => {
 };
 
 const setupResizeObserverMock = () => {
+  // @tanstack/virtual-core >= 3.19 stopped reading sizes from ResizeObserver
+  // entries and re-reads clientWidth/clientHeight directly. jsdom reports 0 for
+  // both, so expose the test-declared sizes there too. Elements without test
+  // attributes keep jsdom's 0, matching the previous behavior.
+  const testSize = (element: Element, axis: 'inline' | 'block'): number => {
+    const inline = parseSize(
+      element.getAttribute('data-test-resize-observer-inline-size'),
+    );
+    const block = parseSize(
+      element.getAttribute('data-test-resize-observer-block-size'),
+    );
+    if (axis === 'inline') {
+      return inline ?? block ?? 0;
+    }
+    return block ?? inline ?? 0;
+  };
+  for (const [property, axis] of [
+    ['clientWidth', 'inline'],
+    ['clientHeight', 'block'],
+  ] as const) {
+    Object.defineProperty(Element.prototype, property, {
+      configurable: true,
+      get(this: Element) {
+        return testSize(this, axis);
+      },
+    });
+  }
+
   class ResizeObserverMock {
     private callback: ResizeObserverCallback;
     constructor(callback: ResizeObserverCallback) {

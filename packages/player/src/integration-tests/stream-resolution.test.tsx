@@ -1,7 +1,11 @@
 import { waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 
+import { eventBus } from '../services/eventBus';
 import { providersHost } from '../services/providersHost';
+import { clearStreamingHostCaches } from '../services/streamingHost';
+import { streamResolution } from '../services/streamResolution';
+import { getTrackDownloadKey, useDownloadStore } from '../stores/downloadStore';
 import { useQueueStore } from '../stores/queue/queueStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useSoundStore } from '../stores/soundStore';
@@ -20,6 +24,15 @@ import { StreamResolutionWrapper } from './StreamResolution.test-wrapper';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockResolvedValue(9100),
+}));
+
+vi.mock('@tauri-apps/plugin-fs', () => ({
+  BaseDirectory: { AppData: '/home/user/.local/share/com.nuclearplayer' },
+  readDir: vi.fn().mockResolvedValue([]),
+  readFile: vi.fn(),
+  remove: vi.fn(),
+  stat: vi.fn().mockResolvedValue({ size: 1024 }),
+  writeTextFile: vi.fn(),
 }));
 
 describe('Stream Resolution Integration', () => {
@@ -42,7 +55,9 @@ describe('Stream Resolution Integration', () => {
     useSettingsStore.getState().setValue('playback.streamExpiryMs', 3600000);
     useSettingsStore.getState().setValue('playback.streamResolutionRetries', 1);
     useStartupStore.setState({ isStartingUp: false });
+    useDownloadStore.setState({ items: {}, downloadingKeys: {} });
 
+    clearStreamingHostCaches();
     providersHost.clear();
   });
 
@@ -121,6 +136,67 @@ describe('Stream Resolution Integration', () => {
         const item = StreamResolutionWrapper.getCurrentQueueItem();
         expect(item?.status).toBe('success');
       });
+    });
+  });
+
+  describe('local files', () => {
+    const localTrack = (fileUri: string) => ({
+      ...createMockTrack('Imported'),
+      source: { provider: 'local', id: fileUri },
+      localFile: { fileUri, format: 'FLAC', bitrateKbps: 900 },
+    });
+
+    const addLocalToQueue = (fileUri: string) => {
+      useQueueStore.setState({
+        items: [
+          {
+            id: 'local-item',
+            track: localTrack(fileUri),
+            status: 'idle',
+            addedAtIso: new Date().toISOString(),
+          },
+        ],
+        currentIndex: 0,
+        isReady: true,
+        isLoading: false,
+      });
+      return useQueueStore.getState().getCurrentItem()!;
+    };
+
+    it('plays the local file without searching streaming providers', async () => {
+      const item = addLocalToQueue('blob:http://tauri.localhost/local-1');
+
+      await streamResolution.resolve(item, { autoPlay: true });
+
+      await waitFor(() => {
+        expect(useQueueStore.getState().getCurrentItem()?.status).toBe(
+          'success',
+        );
+      });
+      expect(useSoundStore.getState().src).toMatchObject({
+        url: 'blob:http://tauri.localhost/local-1',
+        protocol: 'file',
+      });
+    });
+
+    it('fails clearly instead of resolving a provider song with the same title', async () => {
+      setupMetadataProvider();
+      const streamingProvider = new StreamingProviderBuilder()
+        .withSearchForTrack(async (artist, title) => [
+          createMockCandidate('wrong-song', `${artist} - ${title}`),
+        ])
+        .build();
+      providersHost.register(streamingProvider);
+      const item = addLocalToQueue('https://example.com/not-local');
+
+      await streamResolution.resolve(item, { autoPlay: true });
+
+      await waitFor(() => {
+        expect(useQueueStore.getState().getCurrentItem()?.status).toBe('error');
+      });
+      expect(useQueueStore.getState().getCurrentItem()?.error).toBe(
+        'streaming:errors.localFileUnavailable',
+      );
     });
   });
 
@@ -261,35 +337,58 @@ describe('Stream Resolution Integration', () => {
 
   describe('when stream is fMP4 (YouTube)', () => {
     it('produces MSE protocol with durationSeconds for m4a container', async () => {
-      setupMetadataProvider();
+      const originalFetch = globalThis.fetch;
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation((input, init) => {
+          const url = typeof input === 'string' ? input : input.toString();
+          if (url.startsWith('http://127.0.0.1:9100/stream/')) {
+            return new Promise<Response>((_resolve, reject) => {
+              const abort = () =>
+                reject(new DOMException('Aborted', 'AbortError'));
+              if (init?.signal?.aborted) {
+                abort();
+                return;
+              }
+              init?.signal?.addEventListener('abort', abort, { once: true });
+            });
+          }
+          return originalFetch(input, init);
+        });
 
-      const streamingProvider = new StreamingProviderBuilder()
-        .withSearchForTrack(async (artist, title) => [
-          createMockCandidate('yt-1', `${artist} - ${title}`, {
-            durationMs: 180000,
-          }),
-        ])
-        .withGetStreamUrl(async (candidateId) =>
-          createMockStream(candidateId, {
-            container: 'm4a',
-            mimeType: 'audio/mp4',
-            durationMs: 180000,
-            url: 'https://rr1---sn-abc.googlevideo.com/videoplayback?id=123',
-          }),
-        )
-        .build();
+      try {
+        setupMetadataProvider();
 
-      providersHost.register(streamingProvider);
+        const streamingProvider = new StreamingProviderBuilder()
+          .withSearchForTrack(async (artist, title) => [
+            createMockCandidate('yt-1', `${artist} - ${title}`, {
+              durationMs: 180000,
+            }),
+          ])
+          .withGetStreamUrl(async (candidateId) =>
+            createMockStream(candidateId, {
+              container: 'm4a',
+              mimeType: 'audio/mp4',
+              durationMs: 180000,
+              url: 'https://rr1---sn-abc.googlevideo.com/videoplayback?id=123',
+            }),
+          )
+          .build();
 
-      await AlbumWrapper.mountDirectly();
-      await AlbumWrapper.addTrackToQueueByTitle('Countdown');
+        providersHost.register(streamingProvider);
 
-      await StreamResolutionWrapper.waitForPlayback();
+        await AlbumWrapper.mountDirectly();
+        await AlbumWrapper.addTrackToQueueByTitle('Countdown');
 
-      const src = StreamResolutionWrapper.getSoundState().src;
-      expect(src?.protocol).toBe('mse');
-      expect(src?.durationSeconds).toBe(180);
-      expect(src?.url).toContain('http://127.0.0.1:9100/stream/');
+        await StreamResolutionWrapper.waitForPlayback();
+
+        const src = StreamResolutionWrapper.getSoundState().src;
+        expect(src?.protocol).toBe('mse');
+        expect(src?.durationSeconds).toBe(180);
+        expect(src?.url).toContain('http://127.0.0.1:9100/stream/');
+      } finally {
+        fetchSpy.mockRestore();
+      }
     });
 
     it('falls back to regular protocol when no duration is available', async () => {
@@ -408,6 +507,46 @@ describe('Stream Resolution Integration', () => {
 
       expect(searchForTrack).not.toHaveBeenCalled();
     });
+
+    it('skips a stale cached candidate and plays the fresh candidate', async () => {
+      setupMetadataProvider();
+
+      const searchForTrack = vi.fn(async (artist: string, title: string) => [
+        createMockCandidate('fresh-stream', `${artist} - ${title}`),
+      ]);
+      const getStreamUrl = vi.fn(async (candidateId: string) =>
+        createMockStream(candidateId),
+      );
+      providersHost.register(
+        new StreamingProviderBuilder()
+          .withSearchForTrack(searchForTrack)
+          .withGetStreamUrl(getStreamUrl)
+          .build(),
+      );
+
+      const twoHoursAgo = new Date(Date.now() - 2 * 3600000).toISOString();
+      setupQueueWithCachedCandidates(twoHoursAgo);
+
+      await AlbumWrapper.mountDirectly();
+      await StreamResolutionWrapper.waitForPlayback();
+
+      expect(searchForTrack).toHaveBeenCalledWith(
+        'Radiohead',
+        'Karma Police',
+        undefined,
+      );
+      expect(getStreamUrl).toHaveBeenCalledTimes(1);
+      expect(getStreamUrl).toHaveBeenCalledWith('fresh-stream');
+      expect(StreamResolutionWrapper.playingStreamUrl).toBe(
+        'https://example.com/fresh-stream.mp3',
+      );
+
+      const currentItem = StreamResolutionWrapper.getCurrentQueueItem();
+      expect(currentItem?.status).toBe('success');
+      expect(currentItem?.track.streamCandidates?.map((c) => c.id)).toEqual([
+        'fresh-stream',
+      ]);
+    });
   });
 
   describe('when navigating the queue', () => {
@@ -493,7 +632,7 @@ describe('Stream Resolution Integration', () => {
       expect(countdownItem?.track.streamCandidates).toBeUndefined();
     });
 
-    it('performs a fresh provider search and can succeed on the retry', async () => {
+    it('reuses cached candidates and can succeed on the retry', async () => {
       setupMetadataProvider();
 
       const searchedTitles: string[] = [];
@@ -531,11 +670,205 @@ describe('Stream Resolution Integration', () => {
       const countdownSearches = searchedTitles.filter(
         (title) => title === 'Countdown',
       );
-      expect(countdownSearches).toHaveLength(2);
+      // The host caches the candidate list, so the retry skips the provider
+      // search but still resolves the stream again.
+      expect(countdownSearches).toHaveLength(1);
+      expect(countdownAttempts).toBe(2);
 
       const currentItem = StreamResolutionWrapper.getCurrentQueueItem();
       expect(currentItem?.track.title).toBe('Countdown');
       expect(currentItem?.status).toBe('success');
+    });
+
+    it('skips candidates with missing/empty stream.url and stops soundStore if all fail', async () => {
+      setupMetadataProvider();
+
+      const streamingProvider = new StreamingProviderBuilder()
+        .withSearchForTrack(async () => [
+          createMockCandidate('yt-empty-url', 'Empty URL'),
+          createMockCandidate('yt-valid', 'Valid Stream'),
+        ])
+        .withGetStreamUrl(async (candidateId) => {
+          if (candidateId === 'yt-empty-url') {
+            return {
+              url: '   ',
+              protocol: 'https',
+              source: { provider: 'youtube', id: 'yt-empty-url' },
+            };
+          }
+          return createMockStream(candidateId);
+        })
+        .build();
+
+      providersHost.register(streamingProvider);
+
+      await AlbumWrapper.mountDirectly();
+      await AlbumWrapper.addTrackToQueueByTitle('Countdown');
+
+      await StreamResolutionWrapper.waitForPlayback();
+
+      expect(StreamResolutionWrapper.getSoundState().src).toEqual({
+        url: 'http://127.0.0.1:9100/stream/aHR0cHM6Ly9leGFtcGxlLmNvbS95dC12YWxpZC5tcDM',
+        protocol: 'https',
+      });
+    });
+
+    it('stops soundStore cleanly when all candidates fail', async () => {
+      setupMetadataProvider();
+
+      const streamingProvider = new StreamingProviderBuilder()
+        .withSearchForTrack(async () => [
+          createMockCandidate('yt-fail-1', 'Fail 1'),
+        ])
+        .withGetStreamUrl(async () => {
+          throw new Error('Unavailable');
+        })
+        .build();
+
+      providersHost.register(streamingProvider);
+
+      await AlbumWrapper.mountDirectly();
+      await AlbumWrapper.addTrackToQueueByTitle('Countdown');
+
+      await StreamResolutionWrapper.waitForError();
+
+      const soundState = StreamResolutionWrapper.getSoundState();
+      expect(soundState.status).toBe('stopped');
+      expect(soundState.src).toBeNull();
+    });
+  });
+
+  describe('downloaded track resolution stability', () => {
+    it('does not re-resolve or double-start a downloaded track with streamId metadata', async () => {
+      const firstTrack = createMockTrack('Downloaded One');
+      const secondTrack = createMockTrack('Downloaded Two');
+      const key1 = getTrackDownloadKey(firstTrack);
+      const key2 = getTrackDownloadKey(secondTrack);
+      useDownloadStore.setState({
+        items: {
+          [key1]: {
+            key: key1,
+            fileName: 'downloaded_one.m4a',
+            title: firstTrack.title,
+            artist: 'Test Artist',
+            container: 'm4a',
+            streamId: 'yt-dl-1',
+            provider: 'youtube',
+            downloadedAtIso: '2026-11-30T00:00:00.000Z',
+          },
+          [key2]: {
+            key: key2,
+            fileName: 'downloaded_two.m4a',
+            title: secondTrack.title,
+            artist: 'Test Artist',
+            container: 'm4a',
+            streamId: 'yt-dl-2',
+            provider: 'youtube',
+            downloadedAtIso: '2026-11-30T00:00:00.000Z',
+          },
+        },
+        downloadingKeys: {},
+      });
+
+      const resolveSpy = vi.spyOn(streamResolution, 'resolve');
+      const startedSpy = vi.fn();
+      const unsubStarted = eventBus.on('trackStarted', startedSpy);
+
+      try {
+        QueueWrapper.initQueue([
+          { id: 'q-1', track: firstTrack, status: 'idle', addedAtIso: '' },
+          { id: 'q-2', track: secondTrack, status: 'idle', addedAtIso: '' },
+        ]);
+        await QueueWrapper.mount();
+
+        await waitFor(() => {
+          expect(useSoundStore.getState().src?.url).toBe(
+            'http://127.0.0.1:9100/local/downloaded_one.m4a',
+          );
+          expect(StreamResolutionWrapper.getCurrentQueueItem()?.status).toBe(
+            'success',
+          );
+        });
+        expect(resolveSpy).toHaveBeenCalledTimes(1);
+
+        useQueueStore.getState().goToIndex(1);
+
+        await waitFor(() => {
+          expect(useSoundStore.getState().src?.url).toBe(
+            'http://127.0.0.1:9100/local/downloaded_two.m4a',
+          );
+          expect(StreamResolutionWrapper.getCurrentQueueItem()?.status).toBe(
+            'success',
+          );
+        });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(resolveSpy).toHaveBeenCalledTimes(2);
+        expect(startedSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        unsubStarted();
+        resolveSpy.mockRestore();
+        useDownloadStore.setState({ items: {}, downloadingKeys: {} });
+      }
+    });
+
+    it('does not re-resolve an already-playing legacy offline track when streamCandidates are backfilled', async () => {
+      const legacyTrack = createMockTrack('Legacy Offline Song');
+      const dlKey = getTrackDownloadKey(legacyTrack);
+      useDownloadStore.setState({
+        items: {
+          [dlKey]: {
+            key: dlKey,
+            fileName: 'legacy_offline.m4a',
+            title: legacyTrack.title,
+            artist: 'Test Artist',
+            container: 'm4a',
+            downloadedAtIso: '2026-11-30T00:00:00.000Z',
+          },
+        },
+        downloadingKeys: {},
+      });
+
+      const resolveSpy = vi.spyOn(streamResolution, 'resolve');
+      try {
+        QueueWrapper.initQueue([
+          {
+            id: 'q-legacy',
+            track: legacyTrack,
+            status: 'idle',
+            addedAtIso: '',
+          },
+        ]);
+        await QueueWrapper.mount();
+
+        await waitFor(() => {
+          expect(useSoundStore.getState().src?.url).toBe(
+            'http://127.0.0.1:9100/local/legacy_offline.m4a',
+          );
+          expect(StreamResolutionWrapper.getCurrentQueueItem()?.status).toBe(
+            'success',
+          );
+        });
+        expect(resolveSpy).toHaveBeenCalledTimes(1);
+
+        const current = StreamResolutionWrapper.getCurrentQueueItem()!;
+        useQueueStore.getState().updateItemState(current.id, {
+          track: {
+            ...current.track,
+            streamCandidates: [
+              createMockCandidate('yt-backfill', 'Backfilled'),
+            ],
+          },
+        });
+
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(resolveSpy).toHaveBeenCalledTimes(1);
+        expect(useSoundStore.getState().src?.url).toBe(
+          'http://127.0.0.1:9100/local/legacy_offline.m4a',
+        );
+      } finally {
+        resolveSpy.mockRestore();
+        useDownloadStore.setState({ items: {}, downloadingKeys: {} });
+      }
     });
   });
 });

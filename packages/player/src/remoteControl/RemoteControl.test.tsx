@@ -26,7 +26,7 @@ describe('RemoteControl', () => {
 
     expect(RemoteControlWrapper.connectingState).toBeInTheDocument();
     expect(RemoteControlWrapper.connectingState).toHaveTextContent(
-      'Connecting to Nuclear...',
+      'Connecting to Sonarium...',
     );
   });
 
@@ -38,7 +38,7 @@ describe('RemoteControl', () => {
       expect(RemoteControlWrapper.errorState).toBeInTheDocument();
     });
     expect(RemoteControlWrapper.errorState).toHaveTextContent(
-      'Could not connect to Nuclear',
+      'Could not connect to Sonarium',
     );
   });
 
@@ -78,9 +78,9 @@ describe('RemoteControl', () => {
 
     await RemoteControlWrapper.controls.playPauseButton.click();
 
-    expect(global.fetch).toHaveBeenCalledWith('/api/playback/toggle', {
+    expect(global.fetch).toHaveBeenCalledWith('/api/v1/playback/toggle', {
       method: 'POST',
-      headers: undefined,
+      headers: { Authorization: 'Bearer test-token' },
       body: undefined,
     });
   });
@@ -90,9 +90,9 @@ describe('RemoteControl', () => {
 
     await RemoteControlWrapper.controls.nextButton.click();
 
-    expect(global.fetch).toHaveBeenCalledWith('/api/playback/next', {
+    expect(global.fetch).toHaveBeenCalledWith('/api/v1/playback/next', {
       method: 'POST',
-      headers: undefined,
+      headers: { Authorization: 'Bearer test-token' },
       body: undefined,
     });
   });
@@ -102,9 +102,9 @@ describe('RemoteControl', () => {
 
     await RemoteControlWrapper.controls.previousButton.click();
 
-    expect(global.fetch).toHaveBeenCalledWith('/api/playback/previous', {
+    expect(global.fetch).toHaveBeenCalledWith('/api/v1/playback/previous', {
       method: 'POST',
-      headers: undefined,
+      headers: { Authorization: 'Bearer test-token' },
       body: undefined,
     });
   });
@@ -114,9 +114,12 @@ describe('RemoteControl', () => {
 
     await RemoteControlWrapper.controls.shuffleButton.click();
 
-    expect(global.fetch).toHaveBeenCalledWith('/api/playback/shuffle', {
+    expect(global.fetch).toHaveBeenCalledWith('/api/v1/playback/shuffle', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer test-token',
+      },
       body: JSON.stringify({ enabled: true }),
     });
   });
@@ -126,9 +129,12 @@ describe('RemoteControl', () => {
 
     await RemoteControlWrapper.controls.repeatButton.click();
 
-    expect(global.fetch).toHaveBeenCalledWith('/api/playback/repeat', {
+    expect(global.fetch).toHaveBeenCalledWith('/api/v1/playback/repeat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer test-token',
+      },
       body: JSON.stringify({ mode: 'all' }),
     });
   });
@@ -186,9 +192,12 @@ describe('RemoteControl', () => {
     await RemoteControlWrapper.queue.removeTrack('Second Test Track');
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith('/api/queue/remove', {
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/queue/remove', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer test-token',
+        },
         body: JSON.stringify({ ids: [REMOTE_QUEUE.items[1].id] }),
       });
     });
@@ -204,10 +213,13 @@ describe('RemoteControl', () => {
       expect(RemoteControlWrapper.search.results).toHaveLength(2);
     });
     expect(global.fetch).toHaveBeenCalledWith(
-      '/api/search',
+      '/api/v1/search',
       expect.objectContaining({
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer test-token',
+        },
         body: JSON.stringify({
           query: 'search result',
           types: ['tracks'],
@@ -295,14 +307,17 @@ describe('RemoteControl', () => {
     await RemoteControlWrapper.search.addTrack('First Search Result');
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith('/api/queue/add', {
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/queue/add', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer test-token',
+        },
         body: JSON.stringify({ tracks: [REMOTE_SEARCH_TRACKS[0]] }),
       });
     });
     expect(global.fetch).not.toHaveBeenCalledWith(
-      '/api/playback/play',
+      '/api/v1/playback/play',
       expect.anything(),
     );
   });
@@ -319,9 +334,9 @@ describe('RemoteControl', () => {
     await RemoteControlWrapper.search.addTrack('First Search Result');
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith('/api/playback/play', {
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/playback/play', {
         method: 'POST',
-        headers: undefined,
+        headers: { Authorization: 'Bearer test-token' },
         body: undefined,
       });
     });
@@ -388,9 +403,9 @@ describe('RemoteControl', () => {
       await RemoteControlWrapper.openLyrics(REMOTE_SYNCED_LYRICS);
       await RemoteControlWrapper.lyrics.findLines();
 
-      expect(RemoteControlWrapper.lyrics.requests).toEqual([
-        ['/api/lyrics/current'],
-      ]);
+      expect(
+        RemoteControlWrapper.lyrics.requests.map(([path]) => path),
+      ).toEqual(['/api/v1/lyrics/current']);
     });
 
     it('does not request lyrics again when the lyrics page is reopened', async () => {
@@ -402,9 +417,9 @@ describe('RemoteControl', () => {
       await RemoteControlWrapper.nowPlaying.lyricsButton.click();
       await RemoteControlWrapper.lyrics.findLines();
 
-      expect(RemoteControlWrapper.lyrics.requests).toEqual([
-        ['/api/lyrics/current'],
-      ]);
+      expect(
+        RemoteControlWrapper.lyrics.requests.map(([path]) => path),
+      ).toEqual(['/api/v1/lyrics/current']);
     });
 
     it('shows synced lyrics for the current track when the lyrics page is opened', async () => {
@@ -497,9 +512,12 @@ describe('RemoteControl', () => {
 
       await RemoteControlWrapper.lyrics.tapLine('Every signal fades too fast');
 
-      expect(global.fetch).toHaveBeenCalledWith('/api/playback/seek', {
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/playback/seek', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer test-token',
+        },
         body: JSON.stringify({ seconds: 60 }),
       });
     });
@@ -540,7 +558,7 @@ describe('RemoteControl', () => {
         'Could not load lyrics',
       );
       expect(RemoteControlWrapper.lyrics.emptyState.subtitle).toBe(
-        'Check the connection to Nuclear and try again.',
+        'Check the connection to Sonarium and try again.',
       );
     });
 
@@ -669,9 +687,12 @@ describe('RemoteControl', () => {
 
       await RemoteControlWrapper.lyrics.tapLine('Every signal fades too fast');
 
-      expect(global.fetch).toHaveBeenCalledWith('/api/playback/seek', {
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/playback/seek', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer test-token',
+        },
         body: JSON.stringify({ seconds: 60.2 }),
       });
     });

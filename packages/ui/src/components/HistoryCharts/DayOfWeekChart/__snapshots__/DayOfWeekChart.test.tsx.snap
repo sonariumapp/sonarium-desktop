@@ -37,10 +37,12 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
           <desc />
           <g
             class="recharts-zIndex-layer_-100"
+            style="outline: none;"
             tabindex="-1"
           />
           <g
             class="recharts-zIndex-layer_-50"
+            style="outline: none;"
             tabindex="-1"
           />
           <defs>
@@ -57,14 +59,17 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
           </defs>
           <g
             class="recharts-zIndex-layer_100"
+            style="outline: none;"
             tabindex="-1"
           />
           <g
             class="recharts-zIndex-layer_200"
+            style="outline: none;"
             tabindex="-1"
           />
           <g
             class="recharts-zIndex-layer_300"
+            style="outline: none;"
             tabindex="-1"
           >
             <g
@@ -89,7 +94,6 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
         80.4286,205L 80.4286,285L 13.4286,285Z"
                         fill="var(--color-primary)"
                         height="84"
-                        name="undefined"
                         stroke="var(--color-border)"
                         width="67"
                         x="13.4286"
@@ -109,7 +113,6 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
         164.7143,121L 164.7143,285L 97.7143,285Z"
                         fill="var(--color-primary)"
                         height="168"
-                        name="undefined"
                         stroke="var(--color-border)"
                         width="67"
                         x="97.7143"
@@ -129,7 +132,6 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
         249,247L 249,285L 182,285Z"
                         fill="var(--color-primary)"
                         height="42"
-                        name="undefined"
                         stroke="var(--color-border)"
                         width="67"
                         x="182"
@@ -149,7 +151,6 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
         417.5714,163L 417.5714,285L 350.5714,285Z"
                         fill="var(--color-primary)"
                         height="126"
-                        name="undefined"
                         stroke="var(--color-border)"
                         width="67"
                         x="350.5714"
@@ -169,7 +170,6 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
         501.8571,37L 501.8571,285L 434.8571,285Z"
                         fill="var(--color-primary)"
                         height="252"
-                        name="undefined"
                         stroke="var(--color-border)"
                         width="67"
                         x="434.8571"
@@ -189,7 +189,6 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
         586.1429,79L 586.1429,285L 519.1429,285Z"
                         fill="var(--color-primary)"
                         height="210"
-                        name="undefined"
                         stroke="var(--color-border)"
                         width="67"
                         x="519.1429"
@@ -203,10 +202,12 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
           </g>
           <g
             class="recharts-zIndex-layer_400"
+            style="outline: none;"
             tabindex="-1"
           />
           <g
             class="recharts-zIndex-layer_500"
+            style="outline: none;"
             tabindex="-1"
           >
             <g
@@ -245,22 +246,32 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
           </g>
           <g
             class="recharts-zIndex-layer_600"
+            style="outline: none;"
             tabindex="-1"
           />
           <g
             class="recharts-zIndex-layer_1000"
+            style="outline: none;"
             tabindex="-1"
           />
           <g
             class="recharts-zIndex-layer_1100"
+            style="outline: none;"
             tabindex="-1"
           />
           <g
             class="recharts-zIndex-layer_1200"
+            style="outline: none;"
+            tabindex="-1"
+          />
+          <g
+            class="recharts-zIndex-layer_1900"
+            style="outline: none;"
             tabindex="-1"
           />
           <g
             class="recharts-zIndex-layer_2000"
+            style="outline: none;"
             tabindex="-1"
           >
             <g
@@ -275,6 +286,7 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
                   height="30"
                   orientation="bottom"
                   stroke="none"
+                  style="fill: #666;"
                   text-anchor="middle"
                   width="590"
                   x="47.142857142857146"
@@ -297,6 +309,7 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
                   height="30"
                   orientation="bottom"
                   stroke="none"
+                  style="fill: #666;"
                   text-anchor="middle"
                   width="590"
                   x="131.42857142857144"
@@ -319,6 +332,7 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
                   height="30"
                   orientation="bottom"
                   stroke="none"
+                  style="fill: #666;"
                   text-anchor="middle"
                   width="590"
                   x="215.71428571428572"
@@ -341,6 +355,7 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
                   height="30"
                   orientation="bottom"
                   stroke="none"
+                  style="fill: #666;"
                   text-anchor="middle"
                   width="590"
                   x="300.00000000000006"
@@ -363,6 +378,7 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
                   height="30"
                   orientation="bottom"
                   stroke="none"
+                  style="fill: #666;"
                   text-anchor="middle"
                   width="590"
                   x="384.28571428571433"
@@ -385,6 +401,7 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
                   height="30"
                   orientation="bottom"
                   stroke="none"
+                  style="fill: #666;"
                   text-anchor="middle"
                   width="590"
                   x="468.5714285714286"
@@ -407,6 +424,7 @@ exports[`DayOfWeekChart > (Snapshot) renders a week of listening data 1`] = `
                   height="30"
                   orientation="bottom"
                   stroke="none"
+                  style="fill: #666;"
                   text-anchor="middle"
                   width="590"
                   x="552.8571428571429"

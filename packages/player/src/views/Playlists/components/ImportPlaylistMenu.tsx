@@ -1,4 +1,4 @@
-import { Import, Link } from 'lucide-react';
+import { Import, Link, ListMusic } from 'lucide-react';
 import { type FC } from 'react';
 
 import { useTranslation } from '@nuclearplayer/i18n';
@@ -11,7 +11,7 @@ import { ImportFromUrlDialog } from './ImportFromUrlDialog';
 export const ImportPlaylistMenu: FC = () => {
   const { t } = useTranslation('playlists');
   const { openUrlDialog } = useImportFromUrlContext();
-  const { importFromJson } = usePlaylistImport();
+  const { importFromJson, importFromM3u8 } = usePlaylistImport();
 
   return (
     <>
@@ -32,6 +32,13 @@ export const ImportPlaylistMenu: FC = () => {
             data-testid="import-json-option"
           >
             {t('importJson')}
+          </Popover.Item>
+          <Popover.Item
+            icon={<ListMusic size={16} />}
+            onClick={importFromM3u8}
+            data-testid="import-m3u8-option"
+          >
+            {t('importM3u8')}
           </Popover.Item>
           <Popover.Item
             icon={<Link size={16} />}

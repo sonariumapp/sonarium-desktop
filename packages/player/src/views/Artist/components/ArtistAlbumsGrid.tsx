@@ -4,6 +4,7 @@ import { useTranslation } from '@nuclearplayer/i18n';
 import { CardGrid } from '@nuclearplayer/ui';
 
 import { ConnectedAlbumCard } from '../../../components/ConnectedAlbumCard';
+import { ErrorState } from '../../../components/ErrorState';
 import { useArtistAlbums } from '../hooks/useArtistAlbums';
 
 type ArtistAlbumsGridProps = {
@@ -22,6 +23,7 @@ export const ArtistAlbumsGrid: FC<ArtistAlbumsGridProps> = ({
     data: albums,
     isLoading,
     isError,
+    refetch,
   } = useArtistAlbums(providerId, artistId);
 
   if (isLoading) {
@@ -35,12 +37,12 @@ export const ArtistAlbumsGrid: FC<ArtistAlbumsGridProps> = ({
 
   if (isError) {
     return (
-      <div
-        className="flex flex-col items-start gap-3 p-8"
+      <ErrorState
+        message={t('errors.failedToLoadAlbums')}
+        onRetry={() => void refetch()}
+        size="sm"
         data-testid={dataTestId}
-      >
-        <div className="text-accent-red">{t('errors.failedToLoadAlbums')}</div>
-      </div>
+      />
     );
   }
 

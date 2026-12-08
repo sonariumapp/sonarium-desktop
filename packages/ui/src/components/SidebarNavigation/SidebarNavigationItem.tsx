@@ -47,6 +47,8 @@ export const SidebarNavigationItem: FC<SidebarNavigationItemProps> = ({
                 'cursor-pointer': onClick,
                 'surface-primary border-border font-bold': active,
                 'border-transparent': !active,
+                // 44px tap row on phones (R-03); desktop rails keep density.
+                'max-md:min-h-11': !isCompact,
               },
             )}
           >

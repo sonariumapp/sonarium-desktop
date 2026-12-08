@@ -4,6 +4,12 @@ import { BaseDirectory, remove } from '@tauri-apps/plugin-fs';
 import { ensureDir } from '../../utils/path';
 import { downloadFile, extractZip, sha256File } from '../tauri/commands';
 
+let appDataDirPromise: Promise<string> | null = null;
+const getCachedAppDataDir = (): Promise<string> => {
+  appDataDirPromise ??= appDataDir();
+  return appDataDirPromise;
+};
+
 const DOWNLOADS_DIR = 'plugins/.downloads';
 
 type DownloadPluginOptions = {
@@ -14,7 +20,7 @@ type DownloadPluginOptions = {
 
 const getDownloadsDir = async (): Promise<string> => {
   await ensureDir(DOWNLOADS_DIR);
-  const base = await appDataDir();
+  const base = await getCachedAppDataDir();
   return join(base, DOWNLOADS_DIR);
 };
 

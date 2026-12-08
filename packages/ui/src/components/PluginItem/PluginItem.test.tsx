@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Music } from 'lucide-react';
 
@@ -12,6 +12,7 @@ describe('PluginItem', () => {
         name="YouTube Music"
         author="Nuclear Team"
         description="Stream music directly from YouTube Music with full search and playlist support."
+        version="1.2.3"
         icon={<Music size={24} />}
         onViewDetails={() => {}}
         loadTimeMs={200}
@@ -50,7 +51,7 @@ describe('PluginItem', () => {
     expect(asFragment()).toMatchSnapshot();
   });
 
-  it('displays the version', () => {
+  it('displays the version inline with the author', () => {
     const { getByTestId } = render(
       <PluginItem
         name="YouTube Music"
@@ -61,6 +62,23 @@ describe('PluginItem', () => {
     );
 
     expect(getByTestId('plugin-version')).toHaveTextContent('v1.2.3');
+    expect(getByTestId('plugin-version').parentElement).toContainElement(
+      getByTestId('plugin-author'),
+    );
+  });
+
+  it('shows the off badge without dimming the card when disabled', () => {
+    const { getByTestId } = render(
+      <PluginItem
+        name="YouTube Music"
+        author="Nuclear Team"
+        description="Stream music from YouTube."
+        disabled
+      />,
+    );
+
+    expect(getByTestId('plugin-disabled-badge')).toHaveTextContent('OFF');
+    expect(getByTestId('plugin-item')).not.toHaveClass('opacity-30');
   });
 
   it('displays an update available indicator', () => {
@@ -102,9 +120,32 @@ describe('PluginItem', () => {
       />,
     );
 
-    const actionButton = getByTestId(testId);
+    await userEvent.click(getByTestId('plugin-actions-menu'));
+    const actionButton = await screen.findByTestId(testId);
     await userEvent.click(actionButton);
 
     expect(handler).toHaveBeenCalled();
+  });
+
+  it('keeps actions behind the overflow menu and marks remove as danger', async () => {
+    render(
+      <PluginItem
+        name="YouTube Music"
+        author="Nuclear Team"
+        description="Stream music from YouTube."
+        onReload={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByTestId('plugin-action-reload'),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId('plugin-actions-menu'));
+
+    expect(await screen.findByTestId('plugin-action-remove')).toHaveClass(
+      'text-accent-red',
+    );
   });
 });

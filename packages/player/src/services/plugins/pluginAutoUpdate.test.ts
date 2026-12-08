@@ -46,7 +46,7 @@ describe('checkAndUpdatePlugins', () => {
     useSettingsStore.getState().setValue('core.plugins.autoUpdate', false);
     await seedPlugin({ id: 'outdated' });
 
-    FetchMock.get('plugin-registry', {
+    FetchMock.get('sonarium-plugins', {
       version: 1,
       plugins: [
         new MarketplacePluginBuilder()
@@ -68,7 +68,7 @@ describe('checkAndUpdatePlugins', () => {
     useSettingsStore.getState().setValue('core.plugins.autoUpdate', true);
     await seedPlugin({ id: 'current', version: '2.0.0' });
 
-    FetchMock.get('plugin-registry', {
+    FetchMock.get('sonarium-plugins', {
       version: 1,
       plugins: [
         new MarketplacePluginBuilder()
@@ -92,7 +92,7 @@ describe('checkAndUpdatePlugins', () => {
     await seedPlugin({ id: 'up-to-date', version: '3.0.0' });
     await seedPlugin({ id: 'outdated-2', version: '1.5.0' });
 
-    FetchMock.get('plugin-registry', {
+    FetchMock.get('sonarium-plugins', {
       version: 1,
       plugins: [
         new MarketplacePluginBuilder()
@@ -135,7 +135,7 @@ describe('checkAndUpdatePlugins', () => {
     await seedPlugin({ id: 'dev-plugin', installationMethod: 'dev' });
     await seedPlugin({ id: 'store-plugin' });
 
-    FetchMock.get('plugin-registry', {
+    FetchMock.get('sonarium-plugins', {
       version: 1,
       plugins: [
         new MarketplacePluginBuilder()
@@ -168,7 +168,7 @@ describe('checkAndUpdatePlugins', () => {
     await seedPlugin({ id: 'failing-plugin' });
     await seedPlugin({ id: 'good-plugin' });
 
-    FetchMock.get('plugin-registry', {
+    FetchMock.get('sonarium-plugins', {
       version: 1,
       plugins: [
         new MarketplacePluginBuilder()
@@ -221,7 +221,7 @@ describe('checkAndUpdatePlugins', () => {
     await seedPlugin({ id: 'no-sha256' });
     await seedPlugin({ id: 'has-both' });
 
-    FetchMock.get('plugin-registry', {
+    FetchMock.get('sonarium-plugins', {
       version: 1,
       plugins: [
         new MarketplacePluginBuilder()
@@ -265,7 +265,7 @@ describe('checkAndUpdatePlugins', () => {
     await seedPlugin({ id: 'enabled-plugin', enabled: true });
     await seedPlugin({ id: 'disabled-plugin', enabled: false });
 
-    FetchMock.get('plugin-registry', {
+    FetchMock.get('sonarium-plugins', {
       version: 1,
       plugins: [
         new MarketplacePluginBuilder()
@@ -299,5 +299,77 @@ describe('checkAndUpdatePlugins', () => {
       '2.0.0',
     );
     expect(plugins.getPlugin('disabled-plugin')?.enabled).toBe(false);
+  });
+
+  it('updates an outdated registry plugin even when not currently loaded in pluginStore', async () => {
+    logWarn.mockClear();
+    useSettingsStore.getState().setValue('core.plugins.autoUpdate', true);
+    await seedPlugin({ id: 'unloaded-plugin' });
+    usePluginStore.setState({ plugins: {} });
+
+    FetchMock.get('sonarium-plugins', {
+      version: 1,
+      plugins: [
+        new MarketplacePluginBuilder()
+          .withId('unloaded-plugin')
+          .withVersion('2.0.0')
+          .withDownloadUrl('https://example.com/unloaded-plugin.zip')
+          .build(),
+      ],
+    });
+
+    createPluginFolder(`${DOWNLOAD_BASE}/unloaded-plugin`, {
+      id: 'unloaded-plugin',
+      version: '2.0.0',
+    });
+
+    await checkAndUpdatePlugins();
+
+    expect(
+      usePluginStore.getState().getPlugin('unloaded-plugin')?.metadata.version,
+    ).toBe('2.0.0');
+    expect(logWarn).not.toHaveBeenCalled();
+  });
+
+  it('does not re-download when a remote package keeps an older internal manifest version with the same sha256', async () => {
+    useSettingsStore.getState().setValue('core.plugins.autoUpdate', true);
+    await seedPlugin({ id: 'mismatch-plugin', version: '1.0.0' });
+
+    FetchMock.get('sonarium-plugins', {
+      version: 1,
+      plugins: [
+        new MarketplacePluginBuilder()
+          .withId('mismatch-plugin')
+          .withVersion('1.0.1')
+          .withDownloadUrl('https://example.com/mismatch-plugin.zip')
+          .build(),
+      ],
+    });
+
+    // Downloaded zip still reports 1.0.0 in its internal manifest.json
+    createPluginFolder(`${DOWNLOAD_BASE}/mismatch-plugin`, {
+      id: 'mismatch-plugin',
+      version: '1.0.0',
+    });
+
+    let downloadCalls = 0;
+    mockIPC((cmd) => {
+      if (cmd === 'download_file') {
+        downloadCalls += 1;
+        return;
+      }
+      if (cmd === 'copy_dir_recursive') {
+        return true;
+      }
+      if (cmd === 'sha256_file') {
+        return REGISTRY_SHA256;
+      }
+    });
+
+    await checkAndUpdatePlugins();
+    expect(downloadCalls).toBe(1);
+
+    await checkAndUpdatePlugins();
+    expect(downloadCalls).toBe(1);
   });
 });

@@ -57,6 +57,45 @@ describe('Sound component', () => {
     });
   });
 
+  it('does not rewrite audio.currentTime or remount audio during playback updates', async () => {
+    await SoundWrapper.mount();
+    SoundWrapper.setSrc(srcA);
+    SoundWrapper.play();
+
+    await waitFor(() => {
+      expect(SoundWrapper.getAudios().length).toBe(1);
+    });
+    const audio = SoundWrapper.getAudios()[0];
+    let currentTimeVal = 15;
+    const setTimeSpy = vi.fn((next: number) => {
+      currentTimeVal = next;
+    });
+    Object.defineProperty(audio, 'currentTime', {
+      get: () => currentTimeVal,
+      set: setTimeSpy,
+      configurable: true,
+    });
+
+    const initialSeekVersion = useSoundStore.getState().seekVersion;
+    act(() => {
+      useSoundStore.getState().updatePlayback(10, 120);
+    });
+
+    expect(useSoundStore.getState().seekVersion).toBe(initialSeekVersion);
+    expect(setTimeSpy).not.toHaveBeenCalled();
+    expect(SoundWrapper.getAudios()[0]).toBe(audio);
+
+    act(() => {
+      useSoundStore.getState().seekTo(500);
+    });
+    expect(useSoundStore.getState().seek).toBe(120);
+    expect(useSoundStore.getState().seekVersion).toBe(initialSeekVersion + 1);
+    await waitFor(() => {
+      expect(setTimeSpy).toHaveBeenCalledTimes(1);
+      expect(setTimeSpy).toHaveBeenCalledWith(120);
+    });
+  });
+
   it('crossfades on src change when crossfadeMs > 0', async () => {
     await SoundWrapper.mount();
     SoundWrapper.setCrossfadeMs(40);
@@ -75,6 +114,98 @@ describe('Sound component', () => {
       [...a.querySelectorAll('source')].map((s) => s.getAttribute('src')),
     );
     expect(sources.every((s) => s === '/b.mp3')).toBe(true);
+  });
+
+  it('mounts a fresh audio element when src.url changes directly so Web Audio graphs never stay bound to a reloaded element', async () => {
+    await SoundWrapper.mount();
+    SoundWrapper.setSrc(srcA);
+    await waitFor(() => {
+      expect(SoundWrapper.getAudios()).toHaveLength(1);
+    });
+    const audioBefore = SoundWrapper.getAudios()[0];
+
+    SoundWrapper.setSrc(srcB);
+    await waitFor(() => {
+      const audios = SoundWrapper.getAudios();
+      expect(audios).toHaveLength(1);
+      expect(audios[0]).not.toBe(audioBefore);
+    });
+  });
+
+  it('remounts a fresh audio element at seek target and on repeat-one loop on Linux WebKitGTK while preserving duration', async () => {
+    const originalUserAgentDescriptor = Object.getOwnPropertyDescriptor(
+      window.navigator,
+      'userAgent',
+    );
+    Object.defineProperty(window.navigator, 'userAgent', {
+      value:
+        'Mozilla/5.0 (X11; Ubuntu; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15',
+      configurable: true,
+    });
+
+    try {
+      await SoundWrapper.mount();
+      await SoundWrapper.initAndPlay();
+
+      const audioInitial = SoundWrapper.getAudios()[0];
+      expect(audioInitial).toBeDefined();
+
+      // Passive playback updates keep the same <audio> element and preserve duration against NaN
+      act(() => {
+        useSoundStore.getState().updatePlayback(10, 120);
+      });
+      expect(SoundWrapper.getAudios()[0]).toBe(audioInitial);
+      expect(useSoundStore.getState().duration).toBe(120);
+
+      act(() => {
+        useSoundStore.getState().updatePlayback(12, Number.NaN);
+      });
+      expect(useSoundStore.getState().duration).toBe(120);
+
+      // Seeking remounts a fresh <audio> element at 45s without clearing duration
+      act(() => {
+        SoundWrapper.seekTo(45);
+      });
+
+      let audioAfterSeek!: HTMLAudioElement;
+      await waitFor(() => {
+        const audios = SoundWrapper.getAudios();
+        expect(audios).toHaveLength(1);
+        expect(audios[0]).not.toBe(audioInitial);
+        audioAfterSeek = audios[0];
+      });
+      expect(useSoundStore.getState().duration).toBe(120);
+
+      act(() => {
+        audioAfterSeek.dispatchEvent(new Event('loadedmetadata'));
+      });
+      expect(audioAfterSeek.currentTime).toBe(45);
+
+      // Reach natural end of track, then repeat-one remounts a fresh <audio> element at 0s
+      act(() => {
+        useSoundStore.getState().updatePlayback(120, 120);
+      });
+      useSettingsStore.setState({
+        values: { 'core.playback.repeat': 'one' },
+      });
+      SoundWrapper.fireEnded();
+
+      await waitFor(() => {
+        const audios = SoundWrapper.getAudios();
+        expect(audios).toHaveLength(1);
+        expect(audios[0]).not.toBe(audioAfterSeek);
+      });
+      expect(useSoundStore.getState().seek).toBe(0);
+    } finally {
+      useSettingsStore.setState({ values: {} });
+      if (originalUserAgentDescriptor) {
+        Object.defineProperty(
+          window.navigator,
+          'userAgent',
+          originalUserAgentDescriptor,
+        );
+      }
+    }
   });
 });
 

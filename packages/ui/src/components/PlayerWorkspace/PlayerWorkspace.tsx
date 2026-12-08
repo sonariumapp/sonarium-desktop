@@ -18,7 +18,14 @@ const PlayerWorkspaceMain: FC<MainProps> = ({ children, className = '' }) => {
   return (
     <main
       data-testid="player-workspace-main"
-      className={cn('surface-muted overflow-auto', className)}
+      className={cn(
+        // Explicit placement keeps the main view in the flexible column even
+        // when a mobile sidebar is taken out of flow (absolute drawer); with
+        // auto-placement it would slide into the sidebar's old `auto` track
+        // and collapse to zero width.
+        'surface-muted col-start-2 row-start-1 max-w-full min-w-0 overflow-x-hidden overflow-y-auto',
+        className,
+      )}
     >
       {children}
     </main>
@@ -38,7 +45,7 @@ const PlayerWorkspaceImpl: FC<PlayerWorkspaceProps> = ({
   return (
     <div
       className={cn(
-        'surface-muted relative grid h-full min-h-0 grid-cols-[auto_1fr_auto]',
+        'surface-muted relative grid h-full min-h-0 max-w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] overflow-x-hidden',
         className,
       )}
     >

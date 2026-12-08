@@ -14,7 +14,7 @@ exports[`NuclearJamLyrics > (Snapshot) renders plain lyrics 1`] = `
         style="scrollbar-width: none;"
       >
         <div
-          class="font-heading flex flex-col gap-6 font-bold tracking-tight font-stretch-semi-condensed text-2xl"
+          class="font-heading flex flex-col gap-6 leading-tight font-bold tracking-tight font-stretch-semi-condensed text-2xl"
         >
           <div
             data-testid="lyrics-section"
@@ -57,7 +57,7 @@ exports[`NuclearJamLyrics > (Snapshot) renders synced lyrics 1`] = `
         style="scrollbar-width: none;"
       >
         <div
-          class="font-heading contents font-bold tracking-tight font-stretch-semi-condensed text-2xl"
+          class="font-heading contents leading-tight font-bold tracking-tight font-stretch-semi-condensed text-2xl"
         >
           <div
             class="h-2/10 shrink-0"
@@ -137,7 +137,7 @@ exports[`NuclearJamLyrics > (Snapshot) renders synced lyrics with the largest te
         style="scrollbar-width: none;"
       >
         <div
-          class="font-heading contents font-bold tracking-tight font-stretch-semi-condensed text-3xl"
+          class="font-heading contents leading-tight font-bold tracking-tight font-stretch-semi-condensed text-3xl"
         >
           <div
             class="h-2/10 shrink-0"
@@ -237,13 +237,13 @@ exports[`NuclearJamLyrics > (Snapshot) renders the error state 1`] = `
               xmlns="http://www.w3.org/2000/svg"
             >
               <path
+                d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057"
+              />
+              <path
+                d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78"
+              />
+              <path
                 d="m2 2 20 20"
-              />
-              <path
-                d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"
-              />
-              <path
-                d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"
               />
             </svg>
           </div>

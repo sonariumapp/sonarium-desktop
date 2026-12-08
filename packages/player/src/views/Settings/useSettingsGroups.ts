@@ -17,9 +17,21 @@ export const useSettingsGroups = (): CategoryGroup[] => {
     const visibleSettings = Object.values(definitions).filter((d) => !d.hidden);
 
     const grouped = groupBy(visibleSettings, (d) => d.category);
+    const groupOrder = [
+      'appearance',
+      'general',
+      'playback',
+      'history',
+      'integrations',
+      'layout',
+    ];
+    const rank = (name: string) => {
+      const index = groupOrder.indexOf(name);
+      return index === -1 ? groupOrder.length : index;
+    };
 
     return Object.entries(grouped)
-      .sort(([a], [b]) => a.localeCompare(b))
+      .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
       .map(([name, settings]) => ({ name, settings }));
   }, [definitions]);
 };

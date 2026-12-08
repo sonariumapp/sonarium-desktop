@@ -131,7 +131,7 @@ exports[`NuclearJamQueueItem > (Snapshot) renders a remove button 1`] = `
       </div>
     </div>
     <button
-      class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center shrink-0"
+      class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center max-md:size-11 shrink-0"
       data-headlessui-state=""
       data-testid="jam-queue-item-remove-button"
       type="button"

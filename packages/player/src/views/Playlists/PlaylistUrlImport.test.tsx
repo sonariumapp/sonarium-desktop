@@ -1,11 +1,11 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { PlayerBarWrapper } from '../../integration-tests/PlayerBar.test-wrapper';
 import { QueueWrapper } from '../../integration-tests/Queue.test-wrapper';
 import { providersHost } from '../../services/providersHost';
 import { usePlaylistStore } from '../../stores/playlistStore';
 import { useQueueStore } from '../../stores/queue/queueStore';
+import { useSoundStore } from '../../stores/soundStore';
 import { useStartupStore } from '../../stores/startupStore';
 import { PlaylistBuilder } from '../../test/builders/PlaylistBuilder';
 import { PlaylistProviderBuilder } from '../../test/builders/PlaylistProviderBuilder';
@@ -30,9 +30,11 @@ vi.mock('@tauri-apps/plugin-fs', async () => ({
   writeTextFile: vi.fn(),
 }));
 
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn().mockResolvedValue(9100),
-}));
+vi.mock('@tauri-apps/api/core', async () => {
+  const { defaultInvokeResult } =
+    await import('../../test/utils/defaultInvokeResult');
+  return { invoke: vi.fn((cmd: string) => defaultInvokeResult(cmd)) };
+});
 
 const IMPORT_URL = 'https://music.example.com/playlist/summer-hits-2025';
 
@@ -130,7 +132,7 @@ describe('import from URL', () => {
     expect(queueItems[0]?.title).toBe('Midnight Drive');
     expect(queueItems[1]?.title).toBe('Coastal Breeze');
     await vi.waitFor(() => {
-      expect(PlayerBarWrapper.isPlaying).toBe(true);
+      expect(useSoundStore.getState().status).toBe('playing');
     });
   });
 

@@ -5,6 +5,7 @@ import type { RepeatMode } from '@nuclearplayer/model';
 import { eventBus } from '../../../services/eventBus';
 import { Logger } from '../../../services/logger';
 import { playbackSettings } from '../../../services/playbackSettings';
+import { shufflePickForItems } from '../../../services/shufflePlayCounts';
 import { secondsToMs } from '../../../utils/time';
 import { useSoundStore } from '../../soundStore';
 import { withPersistence } from '../persistence';
@@ -71,10 +72,11 @@ export const createNavigationSlice: StateCreator<
 > = (set, get) => ({
   goToNext: withPersistence(get, () => {
     const state = get();
+    const pick = shufflePickForItems(state.items);
     const nextPosition = getPositionAfter(
       state,
       (playOrder, repeatMode, shuffleEnabled) =>
-        playOrder.next(repeatMode, shuffleEnabled),
+        playOrder.next(repeatMode, shuffleEnabled, pick),
     );
     if (nextPosition.currentIndex !== state.currentIndex) {
       emitSkip();

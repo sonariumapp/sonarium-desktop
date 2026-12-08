@@ -139,7 +139,7 @@ function TrackTableBase<T extends Track = Track>({
             <table
               role="table"
               className={cn(
-                'border-border relative w-full table-fixed border-(length:--border-width)',
+                'border-border relative w-full table-auto border-(length:--border-width) md:table-fixed',
                 classes?.root,
               )}
             >

@@ -1,3 +1,4 @@
+pub mod adblock;
 pub mod bridge;
 pub mod commands;
 pub mod db;
@@ -5,8 +6,9 @@ pub mod discord;
 pub mod history;
 pub mod http;
 pub mod http_api;
+pub mod karaoke_ai;
 pub mod logging;
-pub mod mcp;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod media_controls;
 pub mod mpd;
 pub mod net;
@@ -16,7 +18,6 @@ mod setup;
 pub mod stream_server;
 #[cfg(windows)]
 mod win_mixer;
-pub mod windows;
 pub mod ytdlp;
 pub mod ytdlp_setup;
 pub mod ytdlp_verify;
@@ -37,9 +38,7 @@ fn maximize_for_gamescope(app: &tauri::App) {
 }
 
 fn typescript_export_config() -> specta_typescript::Typescript {
-    specta_typescript::Typescript::default().header(
-        "/* eslint-disable */\nimport type { WindowOptions } from '@tauri-apps/api/window';",
-    )
+    specta_typescript::Typescript::default().header("/* eslint-disable */")
 }
 
 fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
@@ -48,19 +47,29 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::copy_dir_recursive,
         commands::extract_zip,
         commands::download_file,
+        commands::cancel_download,
+        commands::self_update_appimage,
+        commands::relaunch_appimage,
+        commands::get_runtime_platform,
+        commands::self_update_windows,
+        commands::self_update_macos,
         commands::sha256_file,
         http::http_fetch,
         ytdlp::ytdlp_search,
         ytdlp::ytdlp_get_stream,
         ytdlp::ytdlp_get_playlist,
         logging::get_startup_logs,
-        mcp::mcp_start,
-        mcp::mcp_stop,
         http_api::http_api_start,
         http_api::http_api_stop,
+        http_api::http_api_clear_tokens,
         mpd::mpd_start,
         mpd::mpd_stop,
         stream_server::stream_server_port,
+        karaoke_ai::karaoke_ai_status,
+        karaoke_ai::karaoke_ai_ensure_ready,
+        karaoke_ai::karaoke_ai_separate_track,
+        karaoke_ai::karaoke_ai_cancel,
+        karaoke_ai::karaoke_ai_clear_cache,
         ytdlp_setup::ytdlp_ensure_installed,
         discord::discord_connect,
         discord::discord_disconnect,
@@ -76,20 +85,22 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         history::commands::history_first_play_at,
         history::commands::history_top_artists,
         history::commands::history_top_albums,
-        history::commands::history_top_tracks,
-        windows::windows_prepare,
-        windows::windows_close
+        history::commands::history_top_tracks
     ])
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let is_flatpak = std::env::var("FLATPAK_ID").is_ok();
 
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let profile = profile::parse_profile(std::env::args()).unwrap_or_else(|message| {
         eprintln!("{message}");
         std::process::exit(1);
     });
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    let profile: Option<String> = None;
 
     let mut context: tauri::Context<tauri::Wry> = tauri::generate_context!();
     let default_identifier = context.config().identifier.clone();
@@ -99,7 +110,7 @@ pub fn run() {
 
     let specta_builder = specta_builder();
 
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(any(target_os = "android", target_os = "ios"))))]
     specta_builder
         .export(
             typescript_export_config(),
@@ -117,36 +128,38 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_upload::init())
-        .plugin(
+        .plugin(setup::log_plugin());
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        builder = builder.plugin(
             tauri_plugin_window_state::Builder::default()
-                .with_filter(|label| label == "main")
                 .with_state_flags(
                     tauri_plugin_window_state::StateFlags::all()
                         .difference(tauri_plugin_window_state::StateFlags::VISIBLE),
                 )
                 .build(),
-        )
-        .plugin(setup::log_plugin());
+        );
 
-    if !is_flatpak {
-        builder = builder
-            .plugin(tauri_plugin_updater::Builder::new().build())
-            .plugin(tauri_plugin_process::init());
+        if !is_flatpak {
+            builder = builder
+                .plugin(tauri_plugin_updater::Builder::new().build())
+                .plugin(tauri_plugin_process::init());
+        }
     }
 
     builder
         .invoke_handler(specta_builder.invoke_handler())
         .manage(profile::DefaultIdentifier(default_identifier))
-        .manage(windows::WaitingWindow::default())
+        .manage(commands::DownloadRegistry::default())
         .setup(move |app| {
-            windows::build_main_window(app.handle())?;
             if let Some(name) = &profile {
                 log::info!("Using profile {name}");
             }
             logging::mark_startup_complete();
             bridge::init_bridge(app.handle().clone());
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             media_controls::init_media_controls(app.handle().clone());
-            mcp::init_mcp(app.handle().clone());
             mpd::init_mpd(app.handle().clone());
             http_api::init_http_api(app.handle().clone());
             stream_server::init_stream_server(app.handle().clone());

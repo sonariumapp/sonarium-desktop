@@ -3,10 +3,10 @@
 exports[`PlayerBar > (Snapshot) active states render 1`] = `
 <DocumentFragment>
   <footer
-    class="surface-bottombar border-border flex h-16 items-center border-t-(length:--border-width) px-4"
+    class="surface-bottombar border-border flex h-16 items-center border-t-(length:--border-width) px-2 py-1.5 md:px-4"
   >
     <div
-      class="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4"
+      class="flex w-full flex-col gap-1.5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center md:gap-4"
     >
       <div
         class="min-w-0"
@@ -28,10 +28,15 @@ exports[`PlayerBar > (Snapshot) active states render 1`] = `
             class="min-w-0 flex-1"
           >
             <div
-              class="truncate text-sm font-bold"
+              class="nuclear-marquee-container block max-w-full min-w-0 overflow-hidden whitespace-nowrap text-sm font-bold"
               data-testid="now-playing-title"
             >
-              Crystalized
+              <span
+                class="nuclear-marquee-content inline-block whitespace-nowrap"
+                data-marquee-content=""
+              >
+                Crystalized
+              </span>
             </div>
             <div
               class="truncate text-xs opacity-70"
@@ -43,14 +48,14 @@ exports[`PlayerBar > (Snapshot) active states render 1`] = `
         </div>
       </div>
       <div
-        class="justify-self-center"
+        class="flex justify-center md:justify-self-center"
       >
         <div
           class="flex items-center justify-center gap-2"
         >
           <div>
             <button
-              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center"
+              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11"
               data-headlessui-state=""
               data-testid="player-shuffle-button"
               type="button"
@@ -87,7 +92,7 @@ exports[`PlayerBar > (Snapshot) active states render 1`] = `
             </button>
           </div>
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
             data-headlessui-state=""
             data-testid="player-previous-button"
             type="button"
@@ -114,7 +119,7 @@ exports[`PlayerBar > (Snapshot) active states render 1`] = `
             </svg>
           </button>
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11"
             data-headlessui-state=""
             data-testid="player-pause-button"
             type="button"
@@ -149,7 +154,7 @@ exports[`PlayerBar > (Snapshot) active states render 1`] = `
             </svg>
           </button>
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
             data-headlessui-state=""
             data-testid="player-next-button"
             type="button"
@@ -177,7 +182,7 @@ exports[`PlayerBar > (Snapshot) active states render 1`] = `
           </button>
           <div>
             <button
-              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center"
+              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11"
               data-headlessui-state=""
               data-testid="player-repeat-button"
               type="button"
@@ -213,13 +218,13 @@ exports[`PlayerBar > (Snapshot) active states render 1`] = `
         </div>
       </div>
       <div
-        class="justify-self-end"
+        class="hidden md:block md:justify-self-end"
       >
         <div
           class="flex items-center gap-2"
         >
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
             data-headlessui-state=""
             type="button"
           >
@@ -300,10 +305,10 @@ exports[`PlayerBar > (Snapshot) active states render 1`] = `
 exports[`PlayerBar > (Snapshot) default render 1`] = `
 <DocumentFragment>
   <footer
-    class="surface-bottombar border-border flex h-16 items-center border-t-(length:--border-width) px-4"
+    class="surface-bottombar border-border flex h-16 items-center border-t-(length:--border-width) px-2 py-1.5 md:px-4"
   >
     <div
-      class="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4"
+      class="flex w-full flex-col gap-1.5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center md:gap-4"
     >
       <div
         class="min-w-0"
@@ -325,10 +330,15 @@ exports[`PlayerBar > (Snapshot) default render 1`] = `
             class="min-w-0 flex-1"
           >
             <div
-              class="truncate text-sm font-bold cursor-pointer hover:underline"
+              class="nuclear-marquee-container block max-w-full min-w-0 overflow-hidden whitespace-nowrap text-sm font-bold cursor-pointer hover:underline"
               data-testid="now-playing-title"
             >
-              Song Title
+              <span
+                class="nuclear-marquee-content inline-block whitespace-nowrap"
+                data-marquee-content=""
+              >
+                Song Title
+              </span>
             </div>
             <div
               class="truncate text-xs opacity-70 cursor-pointer hover:underline"
@@ -340,14 +350,14 @@ exports[`PlayerBar > (Snapshot) default render 1`] = `
         </div>
       </div>
       <div
-        class="justify-self-center"
+        class="flex justify-center md:justify-self-center"
       >
         <div
           class="flex items-center justify-center gap-2"
         >
           <div>
             <button
-              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
               data-headlessui-state=""
               data-testid="player-shuffle-button"
               type="button"
@@ -384,7 +394,7 @@ exports[`PlayerBar > (Snapshot) default render 1`] = `
             </button>
           </div>
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
             data-headlessui-state=""
             data-testid="player-previous-button"
             type="button"
@@ -411,7 +421,7 @@ exports[`PlayerBar > (Snapshot) default render 1`] = `
             </svg>
           </button>
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11"
             data-headlessui-state=""
             data-testid="player-play-button"
             type="button"
@@ -435,7 +445,7 @@ exports[`PlayerBar > (Snapshot) default render 1`] = `
             </svg>
           </button>
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
             data-headlessui-state=""
             data-testid="player-next-button"
             type="button"
@@ -463,7 +473,7 @@ exports[`PlayerBar > (Snapshot) default render 1`] = `
           </button>
           <div>
             <button
-              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
               data-headlessui-state=""
               data-testid="player-repeat-button"
               type="button"
@@ -499,13 +509,13 @@ exports[`PlayerBar > (Snapshot) default render 1`] = `
         </div>
       </div>
       <div
-        class="justify-self-end"
+        class="hidden md:block md:justify-self-end"
       >
         <div
           class="flex items-center gap-2"
         >
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
             data-headlessui-state=""
             type="button"
           >
@@ -589,10 +599,10 @@ exports[`PlayerBar > (Snapshot) long metadata truncation 1`] = `
     style="width: 420px;"
   >
     <footer
-      class="surface-bottombar border-border flex h-16 items-center border-t-(length:--border-width) px-4"
+      class="surface-bottombar border-border flex h-16 items-center border-t-(length:--border-width) px-2 py-1.5 md:px-4"
     >
       <div
-        class="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4"
+        class="flex w-full flex-col gap-1.5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center md:gap-4"
       >
         <div
           class="min-w-0"
@@ -614,10 +624,15 @@ exports[`PlayerBar > (Snapshot) long metadata truncation 1`] = `
               class="min-w-0 flex-1"
             >
               <div
-                class="truncate text-sm font-bold"
+                class="nuclear-marquee-container block max-w-full min-w-0 overflow-hidden whitespace-nowrap text-sm font-bold"
                 data-testid="now-playing-title"
               >
-                An Incredibly, Ridiculously Long Song Title That Should Truncate Nicely
+                <span
+                  class="nuclear-marquee-content inline-block whitespace-nowrap"
+                  data-marquee-content=""
+                >
+                  An Incredibly, Ridiculously Long Song Title That Should Truncate Nicely
+                </span>
               </div>
               <div
                 class="truncate text-xs opacity-70"
@@ -629,14 +644,14 @@ exports[`PlayerBar > (Snapshot) long metadata truncation 1`] = `
           </div>
         </div>
         <div
-          class="justify-self-center"
+          class="flex justify-center md:justify-self-center"
         >
           <div
             class="flex items-center justify-center gap-2"
           >
             <div>
               <button
-                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
                 data-headlessui-state=""
                 data-testid="player-shuffle-button"
                 type="button"
@@ -673,7 +688,7 @@ exports[`PlayerBar > (Snapshot) long metadata truncation 1`] = `
               </button>
             </div>
             <button
-              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
               data-headlessui-state=""
               data-testid="player-previous-button"
               type="button"
@@ -700,7 +715,7 @@ exports[`PlayerBar > (Snapshot) long metadata truncation 1`] = `
               </svg>
             </button>
             <button
-              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center"
+              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11"
               data-headlessui-state=""
               data-testid="player-play-button"
               type="button"
@@ -724,7 +739,7 @@ exports[`PlayerBar > (Snapshot) long metadata truncation 1`] = `
               </svg>
             </button>
             <button
-              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
               data-headlessui-state=""
               data-testid="player-next-button"
               type="button"
@@ -752,7 +767,7 @@ exports[`PlayerBar > (Snapshot) long metadata truncation 1`] = `
             </button>
             <div>
               <button
-                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
                 data-headlessui-state=""
                 data-testid="player-repeat-button"
                 type="button"
@@ -788,13 +803,13 @@ exports[`PlayerBar > (Snapshot) long metadata truncation 1`] = `
           </div>
         </div>
         <div
-          class="justify-self-end"
+          class="hidden md:block md:justify-self-end"
         >
           <div
             class="flex items-center gap-2"
           >
             <button
-              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
               data-headlessui-state=""
               type="button"
             >
@@ -876,10 +891,10 @@ exports[`PlayerBar > (Snapshot) long metadata truncation 1`] = `
 exports[`PlayerBar > (Snapshot) no artwork fallback 1`] = `
 <DocumentFragment>
   <footer
-    class="surface-bottombar border-border flex h-16 items-center border-t-(length:--border-width) px-4"
+    class="surface-bottombar border-border flex h-16 items-center border-t-(length:--border-width) px-2 py-1.5 md:px-4"
   >
     <div
-      class="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4"
+      class="flex w-full flex-col gap-1.5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center md:gap-4"
     >
       <div
         class="min-w-0"
@@ -922,10 +937,15 @@ exports[`PlayerBar > (Snapshot) no artwork fallback 1`] = `
             class="min-w-0 flex-1"
           >
             <div
-              class="truncate text-sm font-bold"
+              class="nuclear-marquee-container block max-w-full min-w-0 overflow-hidden whitespace-nowrap text-sm font-bold"
               data-testid="now-playing-title"
             >
-              Untitled Track
+              <span
+                class="nuclear-marquee-content inline-block whitespace-nowrap"
+                data-marquee-content=""
+              >
+                Untitled Track
+              </span>
             </div>
             <div
               class="truncate text-xs opacity-70"
@@ -937,14 +957,14 @@ exports[`PlayerBar > (Snapshot) no artwork fallback 1`] = `
         </div>
       </div>
       <div
-        class="justify-self-center"
+        class="flex justify-center md:justify-self-center"
       >
         <div
           class="flex items-center justify-center gap-2"
         >
           <div>
             <button
-              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
               data-headlessui-state=""
               data-testid="player-shuffle-button"
               type="button"
@@ -981,7 +1001,7 @@ exports[`PlayerBar > (Snapshot) no artwork fallback 1`] = `
             </button>
           </div>
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
             data-headlessui-state=""
             data-testid="player-previous-button"
             type="button"
@@ -1008,7 +1028,7 @@ exports[`PlayerBar > (Snapshot) no artwork fallback 1`] = `
             </svg>
           </button>
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11"
             data-headlessui-state=""
             data-testid="player-play-button"
             type="button"
@@ -1032,7 +1052,7 @@ exports[`PlayerBar > (Snapshot) no artwork fallback 1`] = `
             </svg>
           </button>
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
             data-headlessui-state=""
             data-testid="player-next-button"
             type="button"
@@ -1060,7 +1080,7 @@ exports[`PlayerBar > (Snapshot) no artwork fallback 1`] = `
           </button>
           <div>
             <button
-              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
               data-headlessui-state=""
               data-testid="player-repeat-button"
               type="button"
@@ -1096,13 +1116,13 @@ exports[`PlayerBar > (Snapshot) no artwork fallback 1`] = `
         </div>
       </div>
       <div
-        class="justify-self-end"
+        class="hidden md:block md:justify-self-end"
       >
         <div
           class="flex items-center gap-2"
         >
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
             data-headlessui-state=""
             type="button"
           >

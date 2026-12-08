@@ -1,5 +1,6 @@
 import type { RepeatMode } from '@nuclearplayer/model';
 
+import type { ShuffleMode } from '../stores/queue/shuffleMode';
 import {
   getSetting,
   setSetting,
@@ -7,13 +8,23 @@ import {
 } from '../stores/settingsStore';
 
 const SHUFFLE = 'core.playback.shuffle';
+const SHUFFLE_MODE = 'core.playback.shuffleMode';
 const REPEAT = 'core.playback.repeat';
 const VOLUME = 'core.playback.volume';
 const MUTED = 'core.playback.muted';
 
+const SHUFFLE_MODES: ShuffleMode[] = ['random', 'explore', 'balanced'];
+
 class PlaybackSettings {
   get shuffleEnabled() {
     return (getSetting(SHUFFLE) as boolean) ?? false;
+  }
+
+  get shuffleMode(): ShuffleMode {
+    const value = getSetting(SHUFFLE_MODE);
+    return SHUFFLE_MODES.includes(value as ShuffleMode)
+      ? (value as ShuffleMode)
+      : 'random';
   }
 
   get repeatMode() {

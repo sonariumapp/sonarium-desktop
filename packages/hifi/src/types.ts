@@ -20,6 +20,7 @@ export type SoundProps = {
   src: AudioSource;
   status: SoundStatus;
   seek?: number;
+  seekVersion?: number;
   volume?: number;
   preload?: HTMLAudioElement['preload'];
   crossOrigin?: ScriptHTMLAttributes<HTMLAudioElement>['crossOrigin'];

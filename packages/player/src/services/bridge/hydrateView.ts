@@ -3,7 +3,8 @@ import type {
   CustomViewDefinition,
 } from '@nuclearplayer/plugin-sdk';
 
-import { compileModule } from './compileModule';
+import { getEsbuild } from '../plugins/pluginCompiler';
+import { evaluateModule } from '../plugins/PluginLoader';
 
 export type RawViewRoute = {
   path: string;
@@ -21,9 +22,16 @@ export type RawViewDefinition = {
 export const hydrateView = async (
   rawView: RawViewDefinition,
 ): Promise<CustomViewDefinition> => {
-  const moduleExports = await compileModule<CustomViewComponent>(
-    rawView.source,
-  );
+  const esbuild = await getEsbuild();
+  const { code } = await esbuild.transform(rawView.source, {
+    loader: 'tsx',
+    format: 'cjs',
+    jsx: 'automatic',
+  });
+  const moduleExports = evaluateModule(code) as Record<
+    string,
+    CustomViewComponent
+  >;
 
   return {
     id: rawView.id,

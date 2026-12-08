@@ -1,7 +1,7 @@
 {
   "common": {
     "app": {
-      "name": "Nuclear",
+      "name": "Sonarium",
       "description": "デスクトップ用の音楽ストリーミングアプリ"
     },
     "actions": {
@@ -24,6 +24,13 @@
     "errors": {
       "network": "ネットワークエラー。接続を確認してください。",
       "notFound": "見つかりません"
+    },
+    "errorRoute": {
+      "title": "問題が発生しました",
+      "description": "予期しないエラーでこの画面が停止しました。ライブラリと設定には影響ありません。",
+      "retry": "再試行",
+      "home": "ホームへ戻る",
+      "details": "技術的な詳細"
     }
   },
   "navigation": {
@@ -88,7 +95,7 @@
     "discovery": "ディスカバリー",
     "discoveryDescription": "ディスカバリーソースは、あなたが聴いている音楽に基づいて新しいトラックを推薦します。下部バーのラジカセアイコンで音楽ディスカバリーを有効にできます。",
     "lyrics": "歌詞",
-    "lyricsDescription": "歌詞ソースは、現在再生中の曲の歌詞を提供します。Nuclearは、すべての歌詞ソースから同時に歌詞を取得し、最適な結果を表示します。「歌詞」ビューでは、別のソースの歌詞を選択することができます。",
+    "lyricsDescription": "歌詞ソースは、現在再生中の曲の歌詞を提供します。Sonariumは、すべての歌詞ソースから同時に歌詞を取得し、最適な結果を表示します。「歌詞」ビューでは、別のソースの歌詞を選択することができます。",
     "lockedReason": "<metadata>{{metadataName}}</metadata> メタデータソースには <streaming>{{streamingName}}</streaming> ストリーミングソースが必要です。",
     "missingStreamingProvider": "必要なストリーミングプロバイダー \"{{providerId}}\" が利用できません",
     "noProviders": "プロバイダーがインストールされていません"
@@ -174,7 +181,9 @@
       "removeFrom": "フォルダーから削除",
       "empty": "このフォルダーは空です",
       "emptyDescription": "メニューからプレイリストをここに移動するか、新しいプレイリストを作成してください"
-    }
+    },
+    "importM3u8": "Import from M3U/M3U8",
+    "exportM3u8": "Export as M3U/M3U8"
   },
   "search": {
     "title": "検索",
@@ -263,7 +272,7 @@
   },
   "dashboard": {
     "title": "ダッシュボード",
-    "empty-state": "Nuclear へようこそ",
+    "empty-state": "Sonarium へようこそ",
     "empty-state-description": "プラグインをインストールすると、トップトラック、新着リリース、おすすめがここに表示されます。",
     "empty-state-action": "プラグインを探す",
     "top-tracks": "トップトラック",
@@ -331,7 +340,7 @@
     "clickToRestart": "クリックして再起動"
   },
   "flatpak": {
-    "sandboxWarning": "Nuclear は Flatpak サンドボックス内で実行されています。一部の機能が正常に動作しない可能性があります。問題が発生した場合は、.deb または AppImage を試してください。",
+    "sandboxWarning": "Sonarium は Flatpak サンドボックス内で実行されています。一部の機能が正常に動作しない可能性があります。問題が発生した場合は、.deb または AppImage を試してください。",
     "dismiss": "了解"
   },
   "preferences": {
@@ -398,6 +407,10 @@
       "titleBarStyle": {
         "title": "タイトルバーのスタイル",
         "description": "カスタムタイトルバーのコントロールの見た目のスタイルを選択してください。"
+      },
+      "themeMode": {
+        "title": "テーマモード",
+        "description": "システムのダーク/ライト設定に従うか、固定のテーマを選択します。"
       }
     },
     "lyrics": {
@@ -468,12 +481,12 @@
       "title": "連携",
       "jam": {
         "enabled": {
-          "title": "Nuclear Jam",
-          "description": "ネットワーク上の他のデバイスから Nuclear を操作できるローカル Web サーバーを起動します。"
+          "title": "Sonarium Jam",
+          "description": "ネットワーク上の他のデバイスから Sonarium を操作できるローカル Web サーバーを起動します。"
         },
         "remoteUrl": {
           "title": "リモートURL",
-          "description": "別のデバイスでこの URL を開くと Nuclear を操作できます。"
+          "description": "別のデバイスでこの URL を開くと Sonarium を操作できます。"
         },
         "apiUrl": {
           "title": "API URL",
@@ -493,11 +506,11 @@
       "mpd": {
         "enabled": {
           "title": "MPD サーバーを有効化",
-          "description": "MPD クライアントが Nuclear を操作できるローカル MPD 互換サーバーを起動します。"
+          "description": "MPD クライアントが Sonarium を操作できるローカル MPD 互換サーバーを起動します。"
         },
         "serverUrl": {
           "title": "MPD サーバー URL",
-          "description": "MPD クライアントをこのアドレスに向けて Nuclear に接続します。"
+          "description": "MPD クライアントをこのアドレスに向けて Sonarium に接続します。"
         }
       },
       "discord": {
@@ -619,7 +632,7 @@
     "noLyricsDescription": "{{providers, list}} は結果を返しませんでした。",
     "noLyricsFromAnyProvider": "歌詞プロバイダーから結果が返されませんでした。",
     "loadError": "歌詞を読み込めませんでした",
-    "loadErrorDescription": "Nuclear への接続を確認し、再度試してください。",
+    "loadErrorDescription": "Sonarium への接続を確認し、再度試してください。",
     "providerError": "歌詞プロバイダーが歌詞の読み込みに失敗しました",
     "instrumental": "インストルメンタル",
     "instrumentalDescription": "このトラックには歌詞がありません。",
@@ -653,12 +666,12 @@
   },
   "remote": {
     "connecting": {
-      "title": "Nuclear に接続中...",
-      "subtitle": "Nuclear が起動しており、Nuclear Jam が有効になっていることを確認してください"
+      "title": "Sonarium に接続中...",
+      "subtitle": "Sonarium が起動しており、Sonarium Jam が有効になっていることを確認してください"
     },
     "error": {
-      "title": "Nuclear に接続できませんでした",
-      "subtitle": "Nuclear が起動しており、設定で Nuclear Jam が有効になっていることを確認してください"
+      "title": "Sonarium に接続できませんでした",
+      "subtitle": "Sonarium が起動しており、設定で Sonarium Jam が有効になっていることを確認してください"
     },
     "connection": {
       "connecting": "接続中",
@@ -673,22 +686,22 @@
     "queue": {
       "upNext": "次の再生",
       "emptyTitle": "キューは空です",
-      "emptySubtitle": "Nuclear でトラックを追加するとここに表示されます"
+      "emptySubtitle": "Sonarium でトラックを追加するとここに表示されます"
     },
     "search": {
       "placeholder": "音楽を検索",
       "emptyTitle": "結果なし",
       "emptyDescription": "検索条件に一致するものが見つかりませんでした",
       "errorTitle": "検索に失敗しました",
-      "errorDescription": "Nuclear への接続を確認して再試行してください"
+      "errorDescription": "Sonarium への接続を確認して再試行してください"
     },
     "qrCode": {
-      "tooltip": "Nuclear Jam リモートコントロール",
-      "instructions": "QR コードをスキャンするか、以下のアドレスをコピーして Nuclear Jam に接続してください"
+      "tooltip": "Sonarium Jam リモートコントロール",
+      "instructions": "QR コードをスキャンするか、以下のアドレスをコピーして Sonarium Jam に接続してください"
     }
   },
   "titleBar": {
-    "title": "Nuclear Music Player",
+    "title": "Sonarium",
     "minimize": "最小化",
     "maximize": "最大化",
     "close": "閉じる"
@@ -705,5 +718,10 @@
       "plugin": "プラグイン",
       "docs": "ドキュメント"
     }
+  },
+  "dsp": {
+    "preamp": "プリアンプ",
+    "clipLight": "クリップインジケーター",
+    "clipLightTitle": "直近1秒で出力がフルスケールに達すると点灯します。点灯し続ける場合はプリアンプを下げてください。"
   }
 }

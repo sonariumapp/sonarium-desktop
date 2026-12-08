@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter } from '@tanstack/react-router';
-import { render, RenderResult, screen } from '@testing-library/react';
+import { render, RenderResult, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import App from '../../App';
@@ -142,7 +142,11 @@ export const SearchWrapper = {
   },
 
   async findSearchQuery(query: string) {
-    return screen.findByText(`Query: "${query}"`);
+    const input = screen.getByRole('textbox');
+    await waitFor(() => {
+      expect(input).toHaveValue(query);
+    });
+    return input;
   },
 
   async navigateToSearch(query: string) {

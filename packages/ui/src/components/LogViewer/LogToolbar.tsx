@@ -1,4 +1,4 @@
-import { FolderOpen, Loader2, Trash2, Upload } from 'lucide-react';
+import { FolderOpen, Trash2, Upload } from 'lucide-react';
 import { FC, useState } from 'react';
 
 import { Button } from '../Button';
@@ -30,18 +30,14 @@ export const LogToolbar: FC<LogToolbarProps> = ({
   };
 
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       <Button size="sm" onClick={onClear}>
         <Trash2 className="mr-1 size-4" />
         {labels.clearButton}
       </Button>
       <Button size="sm" onClick={handleExport} disabled={isExporting}>
-        {isExporting ? (
-          <Loader2 className="mr-1 size-4 animate-spin" />
-        ) : (
-          <Upload className="mr-1 size-4" />
-        )}
-        {labels.exportButton}
+        <Upload className="mr-1 size-4" />
+        {isExporting ? '...' : labels.exportButton}
       </Button>
       <Button size="sm" onClick={onOpenLogFolder}>
         <FolderOpen className="mr-1 size-4" />

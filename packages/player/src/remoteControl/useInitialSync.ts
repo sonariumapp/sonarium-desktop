@@ -14,9 +14,9 @@ export const useInitialSync = (connectionStatus: ConnectionStatus) => {
 
     try {
       const [queue, playback, settings] = await Promise.all([
-        fetchJSON<Queue>('/api/queue'),
-        fetchJSON<PlaybackState>('/api/playback'),
-        fetchJSON<SettingsState>('/api/settings'),
+        fetchJSON<Queue>('/api/v1/queue'),
+        fetchJSON<PlaybackState>('/api/v1/playback'),
+        fetchJSON<SettingsState>('/api/v1/settings'),
       ]);
 
       setQueue(queue);

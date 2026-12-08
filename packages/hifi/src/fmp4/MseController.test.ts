@@ -341,6 +341,29 @@ describe('MseController', () => {
     expect(postSeekAppendCalls.length).toBe(1);
   });
 
+  it('reports an error through onError instead of rejecting when addSourceBuffer rejects an unsupported codec', async () => {
+    const controller = new MseController();
+    const onError = vi.fn();
+    const initPromise = controller.init(fixture.audio, MSE_URL, {
+      codec: 'ec-3',
+      onError,
+    });
+
+    await vi.waitFor(() => expect(fixture.latestMediaSource).not.toBeNull());
+
+    fixture.latestMediaSource!.addSourceBuffer.mockImplementationOnce(() => {
+      throw new DOMException(
+        'Unsupported MIME type or codec',
+        'NotSupportedError',
+      );
+    });
+
+    fixture.latestMediaSource!.open();
+    await initPromise;
+
+    expect(onError).toHaveBeenCalledWith(new SoundError('unsupportedFormat'));
+  });
+
   it('reports an error through onError instead of rejecting when the init segment append fails', async () => {
     const controller = new MseController();
     const onError = vi.fn();
@@ -462,6 +485,184 @@ describe('MseController', () => {
 
       expect(server.requestCountForSegment(1)).toBe(1);
       expect(onSourceInvalid).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('seek stability', () => {
+    it('does not re-append the init segment on seek', async () => {
+      const controller = new MseController();
+      const mediaSource = await fixture.initController(controller);
+      const sourceBuffer = mediaSource.sourceBuffers[0];
+
+      const initAppendsBeforeSeek = sourceBuffer.appendBuffer.mock.calls.filter(
+        ([data]) => data.byteLength === 120,
+      ).length;
+      expect(initAppendsBeforeSeek).toBe(1);
+
+      sourceBuffer.buffered = new MockTimeRanges();
+      sourceBuffer.buffered.addRange(0, 30);
+
+      Object.defineProperty(fixture.audio, 'currentTime', {
+        value: 90,
+        writable: true,
+        configurable: true,
+      });
+
+      await controller.handleSeeking(fixture.audio);
+      await flushMicrotasks();
+
+      const initAppendsAfterSeek = sourceBuffer.appendBuffer.mock.calls.filter(
+        ([data]) => data.byteLength === 120,
+      ).length;
+      expect(initAppendsAfterSeek).toBe(1);
+      expect(sourceBuffer.remove).toHaveBeenCalledWith(0, Infinity);
+    });
+
+    it('cancels superseded seek prefetches when consecutive seeks race', async () => {
+      const controller = new MseController();
+      const mediaSource = await fixture.initController(controller);
+      const sourceBuffer = mediaSource.sourceBuffers[0];
+      sourceBuffer.buffered = new MockTimeRanges();
+      server.clearRequestLog();
+      sourceBuffer.appendBuffer.mockClear();
+
+      const releaseFirstSeekFetch = server.holdNextRequest();
+      Object.defineProperty(fixture.audio, 'currentTime', {
+        value: 60,
+        writable: true,
+        configurable: true,
+      });
+      const firstSeek = controller.handleSeeking(fixture.audio);
+      await flushMicrotasks();
+
+      Object.defineProperty(fixture.audio, 'currentTime', {
+        value: 150,
+        writable: true,
+        configurable: true,
+      });
+      const secondSeek = controller.handleSeeking(fixture.audio);
+      await flushMicrotasks();
+
+      releaseFirstSeekFetch();
+      await Promise.all([firstSeek, secondSeek]);
+      await flushMicrotasks();
+
+      // Segment 1 (60..120s, 60000 bytes) belonged to the superseded seek and must not be appended
+      const firstSeekSegmentAppends =
+        sourceBuffer.appendBuffer.mock.calls.filter(
+          ([data]) => data.byteLength === 60000,
+        );
+      expect(firstSeekSegmentAppends.length).toBe(0);
+
+      // Segment 2 (120..180s, 45000 bytes) from the latest seek must be fetched and appended once
+      const secondSeekSegmentAppends =
+        sourceBuffer.appendBuffer.mock.calls.filter(
+          ([data]) => data.byteLength === 45000,
+        );
+      expect(secondSeekSegmentAppends.length).toBe(1);
+      expect(server.requestCountForSegment(2)).toBe(1);
+    });
+
+    it('does not nudge currentTime while audio.seeking is true', async () => {
+      vi.useFakeTimers();
+      const controller = new MseController();
+      const mediaSource = await fixture.initController(controller);
+      const sourceBuffer = mediaSource.sourceBuffers[0];
+      sourceBuffer.buffered = new MockTimeRanges();
+      sourceBuffer.buffered.addRange(0, 60);
+
+      let currentTime = 10;
+      const setCurrentTimeSpy = vi.fn((next: number) => {
+        currentTime = next;
+      });
+      Object.defineProperty(fixture.audio, 'currentTime', {
+        get: () => currentTime,
+        set: setCurrentTimeSpy,
+        configurable: true,
+      });
+      Object.defineProperty(fixture.audio, 'paused', {
+        value: false,
+        configurable: true,
+      });
+      Object.defineProperty(fixture.audio, 'seeking', {
+        value: true,
+        configurable: true,
+      });
+
+      controller.handleStall(fixture.audio);
+      await vi.advanceTimersByTimeAsync(2000);
+      controller.handleStall(fixture.audio);
+
+      expect(setCurrentTimeSpy).not.toHaveBeenCalled();
+      vi.useRealTimers();
+    });
+
+    it('starts directly at startPositionSeconds, skips segment 0, and ignores startup seeking events', async () => {
+      const controller = new MseController();
+      const onStartPositionApplied = vi.fn();
+
+      const initPromise = controller.init(fixture.audio, MSE_URL, {
+        startPositionSeconds: 90,
+        onStartPositionApplied,
+      });
+      await vi.waitFor(() => expect(fixture.latestMediaSource).not.toBeNull());
+
+      // Header fetch has finished; hold the first media segment fetch
+      const releaseSegmentFetch = server.holdNextRequest();
+      const mediaSource = fixture.latestMediaSource!;
+      mediaSource.open();
+
+      await vi.waitFor(() =>
+        expect(onStartPositionApplied).toHaveBeenCalledOnce(),
+      );
+      expect(fixture.audio.currentTime).toBe(90);
+
+      // Simulate browser seeking event firing while initial segments are still being appended
+      await controller.handleSeeking(fixture.audio);
+      releaseSegmentFetch();
+      await initPromise;
+
+      // segment 0 can be prefetched in races; key is start at 90+segment 1
+      expect(server.requestCountForSegment(0)).toBeLessThanOrEqual(1);
+      expect(server.requestCountForSegment(1)).toBe(1);
+      expect(server.requestCountForSegment(2)).toBe(1);
+      const sourceBuffer = mediaSource.sourceBuffers[0];
+      expect(sourceBuffer.remove).not.toHaveBeenCalled();
+    });
+
+    it('reuses cached header and segments across MSE session remounts and invalidates on 403', async () => {
+      const controller1 = new MseController();
+      await fixture.initController(controller1);
+      controller1.destroy(fixture.audio);
+
+      expect(server.headerRequests).toHaveLength(1);
+      expect(server.segmentRequests).toHaveLength(1);
+
+      server.clearRequestLog();
+
+      const controller2 = new MseController();
+      const mediaSource2 = await fixture.initController(controller2);
+
+      // Reused cached header + cached segment 0 with zero extra HTTP requests
+      expect(server.headerRequests).toHaveLength(0);
+      expect(server.segmentRequests).toHaveLength(0);
+      const sourceBuffer2 = mediaSource2.sourceBuffers[0];
+      expect(sourceBuffer2.appendBuffer).toHaveBeenCalledTimes(2);
+
+      // Trigger 403 on segment 1 to invalidate cache for MSE_URL
+      sourceBuffer2.buffered = new MockTimeRanges();
+      sourceBuffer2.buffered.addRange(0, 60);
+      fixture.setCurrentTime(50);
+      server.failNextRequest(403);
+      controller2.handleTimeUpdate(fixture.audio);
+      await flushMicrotasks();
+      controller2.destroy(fixture.audio);
+
+      server.clearRequestLog();
+      const controller3 = new MseController();
+      await fixture.initController(controller3);
+      expect(server.headerRequests).toHaveLength(1);
+      expect(server.segmentRequests).toHaveLength(1);
     });
   });
 });

@@ -4,6 +4,7 @@ import { useTranslation } from '@nuclearplayer/i18n';
 import { pickArtwork } from '@nuclearplayer/model';
 import { Card, CardGrid } from '@nuclearplayer/ui';
 
+import { ErrorState } from '../../../components/ErrorState';
 import { useNavigateToPlaylist } from '../../../hooks/useNavigateToPlaylist';
 import { useArtistPlaylists } from '../hooks/useArtistPlaylists';
 
@@ -24,6 +25,7 @@ export const ArtistPlaylistsGrid: FC<ArtistPlaylistsGridProps> = ({
     data: playlists,
     isLoading,
     isError,
+    refetch,
   } = useArtistPlaylists(providerId, artistId);
 
   if (isLoading) {
@@ -37,14 +39,12 @@ export const ArtistPlaylistsGrid: FC<ArtistPlaylistsGridProps> = ({
 
   if (isError) {
     return (
-      <div
-        className="flex flex-col items-start gap-3 p-8"
+      <ErrorState
+        message={t('errors.failedToLoadPlaylists')}
+        onRetry={() => void refetch()}
+        size="sm"
         data-testid={dataTestId}
-      >
-        <div className="text-accent-red">
-          {t('errors.failedToLoadPlaylists')}
-        </div>
-      </div>
+      />
     );
   }
 

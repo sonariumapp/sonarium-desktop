@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 
 import { playbackSettings } from '../../services/playbackSettings';
+import {
+  refreshTrackPlayCounts,
+  shufflePickForItems,
+} from '../../services/shufflePlayCounts';
 import { createCandidatesSlice } from './actions/candidates';
 import { createEditingSlice } from './actions/editing';
 import { createNavigationSlice } from './actions/navigation';
@@ -22,15 +26,24 @@ export const useQueueStore = create<QueueStore>()((...args) => ({
   ...createNavigationSlice(...args),
 }));
 
+const applyShuffledPlayOrder = async (): Promise<void> => {
+  const { items, currentIndex } = useQueueStore.getState();
+  if (playbackSettings.shuffleMode !== 'random') {
+    await refreshTrackPlayCounts();
+  }
+  const playOrder = PlayOrder.fromQueue(items, currentIndex).shuffle(
+    shufflePickForItems(items),
+  );
+  useQueueStore.setState({
+    playOrder: playOrder.itemIds,
+    playCursor: playOrder.cursor,
+    playNextTailId: playOrder.playNextTailId,
+  });
+};
+
 playbackSettings.onShuffleChange((shuffleEnabled) => {
   if (shuffleEnabled) {
-    const { items, currentIndex } = useQueueStore.getState();
-    const playOrder = PlayOrder.fromQueue(items, currentIndex).shuffle();
-    useQueueStore.setState({
-      playOrder: playOrder.itemIds,
-      playCursor: playOrder.cursor,
-      playNextTailId: playOrder.playNextTailId,
-    });
+    void applyShuffledPlayOrder();
     return;
   }
   useQueueStore.setState({

@@ -35,7 +35,12 @@ export const ConnectedPluginItem: FC<ConnectedPluginItemProps> = ({
 
   return (
     <PluginItem
-      icon={<PluginIconComponent icon={plugin.metadata.icon} />}
+      icon={
+        <PluginIconComponent
+          icon={plugin.metadata.icon}
+          name={plugin.metadata.displayName}
+        />
+      }
       name={plugin.metadata.displayName}
       author={plugin.metadata.author}
       description={plugin.metadata.description}
@@ -44,7 +49,7 @@ export const ConnectedPluginItem: FC<ConnectedPluginItemProps> = ({
       warning={plugin.warning}
       warningText={plugin.warnings.length > 0 ? plugin.warnings[0] : undefined}
       isLoading={plugin.isLoading}
-      onReload={handleReload}
+      onReload={plugin.installationMethod === 'dev' ? handleReload : undefined}
       onRemove={handleRemove}
       rightAccessory={
         <Toggle
@@ -52,13 +57,17 @@ export const ConnectedPluginItem: FC<ConnectedPluginItemProps> = ({
           data-enabled={plugin.enabled}
           checked={plugin.enabled}
           onChange={handleToggle}
-          aria-label={`Toggle ${plugin.metadata.displayName}`}
+          aria-label={`${
+            plugin.enabled ? 'Disable' : 'Enable'
+          } ${plugin.metadata.displayName}`}
         />
       }
       loadTimeMs={startupStore.pluginDurations[plugin.metadata.id]}
       labels={{
         by: t('installed.by'),
         updateAvailable: t('installed.update-available'),
+        off: t('installed.off'),
+        moreActions: t('common:actions.moreActions'),
       }}
     />
   );

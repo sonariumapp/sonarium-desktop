@@ -25,7 +25,7 @@ exports[`Dialog > (Snapshot) renders open dialog 1`] = `
   >
     <div
       animate="[object Object]"
-      class="border-border surface-background shadow-shadow relative w-full max-w-md rounded-md border-(length:--border-width) p-6 wrap-anywhere backdrop-blur-xl"
+      class="border-border surface-background shadow-shadow relative w-full max-w-md rounded-md border-(length:--border-width) p-6 wrap-anywhere"
       exit="[object Object]"
       initial="[object Object]"
       transition="[object Object]"
@@ -38,7 +38,7 @@ exports[`Dialog > (Snapshot) renders open dialog 1`] = `
       >
         <button
           aria-label="Close"
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center absolute top-3 right-3"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 absolute top-3 right-3 z-20"
           data-headlessui-state=""
           data-testid="dialog-x-close"
           type="button"

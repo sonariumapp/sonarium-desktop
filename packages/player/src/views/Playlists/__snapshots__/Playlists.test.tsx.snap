@@ -3,7 +3,7 @@
 exports[`Playlists view > renders playlist cards when playlists exist 1`] = `
 [
   <button
-    class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+    class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
     data-headlessui-state=""
     data-testid="card"
     type="button"
@@ -57,7 +57,7 @@ exports[`Playlists view > renders playlist cards when playlists exist 1`] = `
       class="min-w-0"
     >
       <div
-        class="text-card-foreground truncate text-sm font-bold"
+        class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
         data-testid="card-title"
       >
         Rock Classics
@@ -71,7 +71,7 @@ exports[`Playlists view > renders playlist cards when playlists exist 1`] = `
     </div>
   </button>,
   <button
-    class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+    class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
     data-headlessui-state=""
     data-testid="card"
     type="button"
@@ -125,7 +125,7 @@ exports[`Playlists view > renders playlist cards when playlists exist 1`] = `
       class="min-w-0"
     >
       <div
-        class="text-card-foreground truncate text-sm font-bold"
+        class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
         data-testid="card-title"
       >
         Chill Vibes

@@ -6,16 +6,16 @@ use axum::{
 };
 use serde_json::json;
 
-use super::routes::{AppState, BridgeErrorResponse};
+use super::routes::{AppState, ApiError};
 
 pub async fn get_current_lyrics(
     State(state): State<AppState>,
-) -> Result<Response, BridgeErrorResponse> {
+) -> Result<Response, ApiError> {
     let current_item = state
         .bridge
         .call("Queue.getCurrentItem", json!({}))
         .await
-        .map_err(BridgeErrorResponse)?;
+        .map_err(ApiError::bridge)?;
 
     let Some(track) = current_item.get("track") else {
         return Ok((
@@ -30,5 +30,5 @@ pub async fn get_current_lyrics(
         .call("Lyrics.getLyricsForTrack", json!({ "track": track }))
         .await
         .map(|lyrics| Json(lyrics).into_response())
-        .map_err(BridgeErrorResponse)
+        .map_err(ApiError::bridge)
 }

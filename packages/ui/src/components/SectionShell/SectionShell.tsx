@@ -22,7 +22,7 @@ export const SectionShell: FC<SectionShellProps> = ({
       className,
     )}
   >
-    <h2 className="mb-3 flex w-full flex-0 flex-row text-left text-2xl font-bold">
+    <h2 className="mb-3 flex w-full flex-0 flex-row text-left text-xl font-bold md:text-2xl">
       {title}
     </h2>
     <div className="flex w-full flex-1 flex-col">{children}</div>

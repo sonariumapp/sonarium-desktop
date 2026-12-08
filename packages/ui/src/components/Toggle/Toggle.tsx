@@ -52,17 +52,17 @@ export const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(
         'border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none',
         'data-checked:surface-primary surface-input',
         'data-disabled:cursor-not-allowed data-disabled:opacity-50',
-        'group',
         className,
       )}
       {...rest}
     >
       {({ checked }) => (
         <span
+          data-testid="toggle-knob"
           className={cn(
             'border-border bg-muted [&>svg]:fill-muted pointer-events-none flex h-4 w-4 items-center justify-center rounded-full border-(length:--border-width) ring-0 transition-transform',
             // Positioning via data-attribute with group
-            'translate-x-1 group-data-checked:translate-x-5',
+            checked ? 'translate-x-5' : 'translate-x-1',
           )}
         >
           {checked && checkedThumbIcon ? checkedThumbIcon : thumbIcon}

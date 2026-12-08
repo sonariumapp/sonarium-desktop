@@ -2,7 +2,7 @@
 
 exports[`FavoriteTracks view > (Snapshot) renders empty state 1`] = `
 <main
-  class="surface-muted overflow-auto"
+  class="surface-muted col-start-2 row-start-1 max-w-full min-w-0 overflow-x-hidden overflow-y-auto"
   data-testid="player-workspace-main"
 >
   <div
@@ -10,17 +10,17 @@ exports[`FavoriteTracks view > (Snapshot) renders empty state 1`] = `
   >
     <div
       animate="center"
-      class="absolute inset-0 h-full w-full will-change-[transform,filter]"
+      class="absolute inset-0 h-full w-full will-change-[transform]"
       exit="exit"
       initial="enter"
       transition="[object Object]"
     >
       <div
-        class="surface-background relative flex h-full min-h-0 w-full flex-1 flex-col items-start justify-start px-6 pt-6"
+        class="surface-background relative flex h-full min-h-0 w-full flex-1 flex-col items-start justify-start px-3 pt-3 md:px-6 md:pt-6"
         data-testid="favorite-tracks-view"
       >
         <h1
-          class="mb-6 flex w-full flex-0 flex-row text-center text-3xl font-bold"
+          class="mb-3 flex w-full flex-0 flex-row text-center text-xl font-bold md:mb-6 md:text-3xl"
           data-testid="title"
         >
           Favorite tracks
@@ -92,7 +92,7 @@ exports[`FavoriteTracks view > (Snapshot) renders empty state 1`] = `
 
 exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
 <main
-  class="surface-muted overflow-auto"
+  class="surface-muted col-start-2 row-start-1 max-w-full min-w-0 overflow-x-hidden overflow-y-auto"
   data-testid="player-workspace-main"
 >
   <div
@@ -100,17 +100,17 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
   >
     <div
       animate="center"
-      class="absolute inset-0 h-full w-full will-change-[transform,filter]"
+      class="absolute inset-0 h-full w-full will-change-[transform]"
       exit="exit"
       initial="enter"
       transition="[object Object]"
     >
       <div
-        class="surface-background relative flex h-full min-h-0 w-full flex-1 flex-col items-start justify-start px-6 pt-6"
+        class="surface-background relative flex h-full min-h-0 w-full flex-1 flex-col items-start justify-start px-3 pt-3 md:px-6 md:pt-6"
         data-testid="favorite-tracks-view"
       >
         <h1
-          class="mb-6 flex w-full flex-0 flex-row text-center text-3xl font-bold"
+          class="mb-3 flex w-full flex-0 flex-row text-center text-xl font-bold md:mb-6 md:text-3xl"
           data-testid="title"
         >
           Favorite tracks
@@ -130,7 +130,7 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
               >
                 <div>
                   <button
-                    class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center"
+                    class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11"
                     data-headlessui-state=""
                     data-testid="play-all-button"
                     type="button"
@@ -156,7 +156,7 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
                 </div>
                 <div>
                   <button
-                    class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-muted border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center"
+                    class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-muted border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11"
                     data-headlessui-state=""
                     data-testid="add-all-to-queue-button"
                     type="button"
@@ -195,7 +195,7 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
                       <input
                         class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-9 text-sm rounded-l border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
                         data-headlessui-state=""
-                        id="input-:r7:"
+                        id="input-:r5:"
                         placeholder="Filter tracks"
                         type="text"
                         value=""
@@ -234,7 +234,7 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
                   style="scrollbar-width: none;"
                 >
                   <table
-                    class="border-border relative w-full table-fixed border-(length:--border-width)"
+                    class="border-border relative w-full table-auto border-(length:--border-width) md:table-fixed"
                     role="table"
                   >
                     <thead>
@@ -345,7 +345,7 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
                         >
                           <button
                             aria-label="Remove from favorites"
-                            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+                            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
                             data-headlessui-state=""
                             type="button"
                           >
@@ -369,13 +369,13 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
                           </button>
                         </td>
                         <td
-                          class="w-10 text-center"
+                          class="w-10 text-center md:w-12"
                         >
                           <div
-                            class="flex w-full justify-center"
+                            class="flex w-full justify-center py-1"
                           >
                             <img
-                              class="w-10 min-w-10"
+                              class="size-10 min-w-10 rounded-sm object-cover md:size-11 md:min-w-11"
                               decoding="async"
                               loading="lazy"
                             />
@@ -397,16 +397,25 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
                             class="flex items-center justify-between gap-2"
                           >
                             <button
-                              class="min-w-0 flex-1 cursor-pointer truncate text-left hover:underline"
+                              class="min-w-0 flex-1 cursor-pointer truncate py-1.5 text-left hover:underline md:py-2"
                             >
-                              Track track-1
+                              <div
+                                class="truncate text-[13px] leading-tight font-semibold md:text-sm md:font-normal"
+                              >
+                                Track track-1
+                              </div>
+                              <div
+                                class="text-muted-foreground/75 truncate text-[11px] leading-tight md:hidden"
+                              >
+                                Test Artist
+                              </div>
                             </button>
                             <div
                               class="flex items-center gap-1"
                             >
                               <button
                                 aria-label="Add to queue"
-                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center opacity-0 transition-none group-hover:opacity-100"
+                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 opacity-0 transition-none group-hover:opacity-100 max-md:opacity-100"
                                 data-headlessui-state=""
                                 data-testid="add-to-queue-button"
                                 type="button"
@@ -436,11 +445,11 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
                                 aria-expanded="false"
                                 aria-haspopup="menu"
                                 aria-label="Track options"
-                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center opacity-0 transition-none group-hover:opacity-100"
+                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 transition-none group-hover:opacity-100 max-md:opacity-100 md:opacity-0"
                                 data-headlessui-state=""
                                 data-state="closed"
                                 data-testid="track-context-menu-button"
-                                id="radix-:ra:"
+                                id="radix-:r8:"
                                 type="button"
                               >
                                 <svg
@@ -492,7 +501,7 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
                         >
                           <button
                             aria-label="Remove from favorites"
-                            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+                            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
                             data-headlessui-state=""
                             type="button"
                           >
@@ -516,13 +525,13 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
                           </button>
                         </td>
                         <td
-                          class="w-10 text-center"
+                          class="w-10 text-center md:w-12"
                         >
                           <div
-                            class="flex w-full justify-center"
+                            class="flex w-full justify-center py-1"
                           >
                             <img
-                              class="w-10 min-w-10"
+                              class="size-10 min-w-10 rounded-sm object-cover md:size-11 md:min-w-11"
                               decoding="async"
                               loading="lazy"
                             />
@@ -544,16 +553,25 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
                             class="flex items-center justify-between gap-2"
                           >
                             <button
-                              class="min-w-0 flex-1 cursor-pointer truncate text-left hover:underline"
+                              class="min-w-0 flex-1 cursor-pointer truncate py-1.5 text-left hover:underline md:py-2"
                             >
-                              Track track-2
+                              <div
+                                class="truncate text-[13px] leading-tight font-semibold md:text-sm md:font-normal"
+                              >
+                                Track track-2
+                              </div>
+                              <div
+                                class="text-muted-foreground/75 truncate text-[11px] leading-tight md:hidden"
+                              >
+                                Test Artist
+                              </div>
                             </button>
                             <div
                               class="flex items-center gap-1"
                             >
                               <button
                                 aria-label="Add to queue"
-                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center opacity-0 transition-none group-hover:opacity-100"
+                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 opacity-0 transition-none group-hover:opacity-100 max-md:opacity-100"
                                 data-headlessui-state=""
                                 data-testid="add-to-queue-button"
                                 type="button"
@@ -583,11 +601,11 @@ exports[`FavoriteTracks view > (Snapshot) renders with tracks 1`] = `
                                 aria-expanded="false"
                                 aria-haspopup="menu"
                                 aria-label="Track options"
-                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center opacity-0 transition-none group-hover:opacity-100"
+                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 transition-none group-hover:opacity-100 max-md:opacity-100 md:opacity-0"
                                 data-headlessui-state=""
                                 data-state="closed"
                                 data-testid="track-context-menu-button"
-                                id="radix-:rc:"
+                                id="radix-:ra:"
                                 type="button"
                               >
                                 <svg

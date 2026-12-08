@@ -6,7 +6,7 @@ import { useInitialSync } from './useInitialSync';
 import { useSSESync } from './useSSESync';
 
 export const useRemoteConnection = () => {
-  const [source, connectionStatus] = useEventSource('/api/events');
+  const [source, connectionStatus] = useEventSource('/api/v1/events');
   const setConnectionStatus = useRemoteStore(
     (state) => state.setConnectionStatus,
   );

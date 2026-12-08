@@ -27,7 +27,10 @@ export const Artist: FC<ArtistProps> = () => {
   const widgetGroups = groupWidgets(activeWidgets);
 
   return (
-    <ScrollableArea className="surface-background">
+    <ScrollableArea
+      className="surface-background"
+      viewportClassName="[&>*]:shrink-0"
+    >
       {widgetGroups.map((group) => {
         if (group.entries.length === 1) {
           const SingleWidget = group.entries[0].component;

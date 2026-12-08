@@ -1,6 +1,7 @@
 import { MSE_URL } from '../test/fixtures/fmp4Stream';
 import { MockMediaSource, MockTimeRanges } from './mse-test-mocks';
 import { MseController, MseInitOptions } from './MseController';
+import { clearMseStreamCache } from './MseStreamCache';
 
 export {
   MockMediaSource,
@@ -23,6 +24,7 @@ export class MseTestFixture {
   private originalManagedMediaSource: unknown;
 
   setup(): void {
+    clearMseStreamCache();
     this.originalMediaSource = win.MediaSource;
     this.originalManagedMediaSource = win.ManagedMediaSource;
 
@@ -47,6 +49,7 @@ export class MseTestFixture {
   }
 
   teardown(): void {
+    clearMseStreamCache();
     if (this.originalMediaSource !== undefined) {
       win.MediaSource = this.originalMediaSource;
     } else {
@@ -93,6 +96,7 @@ export class MseTestFixture {
     controller: MseController,
     options: MseInitOptions = {},
   ): Promise<MockMediaSource> {
+    this.latestMediaSource = null;
     const initPromise = controller.init(this.audio, MSE_URL, options);
 
     await vi.waitFor(() => expect(this.latestMediaSource).not.toBeNull());

@@ -43,7 +43,24 @@ export const PlayerWorkspaceSidebar: FC<PlayerWorkspaceSidebarProps> = ({
     isCollapsed,
   );
 
-  const currentWidth = isCollapsed ? SIDEBAR_CONFIG.COLLAPSED_WIDTH : width;
+  const isMobile =
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 768 ||
+      (typeof navigator !== 'undefined' &&
+        /Android/i.test(navigator.userAgent)));
+  if (isMobile && isCollapsed) {
+    return (
+      <div
+        data-testid={`sidebar-${side}`}
+        className="w-0 shrink-0 overflow-hidden"
+      />
+    );
+  }
+  const currentWidth = isCollapsed
+    ? SIDEBAR_CONFIG.COLLAPSED_WIDTH
+    : isMobile
+      ? Math.min(width, 250)
+      : width;
 
   return (
     <motion.div
@@ -56,6 +73,14 @@ export const PlayerWorkspaceSidebar: FC<PlayerWorkspaceSidebarProps> = ({
             side === 'left',
           'surface-sidebar-right border-l-(length:--border-width)':
             side === 'right',
+          'w-0 border-0': isMobile && isCollapsed,
+          // No soft shadow on the mobile drawers: the 2px hard border plus the
+          // dim overlay already separate them, and a full-height blurred
+          // shadow re-rasterizes while the drawer animates (Android WebView).
+          'absolute inset-y-0 left-0 z-40':
+            isMobile && side === 'left' && !isCollapsed,
+          'absolute inset-y-0 right-0 z-40':
+            isMobile && side === 'right' && !isCollapsed,
         },
         className,
       )}

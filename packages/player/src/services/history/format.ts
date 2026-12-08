@@ -1,7 +1,4 @@
-import { DateTime, Duration } from 'luxon';
-
-export const formatHour = (hour: number): string =>
-  DateTime.fromObject({ hour }).toLocaleString(DateTime.TIME_SIMPLE);
+import { Duration } from 'luxon';
 
 export const formatListeningDuration = (ms: number): string => {
   const minutes = Duration.fromMillis(ms)

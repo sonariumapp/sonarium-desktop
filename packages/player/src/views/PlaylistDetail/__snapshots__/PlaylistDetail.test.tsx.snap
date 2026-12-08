@@ -2,7 +2,7 @@
 
 exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`] = `
 <main
-  class="surface-muted overflow-auto"
+  class="surface-muted col-start-2 row-start-1 max-w-full min-w-0 overflow-x-hidden overflow-y-auto"
   data-testid="player-workspace-main"
 >
   <div
@@ -10,7 +10,7 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
   >
     <div
       animate="center"
-      class="absolute inset-0 h-full w-full will-change-[transform,filter]"
+      class="absolute inset-0 h-full w-full will-change-[transform]"
       exit="exit"
       initial="enter"
       transition="[object Object]"
@@ -24,10 +24,10 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
           style="scrollbar-width: none;"
         >
           <div
-            class="border-border surface-card shadow-shadow relative flex flex-col gap-6 rounded-md border-(length:--border-width) p-6 md:flex-row mx-6 mt-6"
+            class="border-border surface-card shadow-shadow relative flex flex-col items-center gap-4 rounded-md border-(length:--border-width) p-4 md:flex-row md:items-stretch md:gap-6 md:p-6 mx-3 mt-3 md:mx-6 md:mt-6"
           >
             <button
-              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-muted border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-8 justify-center absolute top-4 right-4 z-10"
+              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-muted border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-8 justify-center max-md:size-11 absolute top-2 right-2 z-10 md:top-4 md:right-4"
               data-headlessui-state=""
               data-testid="edit-playlist-button"
               type="button"
@@ -54,7 +54,7 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
               </svg>
             </button>
             <div
-              class="border-border shadow-shadow h-60 w-60 shrink-0 overflow-hidden rounded-md border-(length:--border-width) select-none"
+              class="border-border shadow-shadow size-36 shrink-0 overflow-hidden rounded-md border-(length:--border-width) select-none md:size-60"
             >
               <div
                 class="flex h-full w-full items-center justify-center"
@@ -99,23 +99,23 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
               </div>
             </div>
             <div
-              class="flex flex-1 flex-col gap-4"
+              class="flex w-full min-w-0 flex-1 flex-col gap-3 md:w-auto md:gap-4"
             >
               <div
-                class="flex flex-col gap-2"
+                class="flex flex-col gap-1 md:gap-2"
               >
                 <h1
-                  class="font-heading text-5xl font-extrabold tracking-tight"
+                  class="font-heading pr-10 text-2xl leading-tight font-extrabold tracking-tight break-words md:pr-0 md:text-5xl"
                   data-testid="playlist-detail-title"
                 >
                   Test Playlist
                 </h1>
               </div>
               <div
-                class="flex items-center gap-2"
+                class="flex flex-wrap items-center gap-2"
               >
                 <button
-                  class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-muted border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-10 px-4 py-2"
+                  class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-muted border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-10 px-4 py-2 max-md:h-11"
                   data-headlessui-state=""
                   data-testid="play-all-button"
                   type="button"
@@ -139,6 +139,86 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                   </svg>
                   Play
                 </button>
+                <button
+                  class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-muted border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-10 px-4 py-2 max-md:h-11"
+                  data-headlessui-state=""
+                  data-testid="download-all-button"
+                  type="button"
+                >
+                  <svg
+                    aria-hidden="true"
+                    class="lucide lucide-download"
+                    fill="none"
+                    height="16"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                    width="16"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M12 15V3"
+                    />
+                    <path
+                      d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
+                    />
+                    <path
+                      d="m7 10 5 5 5-5"
+                    />
+                  </svg>
+                  Download
+                </button>
+                <button
+                  class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-muted border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-10 px-4 py-2 max-md:h-11"
+                  data-headlessui-state=""
+                  data-testid="share-playlist-button"
+                  type="button"
+                >
+                  <svg
+                    aria-hidden="true"
+                    class="lucide lucide-share2 lucide-share-2"
+                    fill="none"
+                    height="16"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                    width="16"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <circle
+                      cx="18"
+                      cy="5"
+                      r="3"
+                    />
+                    <circle
+                      cx="6"
+                      cy="12"
+                      r="3"
+                    />
+                    <circle
+                      cx="18"
+                      cy="19"
+                      r="3"
+                    />
+                    <line
+                      x1="8.59"
+                      x2="15.42"
+                      y1="13.51"
+                      y2="17.49"
+                    />
+                    <line
+                      x1="15.41"
+                      x2="8.59"
+                      y1="6.51"
+                      y2="10.49"
+                    />
+                  </svg>
+                  Share
+                </button>
                 <div
                   class="relative"
                   data-headlessui-state=""
@@ -147,10 +227,11 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                     aria-expanded="false"
                     class="cursor-pointer"
                     data-headlessui-state=""
-                    id="headlessui-popover-button-:r5:"
+                    id="headlessui-popover-button-:r4:"
                   >
                     <button
-                      class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-muted border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center"
+                      aria-label="More actions"
+                      class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-muted border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11"
                       data-headlessui-state=""
                       data-testid="playlist-actions-button"
                       type="button"
@@ -190,8 +271,224 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
               </div>
             </div>
           </div>
+          <section
+            class="border-border surface-card shadow-shadow mx-3 mt-3 rounded-md border-(length:--border-width) p-3 md:mx-6 md:mt-4 md:p-4"
+            data-testid="playlist-add-songs-panel"
+          >
+            <div
+              class="flex flex-col gap-2.5"
+            >
+              <div
+                class="flex flex-wrap items-center justify-between gap-2"
+              >
+                <div
+                  class="flex items-center gap-1.5 text-sm font-bold"
+                >
+                  <svg
+                    aria-hidden="true"
+                    class="lucide lucide-plus"
+                    fill="none"
+                    height="16"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                    width="16"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M5 12h14"
+                    />
+                    <path
+                      d="M12 5v14"
+                    />
+                  </svg>
+                  <span>
+                    Add songs
+                  </span>
+                </div>
+                <div
+                  class="flex flex-wrap items-center gap-1.5"
+                >
+                  <button
+                    class="border-border inline-flex cursor-pointer items-center gap-1 rounded-full border-(length:--border-width) px-2.5 py-1 text-xs font-semibold transition bg-primary text-primary-foreground"
+                    data-testid="playlist-add-songs-tab-search"
+                    type="button"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      class="lucide lucide-search"
+                      fill="none"
+                      height="12"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      viewBox="0 0 24 24"
+                      width="12"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <path
+                        d="m21 21-4.34-4.34"
+                      />
+                      <circle
+                        cx="11"
+                        cy="11"
+                        r="8"
+                      />
+                    </svg>
+                    <span>
+                      Search
+                    </span>
+                  </button>
+                  <button
+                    class="border-border inline-flex cursor-pointer items-center gap-1 rounded-full border-(length:--border-width) px-2.5 py-1 text-xs font-semibold transition bg-muted/50 hover:bg-muted"
+                    data-testid="playlist-add-songs-tab-liked"
+                    type="button"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      class="lucide lucide-heart"
+                      fill="none"
+                      height="12"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      viewBox="0 0 24 24"
+                      width="12"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <path
+                        d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+                      />
+                    </svg>
+                    <span>
+                      Liked
+                    </span>
+                  </button>
+                  <button
+                    class="border-border inline-flex cursor-pointer items-center gap-1 rounded-full border-(length:--border-width) px-2.5 py-1 text-xs font-semibold transition bg-muted/50 hover:bg-muted"
+                    data-testid="playlist-add-songs-tab-downloaded"
+                    type="button"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      class="lucide lucide-download"
+                      fill="none"
+                      height="12"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      viewBox="0 0 24 24"
+                      width="12"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <path
+                        d="M12 15V3"
+                      />
+                      <path
+                        d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
+                      />
+                      <path
+                        d="m7 10 5 5 5-5"
+                      />
+                    </svg>
+                    <span>
+                      Downloaded
+                    </span>
+                  </button>
+                  <button
+                    class="border-border inline-flex cursor-pointer items-center gap-1 rounded-full border-(length:--border-width) px-2.5 py-1 text-xs font-semibold transition bg-muted/50 hover:bg-muted"
+                    data-testid="playlist-add-songs-tab-queue"
+                    type="button"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      class="lucide lucide-list-music"
+                      fill="none"
+                      height="12"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      viewBox="0 0 24 24"
+                      width="12"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <path
+                        d="M16 5H3"
+                      />
+                      <path
+                        d="M11 12H3"
+                      />
+                      <path
+                        d="M11 19H3"
+                      />
+                      <path
+                        d="M21 16V5"
+                      />
+                      <circle
+                        cx="18"
+                        cy="16"
+                        r="3"
+                      />
+                    </svg>
+                    <span>
+                      Queue
+                    </span>
+                  </button>
+                </div>
+              </div>
+              <form
+                class="flex items-center gap-2"
+              >
+                <div
+                  class="relative min-w-0 flex-1"
+                >
+                  <svg
+                    aria-hidden="true"
+                    class="lucide lucide-search text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+                    fill="none"
+                    height="24"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                    width="24"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="m21 21-4.34-4.34"
+                    />
+                    <circle
+                      cx="11"
+                      cy="11"
+                      r="8"
+                    />
+                  </svg>
+                  <div
+                    class="flex w-full flex-col gap-2"
+                  >
+                    <input
+                      class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none surface-background text-foreground placeholder:text-foreground/60 h-9 text-sm rounded-md border-(length:--border-width) pr-8 pl-8"
+                      data-headlessui-state=""
+                      data-testid="playlist-add-songs-input"
+                      id="input-:r6:"
+                      placeholder="Search songs to add to this playlist..."
+                      type="text"
+                      value=""
+                    />
+                  </div>
+                </div>
+              </form>
+            </div>
+          </section>
           <div
-            class="h-full p-6"
+            class="min-h-[24rem] flex-1 p-2.5 md:p-6"
           >
             <div
               class="flex h-full flex-col"
@@ -211,7 +508,7 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                       <input
                         class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-9 text-sm rounded-l border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
                         data-headlessui-state=""
-                        id="input-:r7:"
+                        id="input-:r8:"
                         placeholder="Filter tracks"
                         type="text"
                         value=""
@@ -250,7 +547,7 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                   style="scrollbar-width: none;"
                 >
                   <table
-                    class="border-border relative w-full table-fixed border-(length:--border-width)"
+                    class="border-border relative w-full table-auto border-(length:--border-width) md:table-fixed"
                     role="table"
                   >
                     <thead>
@@ -409,7 +706,7 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                         >
                           <button
                             aria-label="Add to favorites"
-                            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+                            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
                             data-headlessui-state=""
                             type="button"
                           >
@@ -433,13 +730,13 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                           </button>
                         </td>
                         <td
-                          class="w-10 text-center"
+                          class="w-10 text-center md:w-12"
                         >
                           <div
-                            class="flex w-full justify-center"
+                            class="flex w-full justify-center py-1"
                           >
                             <img
-                              class="w-10 min-w-10"
+                              class="size-10 min-w-10 rounded-sm object-cover md:size-11 md:min-w-11"
                               decoding="async"
                               loading="lazy"
                             />
@@ -461,16 +758,25 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                             class="flex items-center justify-between gap-2"
                           >
                             <button
-                              class="min-w-0 flex-1 cursor-pointer truncate text-left hover:underline"
+                              class="min-w-0 flex-1 cursor-pointer truncate py-1.5 text-left hover:underline md:py-2"
                             >
-                              Giant Steps
+                              <div
+                                class="truncate text-[13px] leading-tight font-semibold md:text-sm md:font-normal"
+                              >
+                                Giant Steps
+                              </div>
+                              <div
+                                class="text-muted-foreground/75 truncate text-[11px] leading-tight md:hidden"
+                              >
+                                Test Artist
+                              </div>
                             </button>
                             <div
                               class="flex items-center gap-1"
                             >
                               <button
                                 aria-label="Add to queue"
-                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center opacity-0 transition-none group-hover:opacity-100"
+                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 opacity-0 transition-none group-hover:opacity-100 max-md:opacity-100"
                                 data-headlessui-state=""
                                 data-testid="add-to-queue-button"
                                 type="button"
@@ -500,11 +806,11 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                                 aria-expanded="false"
                                 aria-haspopup="menu"
                                 aria-label="Track options"
-                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center opacity-0 transition-none group-hover:opacity-100"
+                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 transition-none group-hover:opacity-100 max-md:opacity-100 md:opacity-0"
                                 data-headlessui-state=""
                                 data-state="closed"
                                 data-testid="track-context-menu-button"
-                                id="radix-:ra:"
+                                id="radix-:rb:"
                                 type="button"
                               >
                                 <svg
@@ -554,7 +860,7 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                         >
                           <button
                             aria-label="Remove from list"
-                            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+                            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
                             data-headlessui-state=""
                             type="button"
                           >
@@ -605,7 +911,7 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                         >
                           <button
                             aria-label="Add to favorites"
-                            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+                            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
                             data-headlessui-state=""
                             type="button"
                           >
@@ -629,13 +935,13 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                           </button>
                         </td>
                         <td
-                          class="w-10 text-center"
+                          class="w-10 text-center md:w-12"
                         >
                           <div
-                            class="flex w-full justify-center"
+                            class="flex w-full justify-center py-1"
                           >
                             <img
-                              class="w-10 min-w-10"
+                              class="size-10 min-w-10 rounded-sm object-cover md:size-11 md:min-w-11"
                               decoding="async"
                               loading="lazy"
                             />
@@ -657,16 +963,25 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                             class="flex items-center justify-between gap-2"
                           >
                             <button
-                              class="min-w-0 flex-1 cursor-pointer truncate text-left hover:underline"
+                              class="min-w-0 flex-1 cursor-pointer truncate py-1.5 text-left hover:underline md:py-2"
                             >
-                              So What
+                              <div
+                                class="truncate text-[13px] leading-tight font-semibold md:text-sm md:font-normal"
+                              >
+                                So What
+                              </div>
+                              <div
+                                class="text-muted-foreground/75 truncate text-[11px] leading-tight md:hidden"
+                              >
+                                Test Artist
+                              </div>
                             </button>
                             <div
                               class="flex items-center gap-1"
                             >
                               <button
                                 aria-label="Add to queue"
-                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center opacity-0 transition-none group-hover:opacity-100"
+                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 opacity-0 transition-none group-hover:opacity-100 max-md:opacity-100"
                                 data-headlessui-state=""
                                 data-testid="add-to-queue-button"
                                 type="button"
@@ -696,11 +1011,11 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                                 aria-expanded="false"
                                 aria-haspopup="menu"
                                 aria-label="Track options"
-                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center opacity-0 transition-none group-hover:opacity-100"
+                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 transition-none group-hover:opacity-100 max-md:opacity-100 md:opacity-0"
                                 data-headlessui-state=""
                                 data-state="closed"
                                 data-testid="track-context-menu-button"
-                                id="radix-:rc:"
+                                id="radix-:rd:"
                                 type="button"
                               >
                                 <svg
@@ -750,7 +1065,7 @@ exports[`PlaylistDetail view > (Snapshot) renders playlist detail with tracks 1`
                         >
                           <button
                             aria-label="Remove from list"
-                            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+                            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
                             data-headlessui-state=""
                             type="button"
                           >

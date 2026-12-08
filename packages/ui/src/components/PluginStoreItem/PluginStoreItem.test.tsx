@@ -100,6 +100,19 @@ describe('PluginStoreItem', () => {
     expect(button).toBeDisabled();
   });
 
+  it('renders the plugin icon slot', () => {
+    const { getByTestId } = render(
+      <PluginStoreItem
+        {...defaultProps}
+        icon={<img src="https://example.com/icon.png" alt="" />}
+      />,
+    );
+
+    expect(
+      getByTestId('plugin-store-item-icon').querySelector('img'),
+    ).toHaveAttribute('src', 'https://example.com/icon.png');
+  });
+
   it('displays category badges', () => {
     const { getByText } = render(
       <PluginStoreItem

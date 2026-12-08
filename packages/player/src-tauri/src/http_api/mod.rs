@@ -1,4 +1,5 @@
 mod access;
+mod auth;
 mod actions;
 mod frontend;
 mod lyrics;
@@ -7,7 +8,7 @@ mod routes;
 mod search;
 mod views;
 
-use std::{net::SocketAddr, sync::Arc};
+use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use tauri::{AppHandle, Listener, Manager};
 use tokio::sync::{broadcast, oneshot, Mutex};
@@ -51,6 +52,7 @@ struct RunningServer {
     task: tauri::async_runtime::JoinHandle<()>,
     cancellation_token: CancellationToken,
     port: u16,
+    auth: std::sync::Arc<auth::AuthState>,
 }
 
 pub struct HttpApiState {
@@ -72,15 +74,17 @@ impl HttpApiState {
 pub struct HttpApiStartResult {
     pub port: u16,
     pub lan_address: Option<String>,
+    pub pairing_code: String,
 }
 
 async fn start_server(
     bridge: crate::bridge::bridge::Bridge,
     events_tx: broadcast::Sender<RemoteEvent>,
+    auth: std::sync::Arc<auth::AuthState>,
     ct: CancellationToken,
     ready: oneshot::Sender<Result<HttpApiStartResult, String>>,
 ) {
-    let router = routes::router(bridge, events_tx);
+    let router = routes::router(bridge, events_tx, auth.clone());
 
     let tcp_listener =
         match crate::net::bind_first_available_port("0.0.0.0", REMOTE_PORT_START, REMOTE_PORT_END)
@@ -100,6 +104,7 @@ async fn start_server(
     let _ = ready.send(Ok(HttpApiStartResult {
         port: bound_port,
         lan_address,
+        pairing_code: auth.pairing_code.clone(),
     }));
 
     let _ = axum::serve(
@@ -151,15 +156,18 @@ pub async fn http_api_start(
         return Ok(HttpApiStartResult {
             port: server.port,
             lan_address,
+            pairing_code: server.auth.pairing_code.clone(),
         });
     }
 
     log::info!("Starting HTTP API server");
+    let auth = auth::AuthState::load(bridge.inner()).await;
     let ct = CancellationToken::new();
     let (ready_tx, ready_rx) = oneshot::channel();
     let task = tauri::async_runtime::spawn(start_server(
         bridge.inner().clone(),
         state.events_tx.clone(),
+        auth.clone(),
         ct.clone(),
         ready_tx,
     ));
@@ -170,6 +178,7 @@ pub async fn http_api_start(
                 task,
                 cancellation_token: ct,
                 port: result.port,
+                auth,
             });
             Ok(result)
         }
@@ -183,11 +192,47 @@ pub async fn http_api_start(
 pub async fn http_api_stop(state: tauri::State<'_, HttpApiState>) -> Result<(), String> {
     let mut guard = state.running.lock().await;
     if let Some(server) = guard.take() {
-        log::info!("Stopping HTTP API server");
+        log::info!("Stopping HTTP API server on port {}", server.port);
         server.cancellation_token.cancel();
-        let _ = server.task.await;
+        let mut task = server.task;
+        // SSE clients keep their connections open, and axum's graceful shutdown
+        // waits for every connection to close. Abort the server if that does not
+        // happen within the timeout so disabling Jam always stops the listener.
+        const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(3);
+        if tokio::time::timeout(SHUTDOWN_TIMEOUT, &mut task)
+            .await
+            .is_err()
+        {
+            log::warn!("HTTP API server did not stop within {SHUTDOWN_TIMEOUT:?}; aborting task");
+            task.abort();
+            let _ = task.await;
+        }
     } else {
         log::info!("HTTP API server already stopped");
     }
     Ok(())
+}
+
+
+#[tauri::command]
+#[specta::specta]
+pub async fn http_api_clear_tokens(
+    state: tauri::State<'_, HttpApiState>,
+    bridge: tauri::State<'_, crate::bridge::bridge::Bridge>,
+) -> Result<(), String> {
+    let guard = state.running.lock().await;
+    if let Some(server) = guard.as_ref() {
+        server.auth.revoke_all(bridge.inner()).await?;
+        log::info!("Revoked all Jam device tokens");
+        return Ok(());
+    }
+    drop(guard);
+    bridge
+        .call(
+            "Settings.setGlobal",
+            serde_json::json!({ "id": "core.remote.tokens", "value": [] }),
+        )
+        .await
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }

@@ -1,14 +1,14 @@
-use std::convert::Infallible;
+use std::{convert::Infallible, net::SocketAddr, sync::Arc};
 
 use axum::{
-    extract::{Path, State},
+    extract::{ConnectInfo, Path, State},
     http::StatusCode,
     middleware::from_fn_with_state,
     response::{
         sse::{Event, KeepAlive, Sse},
         IntoResponse, Response,
     },
-    routing::{get, post},
+    routing::{delete, get, post},
     Json, Router,
 };
 use futures::Stream;
@@ -16,6 +16,7 @@ use serde_json::{json, Value};
 use tokio::sync::broadcast;
 
 use super::access::{restrict_to, Audience};
+use super::auth::{self, AuthState, PairRequest};
 use super::{actions, lyrics, navigation, search, views, RemoteEvent};
 use crate::bridge::{bridge::Bridge, types::BridgeError};
 
@@ -23,16 +24,43 @@ use crate::bridge::{bridge::Bridge, types::BridgeError};
 pub struct AppState {
     pub(super) bridge: Bridge,
     events_tx: broadcast::Sender<RemoteEvent>,
+    auth: Arc<AuthState>,
 }
 
-pub(super) struct BridgeErrorResponse(pub(super) BridgeError);
+pub(super) struct ApiError {
+    status: StatusCode,
+    code: &'static str,
+    message: String,
+}
 
-impl IntoResponse for BridgeErrorResponse {
+impl ApiError {
+    pub(super) fn bridge(error: BridgeError) -> Self {
+        Self {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            code: "bridge_error",
+            message: error.to_string(),
+        }
+    }
+
+    fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            status,
+            code,
+            message: message.into(),
+        }
+    }
+}
+
+impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let message = self.0.to_string();
         (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": message })),
+            self.status,
+            Json(json!({
+                "error": {
+                    "code": self.code,
+                    "message": self.message,
+                }
+            })),
         )
             .into_response()
     }
@@ -42,43 +70,103 @@ async fn health() -> Json<Value> {
     Json(json!({ "status": "ok" }))
 }
 
-async fn get_queue(State(state): State<AppState>) -> Result<Json<Value>, BridgeErrorResponse> {
+async fn get_queue(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
     state
         .bridge
         .call("Queue.getQueue", json!({}))
         .await
         .map(Json)
-        .map_err(BridgeErrorResponse)
+        .map_err(ApiError::bridge)
 }
 
-async fn get_playlists(State(state): State<AppState>) -> Result<Json<Value>, BridgeErrorResponse> {
+async fn get_downloads(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    state
+        .bridge
+        .call("Downloads.snapshot", json!({}))
+        .await
+        .map(Json)
+        .map_err(ApiError::bridge)
+}
+
+async fn download_queue(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    state
+        .bridge
+        .call("Downloads.downloadQueue", json!({}))
+        .await
+        .map(Json)
+        .map_err(ApiError::bridge)
+}
+
+async fn cancel_downloads(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    state
+        .bridge
+        .call("Downloads.cancel", json!({}))
+        .await
+        .map(Json)
+        .map_err(ApiError::bridge)
+}
+
+async fn clear_downloads(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    state
+        .bridge
+        .call("Downloads.clear", json!({}))
+        .await
+        .map(Json)
+        .map_err(ApiError::bridge)
+}
+
+async fn remove_download(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    state
+        .bridge
+        .call("Downloads.remove", json!({ "key": key }))
+        .await
+        .map(Json)
+        .map_err(ApiError::bridge)
+}
+
+async fn retry_download(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    state
+        .bridge
+        .call("Downloads.retry", json!({ "key": key }))
+        .await
+        .map(Json)
+        .map_err(ApiError::bridge)
+}
+
+async fn get_playlists(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
     state
         .bridge
         .call("Playlists.getIndexTree", json!({}))
         .await
         .map(Json)
-        .map_err(BridgeErrorResponse)
+        .map_err(ApiError::bridge)
 }
 
-async fn get_playback(State(state): State<AppState>) -> Result<Json<Value>, BridgeErrorResponse> {
+async fn get_playback(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
     state
         .bridge
         .call("Playback.getState", json!({}))
         .await
         .map(Json)
-        .map_err(BridgeErrorResponse)
+        .map_err(ApiError::bridge)
 }
 
-async fn get_volume(State(state): State<AppState>) -> Result<Json<Value>, BridgeErrorResponse> {
+async fn get_volume(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
     state
         .bridge
         .call("Playback.getVolume", json!({}))
         .await
         .map(|volume| Json(json!({ "volume": volume })))
-        .map_err(BridgeErrorResponse)
+        .map_err(ApiError::bridge)
 }
 
-async fn get_settings(State(state): State<AppState>) -> Result<Json<Value>, BridgeErrorResponse> {
+async fn get_settings(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
     let bridge = &state.bridge;
     let (shuffle, repeat, discovery, language, dark, theme_id, lyrics_text_size) =
         tokio::try_join!(
@@ -93,7 +181,7 @@ async fn get_settings(State(state): State<AppState>) -> Result<Json<Value>, Brid
             bridge.call("Settings.getGlobal", json!({"id": "core.theme.active.id"})),
             bridge.call("Settings.getGlobal", json!({"id": "core.lyrics.textSize"})),
         )
-        .map_err(BridgeErrorResponse)?;
+        .map_err(ApiError::bridge)?;
 
     Ok(Json(json!({
         "shuffle": shuffle,
@@ -109,26 +197,57 @@ async fn get_settings(State(state): State<AppState>) -> Result<Json<Value>, Brid
 async fn get_setting(
     State(state): State<AppState>,
     Path(id): Path<String>,
-) -> Result<Json<Value>, BridgeErrorResponse> {
+) -> Result<Json<Value>, ApiError> {
     state
         .bridge
         .call("Settings.getGlobal", json!({"id": id}))
         .await
         .map(Json)
-        .map_err(BridgeErrorResponse)
+        .map_err(ApiError::bridge)
 }
 
 async fn set_setting(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Json(body): Json<Value>,
-) -> Result<StatusCode, BridgeErrorResponse> {
+) -> Result<StatusCode, ApiError> {
     state
         .bridge
         .call("Settings.setGlobal", json!({"id": id, "value": body}))
         .await
         .map(|_| StatusCode::OK)
-        .map_err(BridgeErrorResponse)
+        .map_err(ApiError::bridge)
+}
+
+async fn pair(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Json(request): Json<PairRequest>,
+) -> Result<Json<Value>, auth::PairError> {
+    state
+        .auth
+        .pair(&state.bridge, peer.ip(), request)
+        .await
+        .map(Json)
+}
+
+async fn devices(State(state): State<AppState>) -> Json<Value> {
+    Json(json!({ "devices": state.auth.devices().await }))
+}
+
+async fn revoke_all(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    state
+        .auth
+        .revoke_all(&state.bridge)
+        .await
+        .map_err(|message| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "bridge_error",
+                message,
+            )
+        })?;
+    Ok(Json(json!({ "revoked": true })))
 }
 
 fn events_stream(
@@ -162,51 +281,72 @@ async fn get_events(
     Sse::new(events_stream(receiver)).keep_alive(KeepAlive::default())
 }
 
-pub fn router(bridge: Bridge, events_tx: broadcast::Sender<RemoteEvent>) -> Router {
-    let state = AppState { bridge, events_tx };
+pub fn router(
+    bridge: Bridge,
+    events_tx: broadcast::Sender<RemoteEvent>,
+    auth: Arc<AuthState>,
+) -> Router {
+    let state = AppState {
+        bridge,
+        events_tx,
+        auth: auth.clone(),
+    };
 
-    Router::new()
-        .route("/api/health", get(health))
-        .route("/api/queue", get(get_queue))
-        .route("/api/playback", get(get_playback))
-        .route("/api/settings", get(get_settings))
-        .route("/api/settings/{id}", get(get_setting).post(set_setting))
-        .route("/api/events", get(get_events))
-        .route("/api/playback/play", post(actions::play))
-        .route("/api/playback/pause", post(actions::pause))
-        .route("/api/playback/toggle", post(actions::toggle_playback))
-        .route("/api/playback/next", post(actions::next_track))
-        .route("/api/playback/previous", post(actions::previous_track))
-        .route("/api/playback/seek", post(actions::seek))
-        .route("/api/playback/shuffle", post(actions::set_shuffle))
-        .route("/api/playback/repeat", post(actions::set_repeat))
+    let api = Router::new()
+        .route("/health", get(health))
+        .route("/pair", post(pair))
+        .route("/auth/devices", get(devices))
+        .route("/auth/revoke-all", delete(revoke_all))
+        .route("/queue", get(get_queue))
+        .route("/playback", get(get_playback))
+        .route("/settings", get(get_settings))
+        .route("/settings/{id}", get(get_setting).post(set_setting))
+        .route("/events", get(get_events))
+        .route("/playback/play", post(actions::play))
+        .route("/playback/pause", post(actions::pause))
+        .route("/playback/toggle", post(actions::toggle_playback))
+        .route("/playback/next", post(actions::next_track))
+        .route("/playback/previous", post(actions::previous_track))
+        .route("/playback/seek", post(actions::seek))
+        .route("/playback/shuffle", post(actions::set_shuffle))
+        .route("/playback/repeat", post(actions::set_repeat))
         .route(
-            "/api/playback/volume",
+            "/playback/volume",
             get(get_volume).post(actions::set_volume),
         )
-        .route("/api/queue/add", post(actions::add_to_queue))
-        .route("/api/queue/remove", post(actions::remove_from_queue))
-        .route("/api/queue/go-to", post(actions::go_to_index))
-        .route("/api/queue/clear", post(actions::clear_queue))
+        .route("/queue/add", post(actions::add_to_queue))
+        .route("/queue/remove", post(actions::remove_from_queue))
+        .route("/queue/go-to", post(actions::go_to_index))
+        .route("/queue/clear", post(actions::clear_queue))
         .route(
-            "/api/favorites/tracks/add",
+            "/favorites/tracks/add",
             post(actions::add_favorite_track),
         )
         .route(
-            "/api/favorites/tracks/remove",
+            "/favorites/tracks/remove",
             post(actions::remove_favorite_track),
         )
-        .route("/api/playlists", get(get_playlists))
+        .route("/playlists", get(get_playlists))
         .route(
-            "/api/playlists/from-queue",
+            "/playlists/from-queue",
             post(actions::save_queue_as_playlist),
         )
-        .route("/api/search", post(search::search))
-        .route("/api/lyrics/current", get(lyrics::get_current_lyrics))
-        .route("/api/navigation/navigate", post(navigation::navigate))
-        .route("/api/navigation/back", post(navigation::back))
-        .route("/api/navigation/forward", post(navigation::forward))
-        .route("/api/navigation/current", get(navigation::current))
+        .route("/downloads", get(get_downloads).delete(clear_downloads))
+        .route("/downloads/queue", post(download_queue))
+        .route("/downloads/cancel", post(cancel_downloads))
+        .route("/downloads/{key}", delete(remove_download))
+        .route("/downloads/{key}/retry", post(retry_download))
+        .route("/search", post(search::search))
+        .route("/lyrics/current", get(lyrics::get_current_lyrics))
+        .route("/navigation/navigate", post(navigation::navigate))
+        .route("/navigation/back", post(navigation::back))
+        .route("/navigation/forward", post(navigation::forward))
+        .route("/navigation/current", get(navigation::current))
+        .layer(from_fn_with_state(auth, auth::require_token));
+
+    Router::new()
+        .nest("/api", api.clone())
+        .nest("/api/v1", api)
         .merge(views_router())
         .fallback(super::frontend::serve_frontend)
         .layer(from_fn_with_state(Audience::LocalNetwork, restrict_to))

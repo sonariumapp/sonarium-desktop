@@ -10,6 +10,9 @@ type SoundState = {
   src: AudioSource | null;
   status: SoundStatus;
   seek: number;
+  seekVersion: number;
+  seekTarget: number | undefined;
+  seekTargetUrl: string | null;
   duration: number;
   crossfadeMs: number;
   preload: 'none' | 'metadata' | 'auto';
@@ -33,12 +36,21 @@ export const useSoundStore = create<SoundState & SoundActions>((set, get) => ({
   src: null,
   status: 'stopped',
   seek: 0,
+  seekVersion: 0,
+  seekTarget: undefined,
+  seekTargetUrl: null,
   duration: 0,
   crossfadeMs: 0,
   preload: 'auto',
   crossOrigin: '',
   setSrc: (src) => {
-    set({ src, seek: 0, duration: 0 });
+    set({
+      src,
+      seek: src?.startPositionSeconds ?? 0,
+      seekTarget: undefined,
+      seekTargetUrl: null,
+      duration: 0,
+    });
     Logger.playback.debug(`Set source: ${src?.url ?? 'null'}`);
   },
   play: () => {
@@ -62,13 +74,28 @@ export const useSoundStore = create<SoundState & SoundActions>((set, get) => ({
     }
   },
   seekTo: (seconds) => {
+    const state = get();
+    const clamped =
+      state.duration > 0
+        ? Math.max(0, Math.min(seconds, state.duration))
+        : Math.max(0, seconds);
     eventBus.emit('playbackSeeked', {
-      fromMs: secondsToMs(get().seek),
-      toMs: secondsToMs(seconds),
+      fromMs: secondsToMs(state.seek),
+      toMs: secondsToMs(clamped),
     });
-    set({ seek: seconds });
+    set((prev) => ({
+      seek: clamped,
+      seekTarget: clamped,
+      seekTargetUrl: prev.src?.url ?? null,
+      seekVersion: prev.seekVersion + 1,
+    }));
   },
-  updatePlayback: (position, duration) => set({ seek: position, duration }),
+  updatePlayback: (position, duration) =>
+    set((prev) => ({
+      seek: Number.isFinite(position) ? position : prev.seek,
+      duration:
+        Number.isFinite(duration) && duration > 0 ? duration : prev.duration,
+    })),
   setCrossfadeMs: (ms) => set({ crossfadeMs: ms }),
   setPreload: (mode) => set({ preload: mode }),
   setCrossOrigin: (v) => set({ crossOrigin: v }),

@@ -3,17 +3,25 @@ import { useCallback } from 'react';
 type AudioEventsProps = {
   onTimeUpdate?: (args: { position: number; duration: number }) => void;
   onError?: (error: Error) => void;
+  shouldIgnoreTimeUpdate?: () => boolean;
 };
 
-export const useAudioEvents = ({ onTimeUpdate, onError }: AudioEventsProps) => {
+export const useAudioEvents = ({
+  onTimeUpdate,
+  onError,
+  shouldIgnoreTimeUpdate,
+}: AudioEventsProps) => {
   const handleTimeUpdate = useCallback(
     (e: React.SyntheticEvent<HTMLAudioElement>) => {
       if (onTimeUpdate) {
         const el = e.currentTarget;
+        if (el.seeking || shouldIgnoreTimeUpdate?.()) {
+          return;
+        }
         onTimeUpdate({ position: el.currentTime, duration: el.duration });
       }
     },
-    [onTimeUpdate],
+    [onTimeUpdate, shouldIgnoreTimeUpdate],
   );
 
   const handleError = useCallback(

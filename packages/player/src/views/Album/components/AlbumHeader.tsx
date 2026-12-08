@@ -2,10 +2,11 @@ import { Link } from '@tanstack/react-router';
 import { FC } from 'react';
 
 import { useTranslation } from '@nuclearplayer/i18n';
-import { pickArtwork } from '@nuclearplayer/model';
+import { cleanTitle, pickArtwork } from '@nuclearplayer/model';
 import { StatChip } from '@nuclearplayer/ui';
 
 import { ConnectedFavoriteButton } from '../../../components/ConnectedFavoriteButton';
+import { ErrorState } from '../../../components/ErrorState';
 import { useAlbumDetails } from '../../../queries/albumDetails';
 import { AlbumHeaderSkeleton } from './AlbumHeaderSkeleton';
 
@@ -20,6 +21,7 @@ export const AlbumHeader: FC<AlbumHeaderProps> = ({ providerId, albumId }) => {
     data: album,
     isLoading,
     isError,
+    refetch,
   } = useAlbumDetails(providerId, albumId);
 
   if (isLoading) {
@@ -28,9 +30,12 @@ export const AlbumHeader: FC<AlbumHeaderProps> = ({ providerId, albumId }) => {
 
   if (isError) {
     return (
-      <div className="flex h-100 w-full flex-col items-center justify-center gap-3 p-6">
-        <div className="text-accent-red">{t('errors.failedToLoadDetails')}</div>
-      </div>
+      <ErrorState
+        message={t('errors.failedToLoadDetails')}
+        onRetry={() => void refetch()}
+        className="h-100 w-full"
+        data-testid="album-header-error"
+      />
     );
   }
 
@@ -45,28 +50,28 @@ export const AlbumHeader: FC<AlbumHeaderProps> = ({ providerId, albumId }) => {
   const trackCount = album.tracks?.length ?? 0;
 
   return (
-    <div className="border-border surface-card shadow-shadow relative mx-6 mt-6 flex flex-col gap-6 rounded-md border-(length:--border-width) p-6 md:flex-row">
+    <div className="border-border surface-card shadow-shadow relative mx-3 mt-3 flex flex-col gap-4 rounded-md border-(length:--border-width) p-4 md:mx-6 md:mt-6 md:flex-row md:gap-6 md:p-6">
       <ConnectedFavoriteButton
         type="album"
         source={{ provider: providerId, id: albumId }}
         data={{ title: album.title, artwork: album.artwork }}
-        className="bg-background border-border absolute top-4 right-4 z-10 rounded-md border-(length:--border-width)"
+        className="bg-background border-border absolute top-3 right-3 z-10 rounded-md border-(length:--border-width) md:top-4 md:right-4"
         data-testid="album-favorite-button"
       />
       {cover && (
         <img
           src={cover.url}
           alt={album.title}
-          className="border-border shadow-shadow h-60 w-60 rounded-md border-(length:--border-width) object-cover select-none"
+          className="border-border shadow-shadow h-48 w-48 rounded-md border-(length:--border-width) object-cover select-none md:h-60 md:w-60"
         />
       )}
 
-      <div className="flex flex-1 flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="font-heading text-5xl font-extrabold tracking-tight">
-            {album.title}
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <div className="flex flex-col gap-2 pr-10 md:pr-0">
+          <h1 className="font-heading text-3xl font-extrabold tracking-tight break-words md:text-5xl">
+            {cleanTitle(album.title)}
           </h1>
-          <div className="text-card-foreground/60 block text-lg">
+          <div className="text-card-foreground/60 block text-base md:text-lg">
             by{' '}
             {album.artists.map((artist, index) => (
               <span key={artist.name}>

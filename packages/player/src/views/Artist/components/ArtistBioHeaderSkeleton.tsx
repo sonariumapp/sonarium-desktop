@@ -5,14 +5,14 @@ import { Skeleton } from '@nuclearplayer/ui';
 export const ArtistBioHeaderSkeleton: FC = () => (
   <div
     data-testid="artist-header-skeleton"
-    className="border-border surface-card shadow-shadow relative m-4 rounded-md border-(length:--border-width) p-6"
+    className="border-border surface-card shadow-shadow relative m-3 rounded-md border-(length:--border-width) p-4 md:m-4 md:p-6"
   >
-    <div className="flex gap-6">
+    <div className="flex flex-col gap-4 md:flex-row md:gap-6">
       <div className="flex flex-1 flex-col gap-4">
-        <div className="flex items-center gap-5">
-          <Skeleton className="h-24 w-24 shrink-0 rounded-full" />
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-10 w-64" />
+        <div className="flex items-center gap-4 md:gap-5">
+          <Skeleton className="h-20 w-20 shrink-0 rounded-full md:h-24 md:w-24" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <Skeleton className="h-9 w-full max-w-64" />
             <Skeleton className="h-3.5 w-32" />
           </div>
         </div>
@@ -30,7 +30,7 @@ export const ArtistBioHeaderSkeleton: FC = () => (
           <Skeleton className="h-3.5 w-2/3" />
         </div>
       </div>
-      <Skeleton className="h-56 w-72 shrink-0" />
+      <Skeleton className="h-48 w-full shrink-0 md:h-56 md:w-72" />
     </div>
   </div>
 );

@@ -2,7 +2,7 @@ use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::routes::{AppState, BridgeErrorResponse};
+use super::routes::{AppState, ApiError};
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -25,11 +25,11 @@ pub struct SearchParams {
 pub async fn search(
     State(state): State<AppState>,
     Json(params): Json<SearchParams>,
-) -> Result<Json<Value>, BridgeErrorResponse> {
+) -> Result<Json<Value>, ApiError> {
     state
         .bridge
         .call("Metadata.search", json!({ "params": params }))
         .await
         .map(Json)
-        .map_err(BridgeErrorResponse)
+        .map_err(ApiError::bridge)
 }

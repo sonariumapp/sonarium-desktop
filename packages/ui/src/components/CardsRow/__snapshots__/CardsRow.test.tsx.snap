@@ -68,7 +68,7 @@ exports[`CardsRow > (Snapshot) renders correctly with items 1`] = `
         class="flex items-center gap-2"
       >
         <button
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-10 justify-center"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-10 justify-center max-md:size-11"
           data-headlessui-state=""
           data-testid="cards-row-scroll-left"
           type="button"
@@ -92,7 +92,7 @@ exports[`CardsRow > (Snapshot) renders correctly with items 1`] = `
           </svg>
         </button>
         <button
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-10 justify-center"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-10 justify-center max-md:size-11"
           data-headlessui-state=""
           data-testid="cards-row-scroll-right"
           type="button"
@@ -123,11 +123,11 @@ exports[`CardsRow > (Snapshot) renders correctly with items 1`] = `
     style="scrollbar-width: none;"
   >
     <div
-      class="group relative w-42 flex-shrink-0"
+      class="group relative w-42 max-w-full flex-shrink-0"
       data-testid="card-container"
     >
       <button
-        class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+        class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
         data-headlessui-state=""
         data-testid="card"
         type="button"
@@ -192,7 +192,7 @@ exports[`CardsRow > (Snapshot) renders correctly with items 1`] = `
           class="min-w-0"
         >
           <div
-            class="text-card-foreground truncate text-sm font-bold"
+            class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
             data-testid="card-title"
           >
             Midnight Drive
@@ -207,11 +207,11 @@ exports[`CardsRow > (Snapshot) renders correctly with items 1`] = `
       </button>
     </div>
     <div
-      class="group relative w-42 flex-shrink-0"
+      class="group relative w-42 max-w-full flex-shrink-0"
       data-testid="card-container"
     >
       <button
-        class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+        class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
         data-headlessui-state=""
         data-testid="card"
         type="button"
@@ -276,7 +276,7 @@ exports[`CardsRow > (Snapshot) renders correctly with items 1`] = `
           class="min-w-0"
         >
           <div
-            class="text-card-foreground truncate text-sm font-bold"
+            class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
             data-testid="card-title"
           >
             Northern Lights
@@ -291,11 +291,11 @@ exports[`CardsRow > (Snapshot) renders correctly with items 1`] = `
       </button>
     </div>
     <div
-      class="group relative w-42 flex-shrink-0"
+      class="group relative w-42 max-w-full flex-shrink-0"
       data-testid="card-container"
     >
       <button
-        class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
+        class="cursor-pointer rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto surface-card group-hover:translate-x-shadow-x group-hover:translate-y-shadow-y flex w-full flex-col items-stretch gap-2 p-2 text-left group-hover:shadow-none"
         data-headlessui-state=""
         data-testid="card"
         type="button"
@@ -360,7 +360,7 @@ exports[`CardsRow > (Snapshot) renders correctly with items 1`] = `
           class="min-w-0"
         >
           <div
-            class="text-card-foreground truncate text-sm font-bold"
+            class="text-card-foreground line-clamp-2 text-sm leading-tight font-bold md:truncate"
             data-testid="card-title"
           >
             Echoes of Silence

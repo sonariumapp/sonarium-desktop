@@ -4,6 +4,7 @@ import { useTranslation } from '@nuclearplayer/i18n';
 import type { AlbumRef, ArtistRef, ProviderRef } from '@nuclearplayer/model';
 import { FavoriteButton } from '@nuclearplayer/ui';
 
+import { haptic } from '../services/androidMediaBridge';
 import { useFavoritesStore } from '../stores/favoritesStore';
 
 type ConnectedFavoriteButtonProps = {
@@ -33,6 +34,7 @@ export const ConnectedFavoriteButton: FC<ConnectedFavoriteButtonProps> = (
     type === 'album' ? isAlbumFavorite(source) : isArtistFavorite(source);
 
   const handleToggle = () => {
+    haptic('light');
     if (type === 'album') {
       if (isFavorite) {
         removeAlbum(source);

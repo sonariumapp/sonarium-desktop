@@ -89,7 +89,7 @@ exports[`SidebarNavigation > (Snapshot) renders flat nav items in normal mode 1`
   >
     <div>
       <div
-        class="flex w-full items-center overflow-hidden rounded-md border-(length:--border-width) border-transparent"
+        class="flex w-full items-center overflow-hidden rounded-md border-(length:--border-width) border-transparent max-md:min-h-11"
         data-testid="sidebar-navigation-item"
       >
         <div
@@ -126,7 +126,7 @@ exports[`SidebarNavigation > (Snapshot) renders flat nav items in normal mode 1`
     </div>
     <div>
       <div
-        class="flex w-full items-center overflow-hidden rounded-md border-(length:--border-width) border-transparent"
+        class="flex w-full items-center overflow-hidden rounded-md border-(length:--border-width) border-transparent max-md:min-h-11"
         data-testid="sidebar-navigation-item"
       >
         <div

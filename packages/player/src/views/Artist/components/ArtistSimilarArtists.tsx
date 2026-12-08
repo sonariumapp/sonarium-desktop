@@ -5,6 +5,7 @@ import { FC } from 'react';
 import { useTranslation } from '@nuclearplayer/i18n';
 import { pickArtwork } from '@nuclearplayer/model';
 
+import { ErrorState } from '../../../components/ErrorState';
 import { useArtistRelatedArtists } from '../hooks/useArtistRelatedArtists';
 import { ArtistSimilarArtistsSkeleton } from './ArtistSimilarArtistsSkeleton';
 
@@ -22,6 +23,7 @@ export const ArtistSimilarArtists: FC<ArtistSimilarArtistsProps> = ({
     data: artists,
     isLoading,
     isError,
+    refetch,
   } = useArtistRelatedArtists(providerId, artistId);
 
   if (isLoading) {
@@ -30,9 +32,12 @@ export const ArtistSimilarArtists: FC<ArtistSimilarArtistsProps> = ({
 
   if (isError) {
     return (
-      <div className="text-accent-red p-4">
-        {t('errors.failedToLoadSimilarArtists')}
-      </div>
+      <ErrorState
+        message={t('errors.failedToLoadSimilarArtists')}
+        onRetry={() => void refetch()}
+        size="sm"
+        data-testid="artist-similar-error"
+      />
     );
   }
 

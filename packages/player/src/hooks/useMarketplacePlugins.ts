@@ -14,5 +14,7 @@ export const useMarketplacePlugins = () => {
     queryKey: MARKETPLACE_QUERY_KEY,
     queryFn: () => pluginMarketplaceApi.getPlugins(),
     staleTime: STALE_TIME_MS,
+    retry: 1,
+    retryDelay: 800,
   });
 };

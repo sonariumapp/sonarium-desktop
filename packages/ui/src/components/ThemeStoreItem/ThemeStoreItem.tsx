@@ -63,7 +63,10 @@ const ThemeStoreItemBase: FC<ThemeStoreItemProps> = ({
   } = labels;
 
   return (
-    <div data-testid="theme-store-item" className="flex flex-row gap-2">
+    <div
+      data-testid="theme-store-item"
+      className="flex flex-col gap-2 sm:flex-row"
+    >
       <Box
         variant="tertiary"
         className={cn('relative h-auto overflow-hidden p-2', className)}
@@ -82,10 +85,10 @@ const ThemeStoreItemBase: FC<ThemeStoreItemProps> = ({
         <Box
           variant="tertiary"
           shadow="none"
-          className="relative flex-1 flex-row items-center justify-between gap-4"
+          className="relative flex-1 flex-col items-start justify-between gap-3 sm:flex-row sm:items-center sm:gap-4"
         >
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h3
                 data-testid="theme-store-item-name"
                 className="text-foreground text-base font-bold"
@@ -111,21 +114,21 @@ const ThemeStoreItemBase: FC<ThemeStoreItemProps> = ({
               {by} {author}
             </p>
           </div>
-          <div className="shrink-0">
+          <div className="w-full shrink-0 sm:w-auto">
             {isInstalling ? (
-              <Button disabled className="w-28">
+              <Button disabled className="w-full sm:w-28">
                 <Loader size="sm" />
                 <span className="ml-2">{installing}</span>
               </Button>
             ) : isInstalled ? (
-              <Button disabled className="w-28">
+              <Button disabled className="w-full sm:w-28">
                 <Check size={16} />
                 <span className="ml-2">{installed}</span>
               </Button>
             ) : (
               <Button
                 onClick={onInstall}
-                className="w-28"
+                className="w-full sm:w-28"
                 data-testid="theme-store-item-install"
               >
                 <Download size={16} />
@@ -136,7 +139,7 @@ const ThemeStoreItemBase: FC<ThemeStoreItemProps> = ({
         </Box>
       </Box>
       {isInstalled && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-row gap-2 sm:flex-col">
           <Tooltip content={isActive ? active : apply}>
             <Button
               size="icon-sm"

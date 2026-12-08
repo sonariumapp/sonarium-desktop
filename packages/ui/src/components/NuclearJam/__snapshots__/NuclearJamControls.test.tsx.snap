@@ -9,7 +9,7 @@ exports[`NuclearJamControls > (Snapshot) renders the controls 1`] = `
       class="flex items-center justify-center gap-1"
     >
       <button
-        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
         data-headlessui-state=""
         data-testid="jam-shuffle-button"
         type="button"
@@ -45,7 +45,7 @@ exports[`NuclearJamControls > (Snapshot) renders the controls 1`] = `
         </svg>
       </button>
       <button
-        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
         data-headlessui-state=""
         data-testid="jam-previous-button"
         type="button"
@@ -72,7 +72,7 @@ exports[`NuclearJamControls > (Snapshot) renders the controls 1`] = `
         </svg>
       </button>
       <button
-        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none justify-center size-14"
+        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none justify-center max-md:size-11 size-14"
         data-headlessui-state=""
         data-testid="jam-play-button"
         type="button"
@@ -96,7 +96,7 @@ exports[`NuclearJamControls > (Snapshot) renders the controls 1`] = `
         </svg>
       </button>
       <button
-        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
         data-headlessui-state=""
         data-testid="jam-next-button"
         type="button"
@@ -123,7 +123,7 @@ exports[`NuclearJamControls > (Snapshot) renders the controls 1`] = `
         </svg>
       </button>
       <button
-        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center"
+        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11"
         data-headlessui-state=""
         data-testid="jam-repeat-button"
         type="button"

@@ -37,7 +37,7 @@ export const PlaylistsToolbar: FC<PlaylistsToolbarProps> = ({
   const { openCreateDialog } = useCreatePlaylistContext();
 
   return (
-    <div className="mb-4 flex items-center gap-2">
+    <div className="mb-3 flex flex-wrap items-center gap-2 md:mb-4">
       {isInFolder && (
         <Button onClick={onBack} data-testid="playlists-back-button">
           <ArrowLeft size={16} />

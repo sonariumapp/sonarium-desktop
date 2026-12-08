@@ -2,35 +2,39 @@
 
 exports[`LogEntry > (Snapshot) renders core log entry 1`] = `
 <div
-  class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm border-l-[3px] border-l-accent-cyan"
+  class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-l-[3px] border-l-accent-cyan"
 >
   <div
-    class="flex w-4 items-center justify-center pt-0.5"
+    class="flex items-center gap-2 md:contents"
   >
+    <div
+      class="flex w-4 items-center justify-center pt-0.5"
+    >
+      <span
+        class="size-4"
+      />
+    </div>
     <span
-      class="size-4"
-    />
+      class="text-foreground/60 whitespace-nowrap"
+      data-testid="log-timestamp"
+    >
+      12:30:45.123
+    </span>
+    <button
+      class="inline-flex w-14 items-center justify-center rounded px-1.5 py-0.5 text-xs font-bold uppercase surface-accent-cyan cursor-pointer hover:opacity-80"
+      data-testid="log-level"
+      type="button"
+    >
+      INFO
+    </button>
+    <button
+      class="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-medium bg-foreground/10 text-foreground cursor-pointer hover:opacity-80"
+      data-testid="log-scope"
+      type="button"
+    >
+      app
+    </button>
   </div>
-  <span
-    class="text-foreground/60 whitespace-nowrap"
-    data-testid="log-timestamp"
-  >
-    12:30:45.123
-  </span>
-  <button
-    class="inline-flex w-14 items-center justify-center rounded px-1.5 py-0.5 text-xs font-bold uppercase surface-accent-cyan cursor-pointer hover:opacity-80"
-    data-testid="log-level"
-    type="button"
-  >
-    INFO
-  </button>
-  <button
-    class="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-medium bg-foreground/10 text-foreground cursor-pointer hover:opacity-80"
-    data-testid="log-scope"
-    type="button"
-  >
-    app
-  </button>
   <span
     class="text-foreground break-all whitespace-pre-wrap"
     data-testid="log-message"
@@ -42,7 +46,7 @@ exports[`LogEntry > (Snapshot) renders core log entry 1`] = `
     data-testid="log-action-panel"
   >
     <button
-      class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-8 justify-center"
+      class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-8 justify-center max-md:size-11"
       data-headlessui-state=""
       data-testid="log-copy-button"
       type="button"
@@ -79,35 +83,39 @@ exports[`LogEntry > (Snapshot) renders core log entry 1`] = `
 
 exports[`LogEntry > (Snapshot) renders plugin log entry 1`] = `
 <div
-  class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm border-l-[3px] border-l-accent-cyan"
+  class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-l-[3px] border-l-accent-cyan"
 >
   <div
-    class="flex w-4 items-center justify-center pt-0.5"
+    class="flex items-center gap-2 md:contents"
   >
+    <div
+      class="flex w-4 items-center justify-center pt-0.5"
+    >
+      <span
+        class="size-4"
+      />
+    </div>
     <span
-      class="size-4"
-    />
+      class="text-foreground/60 whitespace-nowrap"
+      data-testid="log-timestamp"
+    >
+      12:30:45.123
+    </span>
+    <button
+      class="inline-flex w-14 items-center justify-center rounded px-1.5 py-0.5 text-xs font-bold uppercase surface-accent-cyan cursor-pointer hover:opacity-80"
+      data-testid="log-level"
+      type="button"
+    >
+      INFO
+    </button>
+    <button
+      class="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-medium bg-accent-orange/50 text-foreground cursor-pointer hover:opacity-80"
+      data-testid="log-scope"
+      type="button"
+    >
+      youtube-music
+    </button>
   </div>
-  <span
-    class="text-foreground/60 whitespace-nowrap"
-    data-testid="log-timestamp"
-  >
-    12:30:45.123
-  </span>
-  <button
-    class="inline-flex w-14 items-center justify-center rounded px-1.5 py-0.5 text-xs font-bold uppercase surface-accent-cyan cursor-pointer hover:opacity-80"
-    data-testid="log-level"
-    type="button"
-  >
-    INFO
-  </button>
-  <button
-    class="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-medium bg-accent-orange/50 text-foreground cursor-pointer hover:opacity-80"
-    data-testid="log-scope"
-    type="button"
-  >
-    youtube-music
-  </button>
   <span
     class="text-foreground break-all whitespace-pre-wrap"
     data-testid="log-message"
@@ -119,7 +127,7 @@ exports[`LogEntry > (Snapshot) renders plugin log entry 1`] = `
     data-testid="log-action-panel"
   >
     <button
-      class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-8 justify-center"
+      class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-8 justify-center max-md:size-11"
       data-headlessui-state=""
       data-testid="log-copy-button"
       type="button"

@@ -3,11 +3,11 @@
 exports[`PlayerWorkspace > (Snapshot) both sidebars collapsed 1`] = `
 <DocumentFragment>
   <div
-    class="surface-muted relative grid h-full min-h-0 grid-cols-[auto_1fr_auto]"
+    class="surface-muted relative grid h-full min-h-0 max-w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] overflow-x-hidden"
   >
     <div
       animate="[object Object]"
-      class="border-border relative flex flex-col overflow-hidden surface-sidebar-left border-r-(length:--border-width) p-2"
+      class="border-border relative flex flex-col overflow-hidden surface-sidebar-left border-r-(length:--border-width) col-start-1 row-start-1 p-2"
       data-testid="sidebar-left"
       transition="[object Object]"
     >
@@ -15,7 +15,7 @@ exports[`PlayerWorkspace > (Snapshot) both sidebars collapsed 1`] = `
         class="mb-4 flex flex-row items-center justify-end"
       >
         <button
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center top-2 px-2 right-1"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 right-1"
           data-headlessui-state=""
           data-testid="sidebar-toggle-left"
           type="button"
@@ -51,12 +51,12 @@ exports[`PlayerWorkspace > (Snapshot) both sidebars collapsed 1`] = `
       />
     </div>
     <main
-      class="surface-muted overflow-auto"
+      class="surface-muted col-start-2 row-start-1 max-w-full min-w-0 overflow-x-hidden overflow-y-auto"
       data-testid="player-workspace-main"
     />
     <div
       animate="[object Object]"
-      class="border-border relative flex flex-col overflow-hidden surface-sidebar-right border-l-(length:--border-width)"
+      class="border-border relative flex flex-col overflow-hidden surface-sidebar-right border-l-(length:--border-width) col-start-3 row-start-1"
       data-testid="sidebar-right"
       transition="[object Object]"
     >
@@ -64,7 +64,7 @@ exports[`PlayerWorkspace > (Snapshot) both sidebars collapsed 1`] = `
         class="mb-4 flex flex-row items-center justify-start"
       >
         <button
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center top-2 px-2 left-1 mx-1 mt-2"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 left-1 mx-1 mt-2"
           data-headlessui-state=""
           data-testid="sidebar-toggle-right"
           type="button"
@@ -106,11 +106,11 @@ exports[`PlayerWorkspace > (Snapshot) both sidebars collapsed 1`] = `
 exports[`PlayerWorkspace > (Snapshot) both sidebars expanded 1`] = `
 <DocumentFragment>
   <div
-    class="surface-muted relative grid h-full min-h-0 grid-cols-[auto_1fr_auto]"
+    class="surface-muted relative grid h-full min-h-0 max-w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] overflow-x-hidden"
   >
     <div
       animate="[object Object]"
-      class="border-border relative flex flex-col overflow-hidden surface-sidebar-left border-r-(length:--border-width) p-2"
+      class="border-border relative flex flex-col overflow-hidden surface-sidebar-left border-r-(length:--border-width) col-start-1 row-start-1 p-2"
       data-testid="sidebar-left"
       transition="[object Object]"
     >
@@ -118,7 +118,7 @@ exports[`PlayerWorkspace > (Snapshot) both sidebars expanded 1`] = `
         class="mb-4 flex flex-row items-center justify-end px-2 pt-2"
       >
         <button
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center top-2 px-2 right-1"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 right-1"
           data-headlessui-state=""
           data-testid="sidebar-toggle-left"
           type="button"
@@ -157,12 +157,12 @@ exports[`PlayerWorkspace > (Snapshot) both sidebars expanded 1`] = `
       />
     </div>
     <main
-      class="surface-muted overflow-auto"
+      class="surface-muted col-start-2 row-start-1 max-w-full min-w-0 overflow-x-hidden overflow-y-auto"
       data-testid="player-workspace-main"
     />
     <div
       animate="[object Object]"
-      class="border-border relative flex flex-col overflow-hidden surface-sidebar-right border-l-(length:--border-width)"
+      class="border-border relative flex flex-col overflow-hidden surface-sidebar-right border-l-(length:--border-width) col-start-3 row-start-1"
       data-testid="sidebar-right"
       transition="[object Object]"
     >
@@ -170,7 +170,7 @@ exports[`PlayerWorkspace > (Snapshot) both sidebars expanded 1`] = `
         class="mb-4 flex flex-row items-center justify-start px-2 pt-2"
       >
         <button
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center top-2 px-2 left-1"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 left-1"
           data-headlessui-state=""
           data-testid="sidebar-toggle-right"
           type="button"

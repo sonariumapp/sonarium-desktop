@@ -58,6 +58,13 @@ export type PlaylistRef = {
   source: ProviderRef;
 };
 
+export type ReplayGainInfo = {
+  trackGainDb?: number;
+  trackPeak?: number;
+  albumGainDb?: number;
+  albumPeak?: number;
+};
+
 export type Track = {
   title: string;
   artists: ArtistCredit[];
@@ -69,6 +76,7 @@ export type Track = {
   tags?: string[];
   source: ProviderRef;
   localFile?: LocalFileInfo;
+  replayGain?: ReplayGainInfo;
   streamCandidates?: StreamCandidate[];
 };
 
@@ -152,3 +160,4 @@ export {
   legacyConfigSchema,
 } from './schemas';
 export type { LegacyTrack, LegacyPlaylist } from './schemas';
+export { cleanTitle } from './title';

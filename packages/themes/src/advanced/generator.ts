@@ -12,11 +12,18 @@ export function generateAdvancedThemeCSS(theme: AdvancedTheme): string {
   const dark = toDecls(theme.dark);
 
   const parts: string[] = [];
-  if (light) {
+  if (light && !dark) {
+    // A single-palette theme has no dark block. Applying its vars only to the
+    // light selector made it vanish in dark mode and fall back to stock colors,
+    // which looked like the theme had not been applied at all.
     parts.push(`:root{${light}}`);
-  }
-  if (dark) {
-    parts.push(`[data-theme='dark']{${dark}}`);
+  } else {
+    if (light) {
+      parts.push(`:root:not([data-theme='dark']){${light}}`);
+    }
+    if (dark) {
+      parts.push(`[data-theme='dark']{${dark}}`);
+    }
   }
   return parts.join('\n');
 }

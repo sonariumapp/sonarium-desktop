@@ -1,8 +1,4 @@
-import type {
-  NuclearPlugin,
-  NuclearPluginAPI,
-  PluginMetadata,
-} from '@nuclearplayer/plugin-sdk';
+import type { NuclearPlugin, PluginMetadata } from '@nuclearplayer/plugin-sdk';
 
 import type { PluginState } from '../../stores/pluginStore';
 
@@ -69,11 +65,6 @@ export class PluginStateBuilder {
 
   withInstance(instance: NuclearPlugin): PluginStateBuilder {
     this.state.instance = instance;
-    return this;
-  }
-
-  withApi(api: NuclearPluginAPI): PluginStateBuilder {
-    this.state.api = api;
     return this;
   }
 

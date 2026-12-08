@@ -98,9 +98,12 @@ mod tests {
     }
 
     async fn wait_now(tracker: &mut IdleTracker, subsystems: &[&str]) -> IdleResult {
-        timeout(Duration::from_millis(100), tracker.wait(&filter(subsystems)))
-            .await
-            .expect("idle did not return immediately")
+        timeout(
+            Duration::from_millis(100),
+            tracker.wait(&filter(subsystems)),
+        )
+        .await
+        .expect("idle did not return immediately")
     }
 
     async fn is_blocked(tracker: &mut IdleTracker, subsystems: &[&str]) -> bool {
