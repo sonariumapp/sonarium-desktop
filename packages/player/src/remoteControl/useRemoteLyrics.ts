@@ -17,7 +17,7 @@ export const useRemoteLyrics = (): RemoteLyricsResults => {
 
   const { data, isPending, isError } = useQuery({
     queryKey: ['lyrics', currentItem?.id],
-    queryFn: () => fetchJSON<AttributedLyrics[]>('/api/lyrics/current'),
+    queryFn: () => fetchJSON<AttributedLyrics[]>('/api/v1/lyrics/current'),
     staleTime: Infinity,
     retry: false,
     enabled: !isNil(currentItem),

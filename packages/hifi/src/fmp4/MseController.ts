@@ -6,6 +6,8 @@ import { openMseSession, StreamInvalidError } from './openMseSession';
 
 export type MseInitOptions = {
   codec?: string;
+  startPositionSeconds?: number;
+  onStartPositionApplied?: () => void;
   onError?: (error: SoundError) => void;
   onSourceInvalid?: () => void;
 };
@@ -40,7 +42,11 @@ export class MseController {
       }
 
       this.session = session;
-      await session.start(audio);
+      await session.start(
+        audio,
+        options.startPositionSeconds,
+        options.onStartPositionApplied,
+      );
     } catch (error) {
       this.handleSetupFailure(error, options);
     }

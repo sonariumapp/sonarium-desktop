@@ -4,6 +4,7 @@ import { useTranslation } from '@nuclearplayer/i18n';
 import { TrackTable } from '@nuclearplayer/ui';
 
 import { ConnectedTrackTable } from '../../../components/ConnectedTrackTable';
+import { ErrorState } from '../../../components/ErrorState';
 import { useArtistTopTracks } from '../../../queries/artistTopTracks';
 
 type ArtistPopularTracksProps = {
@@ -20,6 +21,7 @@ export const ArtistPopularTracks: FC<ArtistPopularTracksProps> = ({
     data: tracks,
     isLoading,
     isError,
+    refetch,
   } = useArtistTopTracks(providerId, artistId);
 
   if (isLoading) {
@@ -36,9 +38,12 @@ export const ArtistPopularTracks: FC<ArtistPopularTracksProps> = ({
 
   if (isError) {
     return (
-      <div className="text-accent-red p-4">
-        {t('errors.failedToLoadPopularTracks')}
-      </div>
+      <ErrorState
+        message={t('errors.failedToLoadPopularTracks')}
+        onRetry={() => void refetch()}
+        size="sm"
+        data-testid="artist-popular-tracks-error"
+      />
     );
   }
 

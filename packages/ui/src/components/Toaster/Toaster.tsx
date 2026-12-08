@@ -1,4 +1,4 @@
-import { FC } from 'react';
+import { FC, useEffect, useState } from 'react';
 import { Toaster as SonnerToaster } from 'sonner';
 
 type ToasterProps = {
@@ -14,16 +14,40 @@ type ToasterProps = {
   closeButton?: boolean;
 };
 
+const useIsPhone = () => {
+  const [isPhone, setIsPhone] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) {
+      return;
+    }
+    const query = window.matchMedia?.('(max-width: 767px)');
+    if (!query) {
+      return;
+    }
+    const update = () => setIsPhone(query.matches === true);
+    update();
+    query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  }, []);
+
+  return isPhone;
+};
+
 const ToasterImpl: FC<ToasterProps> = ({
   position = 'bottom-right',
   richColors = false,
   expand = false,
   closeButton = false,
 }) => {
+  const isPhone = useIsPhone();
+
   return (
     <SonnerToaster
       style={{ fontFamily: 'inherit', overflowWrap: 'anywhere' }}
-      position={position}
+      position={isPhone ? 'top-center' : position}
+      offset={isPhone ? { top: 76 } : undefined}
+      mobileOffset={isPhone ? { top: 76 } : { bottom: 64 }}
       richColors={richColors}
       expand={expand}
       closeButton={closeButton}
@@ -31,7 +55,7 @@ const ToasterImpl: FC<ToasterProps> = ({
         unstyled: true,
         classNames: {
           toast:
-            'surface-popover backdrop-blur-xl border-border border-(length:--border-width) font-bold shadow-shadow rounded-md text-sm flex items-center gap-2 p-4 w-80 [&:has(button)]:justify-between select-none',
+            'surface-popover border-border border-(length:--border-width) font-bold shadow-shadow rounded-md text-sm flex items-center gap-2 p-4 w-80 [&:has(button)]:justify-between select-none',
           description: 'font-normal',
           actionButton:
             'font-normal border-(length:--border-width) text-sm h-6 px-2 surface-primary border-border rounded-md shrink-0',

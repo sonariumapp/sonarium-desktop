@@ -36,6 +36,7 @@ export * from './types/queue';
 export * from './types/streaming';
 export * from './types/metadata';
 export * from './types/favorites';
+export * from './types/history';
 export * from './types/playback';
 export * from './types/playlists';
 export * from './types/dashboard';
@@ -46,7 +47,6 @@ export * from './types/events';
 export * from './types/shell';
 export * from './types/views';
 export * from './types/windows';
-export * from './types/history';
 export type {
   ProvidersHost,
   ProviderKind,

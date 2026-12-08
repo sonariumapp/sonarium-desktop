@@ -6,7 +6,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
   class="relative z-50"
   data-headlessui-state="open"
   data-open=""
-  id="headlessui-dialog-:r4:"
+  id="headlessui-dialog-:r3:"
   role="dialog"
   tabindex="-1"
 >
@@ -23,7 +23,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
   >
     <div
       animate="[object Object]"
-      class="border-border surface-background shadow-shadow rounded-md border-(length:--border-width) wrap-anywhere backdrop-blur-xl narrow:inset-0 narrow:rounded-none narrow:border-0 fixed inset-8 flex w-auto max-w-none p-0"
+      class="border-border surface-background shadow-shadow rounded-md border-(length:--border-width) wrap-anywhere narrow:inset-0 narrow:rounded-none narrow:border-0 fixed inset-8 flex w-auto max-w-none flex-col p-0 md:flex-row [html[data-android='true']_&]:top-[max(1.75rem,env(safe-area-inset-top))] [html[data-android='true']_&]:bottom-[max(3.25rem,env(safe-area-inset-bottom))]"
       exit="[object Object]"
       initial="[object Object]"
       transition="[object Object]"
@@ -32,11 +32,11 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
         class="contents"
         data-headlessui-state="open"
         data-open=""
-        id="headlessui-dialog-panel-:ra:"
+        id="headlessui-dialog-panel-:r9:"
       >
         <button
           aria-label="Close"
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center absolute top-3 right-3"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11 absolute top-3 right-3 z-20"
           data-headlessui-state=""
           data-testid="dialog-x-close"
           type="button"
@@ -62,252 +62,335 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
             />
           </svg>
         </button>
+        <div
+          class="border-border flex h-14 shrink-0 items-center border-b-(length:--border-width) px-4 pr-16 md:hidden"
+          data-testid="settings-panel-header"
+        >
+          <span
+            class="font-heading text-foreground truncate text-base font-extrabold tracking-tight uppercase"
+          >
+            Settings
+          </span>
+        </div>
         <nav
-          class="border-border flex w-56 shrink-0 flex-col border-r-(length:--border-width)"
+          class="border-border flex max-h-none w-full shrink-0 flex-col border-b-(length:--border-width) md:w-56 md:border-r-(length:--border-width) md:border-b-0"
         >
           <div
             class="relative h-full w-full"
           >
             <div
-              class="scrollbar-hide flex h-full w-full flex-col overflow-auto gap-4 p-4"
+              class="scrollbar-hide flex h-full w-full flex-col overflow-auto gap-2 px-3 py-2 md:gap-4 md:p-4"
               style="scrollbar-width: none;"
             >
               <div
-                class="flex flex-col gap-1"
+                class="flex flex-col gap-1 md:gap-1"
                 data-testid="settings-navigation-section-general"
               >
                 <div
-                  class="font-heading text-foreground px-2 pt-3 pb-1 text-sm font-extrabold tracking-tight uppercase"
+                  class="font-heading text-foreground px-1 pt-1 text-xs font-extrabold tracking-tight uppercase md:px-2 md:pt-3 md:pb-1 md:text-sm max-md:hidden"
                 >
                   Settings
                 </div>
+                <div
+                  class="pb-1 md:flex md:flex-col md:flex-wrap md:gap-1 md:overflow-visible md:pb-0 flex gap-2 overflow-x-auto max-md:pr-1"
+                  style="scrollbar-width: none;"
+                />
               </div>
               <div
-                class="flex flex-col gap-1"
+                class="flex flex-col gap-1 md:gap-1"
                 data-testid="settings-navigation-section-app"
               >
                 <div
-                  class="font-heading text-foreground px-2 pt-3 pb-1 text-sm font-extrabold tracking-tight uppercase"
+                  class="font-heading text-foreground px-1 pt-1 text-xs font-extrabold tracking-tight uppercase md:px-2 md:pt-3 md:pb-1 md:text-sm"
                 >
                   App
                 </div>
-                <button
-                  class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 h-10 px-4 py-2 justify-start gap-2"
-                  data-headlessui-state=""
-                  data-testid="settings-navigation-item-shortcuts"
-                  type="button"
+                <div
+                  class="pb-1 md:flex md:flex-col md:flex-wrap md:gap-1 md:overflow-visible md:pb-0 grid grid-cols-5 gap-1"
+                  style="scrollbar-width: none;"
                 >
-                  <span>
-                    <svg
-                      aria-hidden="true"
-                      class="lucide lucide-keyboard"
-                      fill="none"
-                      height="24"
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      viewBox="0 0 24 24"
-                      width="24"
-                      xmlns="http://www.w3.org/2000/svg"
+                  <button
+                    class="inline-flex cursor-pointer items-center rounded-md transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 h-11 shrink-0 md:h-10 md:w-full md:justify-start min-h-[50px] w-full flex-col justify-center gap-1 px-1 py-1.5 text-center text-[10px] leading-tight font-semibold whitespace-normal md:min-h-0 md:flex-row md:gap-2 md:px-4 md:py-2 md:text-sm md:font-normal md:whitespace-nowrap"
+                    data-headlessui-state=""
+                    data-testid="settings-navigation-item-shortcuts"
+                    type="button"
+                  >
+                    <span
+                      class="flex shrink-0 items-center justify-center [&>svg]:size-4 border-border size-8 rounded-md border-(length:--border-width) md:size-7 text-muted-foreground"
                     >
-                      <path
-                        d="M10 8h.01"
-                      />
-                      <path
-                        d="M12 12h.01"
-                      />
-                      <path
-                        d="M14 8h.01"
-                      />
-                      <path
-                        d="M16 12h.01"
-                      />
-                      <path
-                        d="M18 8h.01"
-                      />
-                      <path
-                        d="M6 8h.01"
-                      />
-                      <path
-                        d="M7 16h10"
-                      />
-                      <path
-                        d="M8 12h.01"
-                      />
-                      <rect
-                        height="16"
-                        rx="2"
-                        width="20"
-                        x="2"
-                        y="4"
-                      />
-                    </svg>
-                  </span>
-                  Key Shortcuts
-                </button>
-                <button
-                  class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-10 px-4 py-2 justify-start gap-2"
-                  data-headlessui-state=""
-                  data-testid="settings-navigation-item-app-plugins"
-                  type="button"
-                >
-                  <span>
-                    <svg
-                      aria-hidden="true"
-                      class="lucide lucide-blocks"
-                      fill="none"
-                      height="24"
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      viewBox="0 0 24 24"
-                      width="24"
-                      xmlns="http://www.w3.org/2000/svg"
+                      <svg
+                        aria-hidden="true"
+                        class="lucide lucide-keyboard"
+                        fill="none"
+                        height="24"
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        viewBox="0 0 24 24"
+                        width="24"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <path
+                          d="M10 8h.01"
+                        />
+                        <path
+                          d="M12 12h.01"
+                        />
+                        <path
+                          d="M14 8h.01"
+                        />
+                        <path
+                          d="M16 12h.01"
+                        />
+                        <path
+                          d="M18 8h.01"
+                        />
+                        <path
+                          d="M6 8h.01"
+                        />
+                        <path
+                          d="M7 16h10"
+                        />
+                        <path
+                          d="M8 12h.01"
+                        />
+                        <rect
+                          height="16"
+                          rx="2"
+                          width="20"
+                          x="2"
+                          y="4"
+                        />
+                      </svg>
+                    </span>
+                    <span
+                      class="min-w-0 text-muted-foreground"
                     >
-                      <path
-                        d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"
-                      />
-                      <rect
-                        height="8"
-                        rx="1"
-                        width="8"
-                        x="14"
-                        y="2"
-                      />
-                    </svg>
-                  </span>
-                  Plugins
-                </button>
-                <button
-                  class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 h-10 px-4 py-2 justify-start gap-2"
-                  data-headlessui-state=""
-                  data-testid="settings-navigation-item-themes"
-                  type="button"
-                >
-                  <span>
-                    <svg
-                      aria-hidden="true"
-                      class="lucide lucide-palette"
-                      fill="none"
-                      height="24"
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      viewBox="0 0 24 24"
-                      width="24"
-                      xmlns="http://www.w3.org/2000/svg"
+                      Key Shortcuts
+                    </span>
+                  </button>
+                  <button
+                    aria-current="page"
+                    class="inline-flex cursor-pointer items-center rounded-md transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 h-11 shrink-0 md:h-10 md:w-full md:justify-start min-h-[50px] w-full flex-col justify-center gap-1 px-1 py-1.5 text-center text-[10px] leading-tight font-semibold whitespace-normal md:min-h-0 md:flex-row md:gap-2 md:px-4 md:py-2 md:text-sm md:font-normal md:whitespace-nowrap"
+                    data-headlessui-state=""
+                    data-testid="settings-navigation-item-app-plugins"
+                    type="button"
+                  >
+                    <span
+                      class="flex shrink-0 items-center justify-center [&>svg]:size-4 border-border size-8 rounded-md border-(length:--border-width) md:size-7 surface-primary"
                     >
-                      <path
-                        d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"
-                      />
-                      <circle
-                        cx="13.5"
-                        cy="6.5"
-                        fill="currentColor"
-                        r=".5"
-                      />
-                      <circle
-                        cx="17.5"
-                        cy="10.5"
-                        fill="currentColor"
-                        r=".5"
-                      />
-                      <circle
-                        cx="6.5"
-                        cy="12.5"
-                        fill="currentColor"
-                        r=".5"
-                      />
-                      <circle
-                        cx="8.5"
-                        cy="7.5"
-                        fill="currentColor"
-                        r=".5"
-                      />
-                    </svg>
-                  </span>
-                  Themes
-                </button>
-                <button
-                  class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 h-10 px-4 py-2 justify-start gap-2"
-                  data-headlessui-state=""
-                  data-testid="settings-navigation-item-logs"
-                  type="button"
-                >
-                  <span>
-                    <svg
-                      aria-hidden="true"
-                      class="lucide lucide-scroll-text"
-                      fill="none"
-                      height="24"
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      viewBox="0 0 24 24"
-                      width="24"
-                      xmlns="http://www.w3.org/2000/svg"
+                      <svg
+                        aria-hidden="true"
+                        class="lucide lucide-blocks"
+                        fill="none"
+                        height="24"
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        viewBox="0 0 24 24"
+                        width="24"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <path
+                          d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"
+                        />
+                        <rect
+                          height="8"
+                          rx="1"
+                          width="8"
+                          x="14"
+                          y="2"
+                        />
+                      </svg>
+                    </span>
+                    <span
+                      class="min-w-0 text-foreground font-bold"
                     >
-                      <path
-                        d="M15 12h-5"
-                      />
-                      <path
-                        d="M15 8h-5"
-                      />
-                      <path
-                        d="M19 17V5a2 2 0 0 0-2-2H4"
-                      />
-                      <path
-                        d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"
-                      />
-                    </svg>
-                  </span>
-                  Logs
-                </button>
-                <button
-                  class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 h-10 px-4 py-2 justify-start gap-2"
-                  data-headlessui-state=""
-                  data-testid="settings-navigation-item-whats-new"
-                  type="button"
-                >
-                  <span>
-                    <svg
-                      aria-hidden="true"
-                      class="lucide lucide-sparkles"
-                      fill="none"
-                      height="24"
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      viewBox="0 0 24 24"
-                      width="24"
-                      xmlns="http://www.w3.org/2000/svg"
+                      Plugins
+                    </span>
+                  </button>
+                  <button
+                    class="inline-flex cursor-pointer items-center rounded-md transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 h-11 shrink-0 md:h-10 md:w-full md:justify-start min-h-[50px] w-full flex-col justify-center gap-1 px-1 py-1.5 text-center text-[10px] leading-tight font-semibold whitespace-normal md:min-h-0 md:flex-row md:gap-2 md:px-4 md:py-2 md:text-sm md:font-normal md:whitespace-nowrap"
+                    data-headlessui-state=""
+                    data-testid="settings-navigation-item-themes"
+                    type="button"
+                  >
+                    <span
+                      class="flex shrink-0 items-center justify-center [&>svg]:size-4 border-border size-8 rounded-md border-(length:--border-width) md:size-7 text-muted-foreground"
                     >
-                      <path
-                        d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
-                      />
-                      <path
-                        d="M20 2v4"
-                      />
-                      <path
-                        d="M22 4h-4"
-                      />
-                      <circle
-                        cx="4"
-                        cy="20"
-                        r="2"
-                      />
-                    </svg>
-                  </span>
-                  What's New
-                </button>
+                      <svg
+                        aria-hidden="true"
+                        class="lucide lucide-palette"
+                        fill="none"
+                        height="24"
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        viewBox="0 0 24 24"
+                        width="24"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <path
+                          d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"
+                        />
+                        <circle
+                          cx="13.5"
+                          cy="6.5"
+                          fill="currentColor"
+                          r=".5"
+                        />
+                        <circle
+                          cx="17.5"
+                          cy="10.5"
+                          fill="currentColor"
+                          r=".5"
+                        />
+                        <circle
+                          cx="6.5"
+                          cy="12.5"
+                          fill="currentColor"
+                          r=".5"
+                        />
+                        <circle
+                          cx="8.5"
+                          cy="7.5"
+                          fill="currentColor"
+                          r=".5"
+                        />
+                      </svg>
+                    </span>
+                    <span
+                      class="min-w-0 text-muted-foreground"
+                    >
+                      Themes
+                    </span>
+                  </button>
+                  <button
+                    class="inline-flex cursor-pointer items-center rounded-md transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 h-11 shrink-0 md:h-10 md:w-full md:justify-start min-h-[50px] w-full flex-col justify-center gap-1 px-1 py-1.5 text-center text-[10px] leading-tight font-semibold whitespace-normal md:min-h-0 md:flex-row md:gap-2 md:px-4 md:py-2 md:text-sm md:font-normal md:whitespace-nowrap"
+                    data-headlessui-state=""
+                    data-testid="settings-navigation-item-logs"
+                    type="button"
+                  >
+                    <span
+                      class="flex shrink-0 items-center justify-center [&>svg]:size-4 border-border size-8 rounded-md border-(length:--border-width) md:size-7 text-muted-foreground"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        class="lucide lucide-scroll-text"
+                        fill="none"
+                        height="24"
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        viewBox="0 0 24 24"
+                        width="24"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <path
+                          d="M15 12h-5"
+                        />
+                        <path
+                          d="M15 8h-5"
+                        />
+                        <path
+                          d="M19 17V5a2 2 0 0 0-2-2H4"
+                        />
+                        <path
+                          d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"
+                        />
+                      </svg>
+                    </span>
+                    <span
+                      class="min-w-0 text-muted-foreground"
+                    >
+                      Logs
+                    </span>
+                  </button>
+                  <button
+                    class="inline-flex cursor-pointer items-center rounded-md transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 h-11 shrink-0 md:h-10 md:w-full md:justify-start min-h-[50px] w-full flex-col justify-center gap-1 px-1 py-1.5 text-center text-[10px] leading-tight font-semibold whitespace-normal md:min-h-0 md:flex-row md:gap-2 md:px-4 md:py-2 md:text-sm md:font-normal md:whitespace-nowrap"
+                    data-headlessui-state=""
+                    data-testid="settings-navigation-item-library-health"
+                    type="button"
+                  >
+                    <span
+                      class="flex shrink-0 items-center justify-center [&>svg]:size-4 border-border size-8 rounded-md border-(length:--border-width) md:size-7 text-muted-foreground"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        class="lucide lucide-activity"
+                        fill="none"
+                        height="24"
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        viewBox="0 0 24 24"
+                        width="24"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <path
+                          d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+                        />
+                      </svg>
+                    </span>
+                    <span
+                      class="min-w-0 text-muted-foreground"
+                    >
+                      Library health
+                    </span>
+                  </button>
+                  <button
+                    class="inline-flex cursor-pointer items-center rounded-md transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 h-11 shrink-0 md:h-10 md:w-full md:justify-start min-h-[50px] w-full flex-col justify-center gap-1 px-1 py-1.5 text-center text-[10px] leading-tight font-semibold whitespace-normal md:min-h-0 md:flex-row md:gap-2 md:px-4 md:py-2 md:text-sm md:font-normal md:whitespace-nowrap"
+                    data-headlessui-state=""
+                    data-testid="settings-navigation-item-whats-new"
+                    type="button"
+                  >
+                    <span
+                      class="flex shrink-0 items-center justify-center [&>svg]:size-4 border-border size-8 rounded-md border-(length:--border-width) md:size-7 text-muted-foreground"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        class="lucide lucide-sparkles"
+                        fill="none"
+                        height="24"
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        viewBox="0 0 24 24"
+                        width="24"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <path
+                          d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+                        />
+                        <path
+                          d="M20 2v4"
+                        />
+                        <path
+                          d="M22 4h-4"
+                        />
+                        <circle
+                          cx="4"
+                          cy="20"
+                          r="2"
+                        />
+                      </svg>
+                    </span>
+                    <span
+                      class="min-w-0 text-muted-foreground"
+                    >
+                      What's New
+                    </span>
+                  </button>
+                </div>
               </div>
               <div
-                class="mt-auto"
+                class="mt-auto hidden md:block"
               >
                 <div
                   class="flex flex-col items-center gap-2"
@@ -317,7 +400,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                   >
                     <div>
                       <button
-                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
                         data-headlessui-state=""
                         type="button"
                       >
@@ -339,7 +422,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                     </div>
                     <div>
                       <button
-                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
                         data-headlessui-state=""
                         type="button"
                       >
@@ -361,7 +444,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                     </div>
                     <div>
                       <button
-                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
                         data-headlessui-state=""
                         type="button"
                       >
@@ -383,7 +466,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                     </div>
                     <div>
                       <button
-                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
                         data-headlessui-state=""
                         type="button"
                       >
@@ -422,10 +505,10 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
           class="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
           <div
-            class="surface-background relative flex h-full min-h-0 w-full flex-1 flex-col items-start justify-start px-6 pt-6"
+            class="surface-background relative flex h-full min-h-0 w-full flex-1 flex-col items-start justify-start px-3 pt-3 md:px-6 md:pt-6"
           >
             <h1
-              class="mb-6 flex w-full flex-0 flex-row text-center text-3xl font-bold"
+              class="mb-3 flex w-full flex-0 flex-row text-center text-xl font-bold md:mb-6 md:text-3xl"
               data-testid="title"
             >
               Plugins
@@ -438,20 +521,20 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                 style="scrollbar-width: none;"
               >
                 <div
-                  class="max-h-full w-full gap-2 flex flex-1 flex-col overflow-hidden"
+                  class="max-h-full w-full gap-2 flex min-h-0 flex-1 flex-col overflow-hidden"
                 >
                   <div
                     aria-orientation="horizontal"
                     class="flex w-full items-center gap-2"
-                    id="tabs-:rb:-list"
+                    id="tabs-:ra:-list"
                     role="tablist"
                   >
                     <button
-                      aria-controls="headlessui-tabs-panel-:rg:"
+                      aria-controls="headlessui-tabs-panel-:rf:"
                       aria-selected="false"
-                      class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 h-10 px-4 py-2"
+                      class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 h-10 px-4 py-2 max-md:h-11"
                       data-headlessui-state=""
-                      id="headlessui-tabs-tab-:rc:"
+                      id="headlessui-tabs-tab-:rb:"
                       role="tab"
                       tabindex="-1"
                       type="button"
@@ -459,13 +542,13 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                       Installed
                     </button>
                     <button
-                      aria-controls="headlessui-tabs-panel-:ri:"
+                      aria-controls="headlessui-tabs-panel-:rh:"
                       aria-selected="true"
-                      class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-10 px-4 py-2"
+                      class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-10 px-4 py-2 max-md:h-11"
                       data-headlessui-state="hover"
                       data-hover=""
                       data-selected=""
-                      id="headlessui-tabs-tab-:re:"
+                      id="headlessui-tabs-tab-:rd:"
                       role="tab"
                       tabindex="0"
                       type="button"
@@ -474,23 +557,23 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                     </button>
                   </div>
                   <div
-                    class="mt-2 flex flex-col flex-1 overflow-hidden"
-                    id="tabs-:rb:-panels"
+                    class="mt-2 flex flex-col min-h-0 flex-1 overflow-hidden"
+                    id="tabs-:ra:-panels"
                   >
                     <span
                       aria-hidden="true"
-                      aria-labelledby="headlessui-tabs-tab-:rc:"
-                      id="headlessui-tabs-panel-:rg:"
+                      aria-labelledby="headlessui-tabs-tab-:rb:"
+                      id="headlessui-tabs-panel-:rf:"
                       role="tabpanel"
                       style="position: fixed; top: 1px; left: 1px; width: 1px; height: 0px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
                       tabindex="-1"
                     />
                     <div
-                      aria-labelledby="headlessui-tabs-tab-:re:"
-                      class="relative outline-none flex flex-1 overflow-hidden"
+                      aria-labelledby="headlessui-tabs-tab-:rd:"
+                      class="relative outline-none flex min-h-0 flex-1 flex-col overflow-hidden"
                       data-headlessui-state="selected"
                       data-selected=""
-                      id="headlessui-tabs-panel-:ri:"
+                      id="headlessui-tabs-panel-:rh:"
                       role="tabpanel"
                       tabindex="0"
                     >
@@ -502,7 +585,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                           style="scrollbar-width: none;"
                         >
                           <div
-                            class="flex flex-1 flex-col gap-4 overflow-hidden"
+                            class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden"
                           >
                             <div
                               class="flex flex-col gap-3"
@@ -513,7 +596,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                                 <input
                                   class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-10 rounded-md border-(length:--border-width)"
                                   data-headlessui-state=""
-                                  id="input-:rk:"
+                                  id="input-:rj:"
                                   placeholder="Search plugins..."
                                   type="text"
                                   value=""
@@ -527,7 +610,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                               >
                                 <button
                                   aria-checked="true"
-                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors bg-foreground text-background"
+                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors max-md:min-h-11 bg-foreground text-background"
                                   role="radio"
                                   type="button"
                                 >
@@ -535,7 +618,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                                 </button>
                                 <button
                                   aria-checked="false"
-                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors text-foreground hover:bg-foreground/10 bg-transparent"
+                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors max-md:min-h-11 text-foreground hover:bg-foreground/10 bg-transparent"
                                   role="radio"
                                   type="button"
                                 >
@@ -543,7 +626,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                                 </button>
                                 <button
                                   aria-checked="false"
-                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors text-foreground hover:bg-foreground/10 bg-transparent"
+                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors max-md:min-h-11 text-foreground hover:bg-foreground/10 bg-transparent"
                                   role="radio"
                                   type="button"
                                 >
@@ -551,7 +634,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                                 </button>
                                 <button
                                   aria-checked="false"
-                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors text-foreground hover:bg-foreground/10 bg-transparent"
+                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors max-md:min-h-11 text-foreground hover:bg-foreground/10 bg-transparent"
                                   role="radio"
                                   type="button"
                                 >
@@ -559,7 +642,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                                 </button>
                                 <button
                                   aria-checked="false"
-                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors text-foreground hover:bg-foreground/10 bg-transparent"
+                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors max-md:min-h-11 text-foreground hover:bg-foreground/10 bg-transparent"
                                   role="radio"
                                   type="button"
                                 >
@@ -567,7 +650,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                                 </button>
                                 <button
                                   aria-checked="false"
-                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors text-foreground hover:bg-foreground/10 bg-transparent"
+                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors max-md:min-h-11 text-foreground hover:bg-foreground/10 bg-transparent"
                                   role="radio"
                                   type="button"
                                 >
@@ -575,7 +658,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                                 </button>
                                 <button
                                   aria-checked="false"
-                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors text-foreground hover:bg-foreground/10 bg-transparent"
+                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors max-md:min-h-11 text-foreground hover:bg-foreground/10 bg-transparent"
                                   role="radio"
                                   type="button"
                                 >
@@ -583,7 +666,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                                 </button>
                                 <button
                                   aria-checked="false"
-                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors text-foreground hover:bg-foreground/10 bg-transparent"
+                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors max-md:min-h-11 text-foreground hover:bg-foreground/10 bg-transparent"
                                   role="radio"
                                   type="button"
                                 >
@@ -591,7 +674,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                                 </button>
                                 <button
                                   aria-checked="false"
-                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors text-foreground hover:bg-foreground/10 bg-transparent"
+                                  class="border-border inline-flex cursor-pointer items-center justify-center rounded-full border-(length:--border-width) px-3 py-1 text-sm font-medium transition-colors max-md:min-h-11 text-foreground hover:bg-foreground/10 bg-transparent"
                                   role="radio"
                                   type="button"
                                 >
@@ -600,7 +683,7 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                               </div>
                             </div>
                             <div
-                              class="relative h-full w-full flex-1 overflow-hidden"
+                              class="relative h-full w-full min-h-0 flex-1 overflow-hidden"
                             >
                               <div
                                 class="scrollbar-hide flex h-full w-full flex-col overflow-auto"
@@ -610,56 +693,74 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                                   class="flex flex-col gap-3 px-2 py-2"
                                 >
                                   <div
-                                    class="border-border flex h-full w-full rounded-md border-(length:--border-width) p-4 surface-muted shadow-shadow flex-row items-center justify-between gap-4"
+                                    class="border-border flex h-full w-full rounded-md border-(length:--border-width) p-4 surface-muted shadow-shadow flex-row flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-4"
                                     data-testid="plugin-store-item"
                                   >
                                     <div
-                                      class="flex min-w-0 flex-1 flex-col gap-1"
+                                      class="flex min-w-0 flex-1 items-start gap-3"
                                     >
                                       <div
-                                        class="flex items-center gap-2"
+                                        class="border-border flex rounded-md border-(length:--border-width) surface-muted shadow-shadow h-12 w-12 shrink-0 items-center justify-center overflow-hidden p-0"
+                                        data-testid="plugin-store-item-icon"
                                       >
-                                        <h3
-                                          class="text-foreground inline-flex flex-row items-baseline gap-2 text-lg leading-tight font-bold select-none"
-                                        >
-                                          <span
-                                            data-testid="plugin-store-item-name"
-                                          >
-                                            YouTube Music
-                                          </span>
-                                          <p
-                                            class="text-muted-foreground text-sm font-normal select-none"
-                                          >
-                                            <span
-                                              class="mr-1 opacity-60"
-                                            >
-                                              by
-                                            </span>
-                                            <span
-                                              data-testid="plugin-store-item-author"
-                                            >
-                                              nukeop
-                                            </span>
-                                          </p>
-                                        </h3>
-                                        <span
-                                          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
-                                        >
-                                          streaming
-                                        </span>
+                                        <img
+                                          alt="YouTube Music icon"
+                                          class="h-full w-full object-contain"
+                                          decoding="async"
+                                          draggable="false"
+                                          loading="lazy"
+                                          src="https://example.com/registry-youtube-icon.png"
+                                        />
                                       </div>
-                                      <p
-                                        class="text-muted-foreground line-clamp-2 text-sm"
-                                        data-testid="plugin-store-item-description"
+                                      <div
+                                        class="flex min-w-0 flex-1 flex-col gap-1"
                                       >
-                                        Stream music from YouTube
-                                      </p>
+                                        <div
+                                          class="flex flex-wrap items-center gap-2"
+                                        >
+                                          <h3
+                                            class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
+                                          >
+                                            <span
+                                              class="min-w-0 break-words"
+                                              data-testid="plugin-store-item-name"
+                                            >
+                                              YouTube Music
+                                            </span>
+                                            <p
+                                              class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
+                                            >
+                                              <span
+                                                class="mr-1 opacity-60"
+                                              >
+                                                by
+                                              </span>
+                                              <span
+                                                data-testid="plugin-store-item-author"
+                                              >
+                                                nukeop
+                                              </span>
+                                            </p>
+                                          </h3>
+                                          <span
+                                            class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
+                                          >
+                                            streaming
+                                          </span>
+                                        </div>
+                                        <p
+                                          class="text-muted-foreground line-clamp-2 text-sm"
+                                          data-testid="plugin-store-item-description"
+                                        >
+                                          Stream music from YouTube
+                                        </p>
+                                      </div>
                                     </div>
                                     <div
                                       class="shrink-0"
                                     >
                                       <button
-                                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-10 px-4 py-2 w-28"
+                                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-10 px-4 py-2 max-md:h-11 w-28"
                                         data-headlessui-state=""
                                         type="button"
                                       >
@@ -695,56 +796,73 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                                     </div>
                                   </div>
                                   <div
-                                    class="border-border flex h-full w-full rounded-md border-(length:--border-width) p-4 surface-muted shadow-shadow flex-row items-center justify-between gap-4"
+                                    class="border-border flex h-full w-full rounded-md border-(length:--border-width) p-4 surface-muted shadow-shadow flex-row flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-4"
                                     data-testid="plugin-store-item"
                                   >
                                     <div
-                                      class="flex min-w-0 flex-1 flex-col gap-1"
+                                      class="flex min-w-0 flex-1 items-start gap-3"
                                     >
                                       <div
-                                        class="flex items-center gap-2"
+                                        class="border-border flex rounded-md border-(length:--border-width) surface-muted shadow-shadow h-12 w-12 shrink-0 items-center justify-center overflow-hidden p-0"
+                                        data-testid="plugin-store-item-icon"
                                       >
-                                        <h3
-                                          class="text-foreground inline-flex flex-row items-baseline gap-2 text-lg leading-tight font-bold select-none"
-                                        >
-                                          <span
-                                            data-testid="plugin-store-item-name"
-                                          >
-                                            Last.fm Scrobbler
-                                          </span>
-                                          <p
-                                            class="text-muted-foreground text-sm font-normal select-none"
-                                          >
-                                            <span
-                                              class="mr-1 opacity-60"
-                                            >
-                                              by
-                                            </span>
-                                            <span
-                                              data-testid="plugin-store-item-author"
-                                            >
-                                              nukeop
-                                            </span>
-                                          </p>
-                                        </h3>
                                         <span
-                                          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
+                                          aria-hidden="true"
+                                          class="font-heading text-foreground text-lg leading-none font-extrabold tracking-tight select-none"
+                                          data-testid="plugin-icon-monogram"
                                         >
-                                          scrobbling
+                                          LF
                                         </span>
                                       </div>
-                                      <p
-                                        class="text-muted-foreground line-clamp-2 text-sm"
-                                        data-testid="plugin-store-item-description"
+                                      <div
+                                        class="flex min-w-0 flex-1 flex-col gap-1"
                                       >
-                                        Scrobble your listening history to Last.fm
-                                      </p>
+                                        <div
+                                          class="flex flex-wrap items-center gap-2"
+                                        >
+                                          <h3
+                                            class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
+                                          >
+                                            <span
+                                              class="min-w-0 break-words"
+                                              data-testid="plugin-store-item-name"
+                                            >
+                                              Last.fm Scrobbler
+                                            </span>
+                                            <p
+                                              class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
+                                            >
+                                              <span
+                                                class="mr-1 opacity-60"
+                                              >
+                                                by
+                                              </span>
+                                              <span
+                                                data-testid="plugin-store-item-author"
+                                              >
+                                                nukeop
+                                              </span>
+                                            </p>
+                                          </h3>
+                                          <span
+                                            class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
+                                          >
+                                            scrobbling
+                                          </span>
+                                        </div>
+                                        <p
+                                          class="text-muted-foreground line-clamp-2 text-sm"
+                                          data-testid="plugin-store-item-description"
+                                        >
+                                          Scrobble your listening history to Last.fm
+                                        </p>
+                                      </div>
                                     </div>
                                     <div
                                       class="shrink-0"
                                     >
                                       <button
-                                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-10 px-4 py-2 w-28"
+                                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-10 px-4 py-2 max-md:h-11 w-28"
                                         data-headlessui-state=""
                                         type="button"
                                       >
@@ -780,56 +898,73 @@ exports[`Plugin Store > (Snapshot) renders the plugin store with plugins from th
                                     </div>
                                   </div>
                                   <div
-                                    class="border-border flex h-full w-full rounded-md border-(length:--border-width) p-4 surface-muted shadow-shadow flex-row items-center justify-between gap-4"
+                                    class="border-border flex h-full w-full rounded-md border-(length:--border-width) p-4 surface-muted shadow-shadow flex-row flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-4"
                                     data-testid="plugin-store-item"
                                   >
                                     <div
-                                      class="flex min-w-0 flex-1 flex-col gap-1"
+                                      class="flex min-w-0 flex-1 items-start gap-3"
                                     >
                                       <div
-                                        class="flex items-center gap-2"
+                                        class="border-border flex rounded-md border-(length:--border-width) surface-muted shadow-shadow h-12 w-12 shrink-0 items-center justify-center overflow-hidden p-0"
+                                        data-testid="plugin-store-item-icon"
                                       >
-                                        <h3
-                                          class="text-foreground inline-flex flex-row items-baseline gap-2 text-lg leading-tight font-bold select-none"
-                                        >
-                                          <span
-                                            data-testid="plugin-store-item-name"
-                                          >
-                                            MusicBrainz Metadata
-                                          </span>
-                                          <p
-                                            class="text-muted-foreground text-sm font-normal select-none"
-                                          >
-                                            <span
-                                              class="mr-1 opacity-60"
-                                            >
-                                              by
-                                            </span>
-                                            <span
-                                              data-testid="plugin-store-item-author"
-                                            >
-                                              nukeop
-                                            </span>
-                                          </p>
-                                        </h3>
                                         <span
-                                          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
+                                          aria-hidden="true"
+                                          class="font-heading text-foreground text-lg leading-none font-extrabold tracking-tight select-none"
+                                          data-testid="plugin-icon-monogram"
                                         >
-                                          metadata
+                                          MM
                                         </span>
                                       </div>
-                                      <p
-                                        class="text-muted-foreground line-clamp-2 text-sm"
-                                        data-testid="plugin-store-item-description"
+                                      <div
+                                        class="flex min-w-0 flex-1 flex-col gap-1"
                                       >
-                                        Fetch metadata from MusicBrainz database
-                                      </p>
+                                        <div
+                                          class="flex flex-wrap items-center gap-2"
+                                        >
+                                          <h3
+                                            class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
+                                          >
+                                            <span
+                                              class="min-w-0 break-words"
+                                              data-testid="plugin-store-item-name"
+                                            >
+                                              MusicBrainz Metadata
+                                            </span>
+                                            <p
+                                              class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
+                                            >
+                                              <span
+                                                class="mr-1 opacity-60"
+                                              >
+                                                by
+                                              </span>
+                                              <span
+                                                data-testid="plugin-store-item-author"
+                                              >
+                                                nukeop
+                                              </span>
+                                            </p>
+                                          </h3>
+                                          <span
+                                            class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
+                                          >
+                                            metadata
+                                          </span>
+                                        </div>
+                                        <p
+                                          class="text-muted-foreground line-clamp-2 text-sm"
+                                          data-testid="plugin-store-item-description"
+                                        >
+                                          Fetch metadata from MusicBrainz database
+                                        </p>
+                                      </div>
                                     </div>
                                     <div
                                       class="shrink-0"
                                     >
                                       <button
-                                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-10 px-4 py-2 w-28"
+                                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-10 px-4 py-2 max-md:h-11 w-28"
                                         data-headlessui-state=""
                                         type="button"
                                       >

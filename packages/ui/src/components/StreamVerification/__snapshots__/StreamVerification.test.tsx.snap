@@ -33,7 +33,7 @@ exports[`StreamVerification > (Snapshot) renders loading status 1`] = `
       >
         <button
           aria-label="How stream verification works"
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
           data-headlessui-state=""
           type="button"
         >
@@ -108,7 +108,7 @@ exports[`StreamVerification > (Snapshot) renders the explanation 1`] = `
           >
             <button
               aria-label="How stream verification works"
-              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
               data-headlessui-state="hover"
               data-hover=""
               type="button"
@@ -150,7 +150,7 @@ exports[`StreamVerification > (Snapshot) renders the explanation 1`] = `
         </div>
       </div>
       <button
-        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-8 px-2 text-sm"
+        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-8 px-2 text-sm max-md:h-11"
         data-headlessui-state=""
         type="button"
       >
@@ -173,7 +173,7 @@ exports[`StreamVerification > (Snapshot) renders the explanation 1`] = `
       />
       <div
         animate="[object Object]"
-        class="surface-popover border-border rounded-md border-(length:--border-width) leading-5 backdrop-blur-xl flex w-72 flex-col items-start gap-2 p-4 select-text"
+        class="surface-popover border-border rounded-md border-(length:--border-width) leading-5 flex w-72 flex-col items-start gap-2 p-4 select-text"
         data-anchor="top end"
         data-floating-ui-focusable=""
         data-headlessui-state="open"
@@ -189,7 +189,7 @@ exports[`StreamVerification > (Snapshot) renders the explanation 1`] = `
           Explanation of stream verification
         </p>
         <button
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-8 px-2 text-sm gap-1"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-8 px-2 text-sm max-md:h-11 gap-1"
           data-headlessui-state=""
           type="button"
         >
@@ -259,7 +259,7 @@ exports[`StreamVerification > (Snapshot) renders unverified status 1`] = `
       >
         <button
           aria-label="How stream verification works"
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
           data-headlessui-state=""
           type="button"
         >
@@ -293,7 +293,7 @@ exports[`StreamVerification > (Snapshot) renders unverified status 1`] = `
     </div>
   </div>
   <button
-    class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-8 px-2 text-sm"
+    class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-8 px-2 text-sm max-md:h-11"
     data-headlessui-state=""
     type="button"
   >
@@ -330,7 +330,7 @@ exports[`StreamVerification > (Snapshot) renders verified status 1`] = `
       >
         <button
           aria-label="How stream verification works"
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
           data-headlessui-state=""
           type="button"
         >
@@ -364,7 +364,7 @@ exports[`StreamVerification > (Snapshot) renders verified status 1`] = `
     </div>
   </div>
   <button
-    class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-8 px-2 text-sm"
+    class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-8 px-2 text-sm max-md:h-11"
     data-headlessui-state=""
     type="button"
   >
@@ -401,7 +401,7 @@ exports[`StreamVerification > (Snapshot) renders verifiedByUser status 1`] = `
       >
         <button
           aria-label="How stream verification works"
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
           data-headlessui-state=""
           type="button"
         >
@@ -435,7 +435,7 @@ exports[`StreamVerification > (Snapshot) renders verifiedByUser status 1`] = `
     </div>
   </div>
   <button
-    class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-8 px-2 text-sm"
+    class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-8 px-2 text-sm max-md:h-11"
     data-headlessui-state=""
     type="button"
   >
@@ -472,7 +472,7 @@ exports[`StreamVerification > (Snapshot) renders weaklyVerified status 1`] = `
       >
         <button
           aria-label="How stream verification works"
-          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center"
+          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-8 justify-center max-md:size-11"
           data-headlessui-state=""
           type="button"
         >
@@ -506,7 +506,7 @@ exports[`StreamVerification > (Snapshot) renders weaklyVerified status 1`] = `
     </div>
   </div>
   <button
-    class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-8 px-2 text-sm"
+    class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-8 px-2 text-sm max-md:h-11"
     data-headlessui-state=""
     type="button"
   >

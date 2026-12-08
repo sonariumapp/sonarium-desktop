@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import type { Track } from '@nuclearplayer/model';
 
+import { playbackManager } from '../services/playback';
 import { useQueueStore } from '../stores/queue/queueStore';
 
 export const useQueueActions = () => {
@@ -44,6 +45,7 @@ export const useQueueActions = () => {
     (track: Track) => {
       clearQueue();
       addToQueue([track]);
+      playbackManager.play();
     },
     [clearQueue, addToQueue],
   );

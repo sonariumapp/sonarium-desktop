@@ -1,6 +1,7 @@
 import {
   FolderInputIcon,
   FolderOutputIcon,
+  ListMusic,
   PlusIcon,
   ShareIcon,
   Trash2Icon,
@@ -32,7 +33,7 @@ export const PlaylistCardMenuItems: FC<PlaylistCardMenuItemsProps> = ({
   onRemoveFromFolder,
 }) => {
   const { t } = useTranslation('playlists');
-  const { exportAsJson } = usePlaylistExport(playlistId);
+  const { exportAsJson, exportAsM3u8 } = usePlaylistExport(playlistId);
 
   return (
     <>
@@ -49,6 +50,13 @@ export const PlaylistCardMenuItems: FC<PlaylistCardMenuItemsProps> = ({
         data-testid="export-json-action"
       >
         {t('exportJson')}
+      </Popover.Item>
+      <Popover.Item
+        icon={<ListMusic size={16} />}
+        onClick={exportAsM3u8}
+        data-testid="export-m3u8-action"
+      >
+        {t('exportM3u8')}
       </Popover.Item>
       {canMoveToFolder && (
         <Popover.Item

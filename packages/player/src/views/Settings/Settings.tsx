@@ -1,8 +1,9 @@
 import { Fragment } from 'react';
 
 import { useTranslation } from '@nuclearplayer/i18n';
-import { ScrollableArea, ViewShell } from '@nuclearplayer/ui';
+import { Button, ScrollableArea, ViewShell } from '@nuclearplayer/ui';
 
+import { useDownloadStore } from '../../stores/downloadStore';
 import { SettingsSection } from './SettingsSection';
 import { useSettingsGroups } from './useSettingsGroups';
 import { useSettingsScrollSpy } from './useSettingsScrollSpy';
@@ -11,18 +12,20 @@ export const Settings = () => {
   const { t } = useTranslation('preferences');
   const groups = useSettingsGroups();
   const { viewportRef, registerSection } = useSettingsScrollSpy();
+  const downloadedCount = useDownloadStore((s) => Object.keys(s.items).length);
+  const clearAllDownloads = useDownloadStore((s) => s.clearAllDownloads);
 
   return (
-    <ViewShell title={t('general.title')}>
-      <div className="flex w-full flex-col items-center justify-center overflow-hidden">
+    <ViewShell title={t('general.title')} hideTitleOnMobile>
+      <div className="flex w-full min-w-0 flex-1 flex-col items-center overflow-hidden">
         <ScrollableArea
-          className="max-w-[696px] min-w-[300px] flex-1 overflow-hidden"
+          className="w-full max-w-[696px] flex-1 overflow-hidden md:min-w-[300px]"
           viewportRef={viewportRef}
         >
-          <div className="px-2 pb-10">
+          <div className="px-2 pb-10 [overflow-wrap:anywhere] break-words">
             {groups.map((group, index) => (
               <Fragment key={group.name}>
-                {index > 0 && <hr className="border-foreground/10 my-10" />}
+                {index > 0 && <hr className="border-foreground/10 my-6" />}
                 <div
                   ref={registerSection(group.name)}
                   data-testid={`settings-section-${group.name}`}
@@ -31,6 +34,21 @@ export const Settings = () => {
                     title={t(`${group.name}.title`, group.name)}
                     settings={group.settings}
                   />
+                  {group.name === 'playback' && downloadedCount > 0 && (
+                    <div className="border-border bg-muted/40 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm">
+                      <span>
+                        Offline cache: {downloadedCount} downloaded song
+                        {downloadedCount === 1 ? '' : 's'}
+                      </span>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void clearAllDownloads()}
+                      >
+                        Clear offline downloads
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </Fragment>
             ))}

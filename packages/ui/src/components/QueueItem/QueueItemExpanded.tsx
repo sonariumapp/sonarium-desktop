@@ -109,7 +109,10 @@ export const QueueItemExpanded: FC<QueueItemProps> = ({
             onPointerDown={(e) => e.stopPropagation()}
             aria-label={labels?.removeButton}
             className={cn(
-              'absolute right-4 opacity-0 group-hover:opacity-100',
+              // Always visible on touch: hover-only reveal leaves an invisible
+              // dead-looking control on phones (R-26) and icon-sm grows to the
+              // 44px tap minimum there (R-03).
+              'absolute right-4 opacity-0 group-hover:opacity-100 max-md:opacity-100',
               classes?.removeButton,
             )}
           >

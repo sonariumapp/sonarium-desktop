@@ -5,6 +5,7 @@ import {
   waitForSourceOpen,
 } from './MediaSourceAttachment';
 import { MseSession } from './MseSession';
+import { defaultMseStreamCache, MseStreamCache } from './MseStreamCache';
 import { findBoxes, parseInitSegment } from './parser';
 import {
   describeFetchFailure,
@@ -25,6 +26,7 @@ export class StreamInvalidError extends Error {
 export type SessionSetupOptions = {
   codec?: string;
   onSourceInvalid?: () => void;
+  cache?: MseStreamCache;
 };
 
 const fetchHeader = async (
@@ -72,13 +74,26 @@ export const openMseSession = async (
   options: SessionSetupOptions,
 ): Promise<MseSession | null> => {
   const fetcher = new SegmentFetcher(url);
+  const cache = options.cache ?? defaultMseStreamCache;
+  const cachedHeader = cache.getHeader(url);
 
-  const headerBytes = await fetchHeader(fetcher, signal);
+  let headerBytes: Uint8Array | null;
+  try {
+    headerBytes = cachedHeader ?? (await fetchHeader(fetcher, signal));
+  } catch (error) {
+    if (error instanceof StreamInvalidError) {
+      cache.invalidateUrl(url);
+    }
+    throw error;
+  }
   if (!headerBytes) {
     return null;
   }
 
   const { timeline, initSegment } = parseHeader(headerBytes);
+  if (!cachedHeader) {
+    cache.setHeader(url, headerBytes);
+  }
 
   const mediaSource = attachment.attach(audio);
   if (!mediaSource) {
@@ -91,13 +106,18 @@ export const openMseSession = async (
   }
 
   const mimeType = `audio/mp4; codecs="${options.codec ?? 'mp4a.40.2'}"`;
-  const sourceBuffer = mediaSource.addSourceBuffer(mimeType);
+  let sourceBuffer: SourceBuffer;
+  try {
+    sourceBuffer = mediaSource.addSourceBuffer(mimeType);
+  } catch {
+    throw new SoundError('unsupportedFormat');
+  }
   const bufferQueue = new BufferOperationQueue(sourceBuffer);
   mediaSource.duration = timeline.durationSeconds;
 
   try {
     await bufferQueue.enqueue(() =>
-      sourceBuffer.appendBuffer(initSegment.buffer as ArrayBuffer),
+      sourceBuffer.appendBuffer(initSegment.slice().buffer),
     );
   } catch {
     throw new SoundError('appendRejected');
@@ -114,6 +134,8 @@ export const openMseSession = async (
     timeline,
     initSegment,
     fetcher,
+    url,
+    cache,
     onSourceInvalid: options.onSourceInvalid,
   });
 };

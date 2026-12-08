@@ -6,7 +6,7 @@ import { cn } from '../../utils';
 import { useSelectContext } from './context';
 
 const selectOptionsVariants = cva(
-  'border-border shadow-shadow z-50 min-w-(--button-width) rounded-md border-(length:--border-width) p-2 backdrop-blur-xl transition duration-150 ease-out outline-none data-closed:scale-98 data-closed:opacity-0',
+  'border-border shadow-shadow z-50 min-w-(--button-width) rounded-md border-(length:--border-width) p-2 transition duration-150 ease-out outline-none data-closed:scale-98 data-closed:opacity-0',
   {
     variants: {
       variant: {

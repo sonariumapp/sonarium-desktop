@@ -31,6 +31,7 @@ import { MAX_RETRIES } from './useEventSource';
 const user = userEvent.setup();
 export const RemoteControlWrapper = {
   reset() {
+    localStorage.setItem('nuclear.remote.token', 'test-token');
     MockEventSource.lastInstance = null;
     useRemoteStore.setState(useRemoteStore.getInitialState());
     vi.stubGlobal('EventSource', MockEventSource);
@@ -58,15 +59,15 @@ export const RemoteControlWrapper = {
     if (options.lyrics) {
       this.lyrics.mockCurrent(options.lyrics);
     }
-    FetchMock.get('/api/queue', queue);
-    FetchMock.get('/api/playback', REMOTE_PLAYBACK);
-    FetchMock.get('/api/settings', REMOTE_SETTINGS);
-    FetchMock.get('/api/playback/toggle', {});
-    FetchMock.get('/api/playback/next', {});
-    FetchMock.get('/api/playback/previous', {});
-    FetchMock.get('/api/playback/seek', {});
-    FetchMock.get('/api/playback/shuffle', {});
-    FetchMock.get('/api/playback/repeat', {});
+    FetchMock.get('/api/v1/queue', queue);
+    FetchMock.get('/api/v1/playback', REMOTE_PLAYBACK);
+    FetchMock.get('/api/v1/settings', REMOTE_SETTINGS);
+    FetchMock.get('/api/v1/playback/toggle', {});
+    FetchMock.get('/api/v1/playback/next', {});
+    FetchMock.get('/api/v1/playback/previous', {});
+    FetchMock.get('/api/v1/playback/seek', {});
+    FetchMock.get('/api/v1/playback/shuffle', {});
+    FetchMock.get('/api/v1/playback/repeat', {});
 
     await act(async () => {
       MockEventSource.lastInstance?.simulateOpen();
@@ -265,15 +266,15 @@ export const RemoteControlWrapper = {
 
   lyrics: {
     mockCurrent(lyrics: AttributedLyrics[]) {
-      FetchMock.set('/api/lyrics/current', lyrics);
+      FetchMock.set('/api/v1/lyrics/current', lyrics);
     },
     mockError() {
-      FetchMock.setError('/api/lyrics/current', 500);
+      FetchMock.setError('/api/v1/lyrics/current', 500);
     },
     get requests() {
       return vi
         .mocked(global.fetch)
-        .mock.calls.filter(([url]) => url === '/api/lyrics/current');
+        .mock.calls.filter(([url]) => url === '/api/v1/lyrics/current');
     },
     get lines() {
       return within(screen.getByTestId('jam-lyrics'))
@@ -313,10 +314,10 @@ export const RemoteControlWrapper = {
 
   search: {
     mockResults(tracks: Track[]) {
-      FetchMock.get('/api/search', { tracks });
+      FetchMock.get('/api/v1/search', { tracks });
     },
     mockError() {
-      FetchMock.getError('/api/search', 500);
+      FetchMock.getError('/api/v1/search', 500);
     },
     get drawer() {
       return screen.queryByTestId('jam-search-drawer');

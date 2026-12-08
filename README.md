@@ -1,60 +1,59 @@
 # sonarium desktop
 
-a desktop port of sonarium, built on the nuclear desktop codebase.
+a mobile and desktop first music player. local files, downloads, playlists, lyrics, plugins.
 
-status: early. the upstream code is in this repo, but the sonarium port is not
-finished, not packaged and not released. the android app is the current release.
+desktop edition for linux, windows and macos, built on the nuclear backend.
 
-## platforms
+## what it is
 
-linux first, and not one distro. the target is the same app on Void, Gentoo,
-NixOS, Debian, Ubuntu, Fedora, Arch, openSUSE and anything else that can run
-WebKitGTK and GStreamer.
+sonarium desktop is the desktop edition of [sonarium](https://github.com/sonariumapp/sonarium). same product, same plugin and theme ecosystem, a desktop shell instead of a phone shell.
 
-packaging targets:
+it is an early port. the code is here, but it is not packaged and not released. the android app is the current release.
 
-- appimage, built against an old glibc baseline so it runs on current and older distros
-- flatpak
-- deb and rpm
-- nix flake, with a package and a dev shell
-- aur
-- void xbps template
-- gentoo ebuild
-- source tarball
+## what it does
 
-display and desktop:
+- local files, downloads and offline playback
+- queue, playlists, favorites, history and lyrics
+- sonarium plugins and themes from the sonarium registries
+- desktop player bar with a multi-column library and a collapsible queue
+- 5-band eq, preamp, replaygain, limiter, crossfade and a bit-perfect bypass
+- sonarium jam remote control, mpris media controls and discord rich presence
+- no telemetry, no accounts, no tracking; ad and tracker host blocklist in the http layer and stream proxy
 
-- wayland native
-- x11 native and xwayland
-- no gnome or kde dependency; xdg desktop portals for file dialogs
-- tray is optional and uses statusnotifier where the de or wm supports it
-- mpris for media keys, playerctl and lock screen controls
+## install
 
-audio:
+not released. there is no download and no supported package yet.
 
-- pipewire, pulseaudio and raw alsa through gstreamer
-- gst-libav plus the good, bad and ugly plugin sets are runtime dependencies
-- hardware decode is best effort and never required for playback
-
-macos and windows come from the nuclear base and are not the current focus.
+`install.sh` (linux) and `install.ps1` (windows) exist for the first release, but they stop until a public release asset exists. see [docs/install.md](docs/install.md).
 
 ## build
 
-needs node 24+, pnpm 12, rust, WebKitGTK 4.1, libappindicator3, librsvg and
-gstreamer with its plugins.
+needs node 24+, pnpm 12, rust and the linux desktop libraries (webkitgtk 4.1, gtk3, libayatana-appindicator, librsvg, gstreamer).
+
+with nix:
+
+```sh
+nix develop
+corepack pnpm install
+corepack pnpm tauri dev
+```
+
+without nix:
 
 ```sh
 corepack pnpm install
 corepack pnpm tauri build
 ```
 
-the desktop build is untested as a sonarium product. treat the upstream build
-instructions as the source of truth until the port lands.
+packaging and platform notes live in [docs/platform-support.md](docs/platform-support.md) and [docs/nix.md](docs/nix.md).
+
+## status
+
+- linux: wayland, x11 and xwayland are the target; not hardware-verified yet
+- windows: webview2, msi/nsis and smtc are the target; not hardware-verified yet
+- macos: inherited from nuclear, not a focus
+- no stable release, no update channel and no signed desktop artifacts yet
 
 ## attribution
 
-sonarium desktop is based on [nuclear](https://github.com/nukeop/nuclear),
-copyright nukeop and nuclear contributors, licensed AGPL-3.0-only. sonarium
-changes stay AGPL-3.0-only.
-
-the android app lives at [sonariumapp/sonarium](https://github.com/sonariumapp/sonarium).
+sonarium desktop is based on [nuclear](https://github.com/nukeop/nuclear), copyright nukeop and nuclear contributors, licensed AGPL-3.0-only. sonarium changes stay AGPL-3.0-only. the android app lives at [sonariumapp/sonarium](https://github.com/sonariumapp/sonarium).

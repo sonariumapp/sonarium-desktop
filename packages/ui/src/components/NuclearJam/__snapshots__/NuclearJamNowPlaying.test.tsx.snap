@@ -58,10 +58,15 @@ exports[`NuclearJamNowPlaying > (Snapshot) renders with a lyrics button 1`] = `
         class="short:text-left min-w-0 flex-1 text-center"
       >
         <div
-          class="text-foreground short:text-base truncate text-xl font-black"
+          class="nuclear-marquee-container block max-w-full min-w-0 overflow-hidden whitespace-nowrap text-foreground short:text-base text-xl font-black"
           data-testid="now-playing-title"
         >
-          Placeholder Song
+          <span
+            class="nuclear-marquee-content inline-block whitespace-nowrap"
+            data-marquee-content=""
+          >
+            Placeholder Song
+          </span>
         </div>
         <div
           class="text-foreground/60 short:mt-0 short:text-xs mt-1 truncate text-sm"
@@ -72,7 +77,7 @@ exports[`NuclearJamNowPlaying > (Snapshot) renders with a lyrics button 1`] = `
       </div>
       <button
         aria-label="Show lyrics"
-        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none size-10 justify-center shrink-0"
+        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 shrink-0"
         data-headlessui-state=""
         data-testid="jam-lyrics-button"
         type="button"
@@ -130,10 +135,15 @@ exports[`NuclearJamNowPlaying > (Snapshot) renders with cover art 1`] = `
         class="short:text-left min-w-0 flex-1 text-center"
       >
         <div
-          class="text-foreground short:text-base truncate text-xl font-black"
+          class="nuclear-marquee-container block max-w-full min-w-0 overflow-hidden whitespace-nowrap text-foreground short:text-base text-xl font-black"
           data-testid="now-playing-title"
         >
-          Placeholder Song
+          <span
+            class="nuclear-marquee-content inline-block whitespace-nowrap"
+            data-marquee-content=""
+          >
+            Placeholder Song
+          </span>
         </div>
         <div
           class="text-foreground/60 short:mt-0 short:text-xs mt-1 truncate text-sm"

@@ -1,14 +1,15 @@
 import { cva, VariantProps } from 'class-variance-authority';
-import { LoaderPinwheel } from 'lucide-react';
 import { FC } from 'react';
 
-const loaderVariants = cva('', {
+import { cn } from '../../utils';
+
+const loaderVariants = cva('animate-pulse rounded-full bg-current/70', {
   variants: {
     size: {
-      default: 24,
-      sm: 16,
-      lg: 32,
-      xl: 48,
+      default: 'size-5',
+      sm: 'size-3.5',
+      lg: 'size-7',
+      xl: 'size-10',
     },
   },
   defaultVariants: {
@@ -18,15 +19,16 @@ const loaderVariants = cva('', {
 
 type LoaderProps = {
   'data-testid'?: string;
+  className?: string;
 } & VariantProps<typeof loaderVariants>;
 
 export const Loader: FC<LoaderProps> = ({
   size,
+  className,
   'data-testid': dataTestId = 'loader',
 }) => (
-  <LoaderPinwheel
-    size={loaderVariants({ size })}
-    className="animate-spin"
+  <span
     data-testid={dataTestId}
+    className={cn(loaderVariants({ size }), className)}
   />
 );

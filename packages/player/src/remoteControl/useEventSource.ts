@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { ConnectionStatus } from '@nuclearplayer/ui';
 
+import { withTokenQuery } from './remoteToken';
+
 export type EventSourceEvent = Event & { data: string };
 
 const RECONNECT_DELAY_MS = 3000;
@@ -25,7 +27,7 @@ export const useEventSource = (url: string) => {
       if (cancelled) {
         return;
       }
-      const eventSource = new EventSource(url);
+      const eventSource = new EventSource(withTokenQuery(url));
       source.current = eventSource;
 
       eventSource.addEventListener('open', () => {

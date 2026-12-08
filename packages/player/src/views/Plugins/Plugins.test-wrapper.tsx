@@ -77,6 +77,10 @@ class PluginItemWrapper {
     return within(this.element).getByTestId('plugin-description').textContent;
   }
 
+  get iconSrc() {
+    return within(this.element).getByRole('img').getAttribute('src');
+  }
+
   get enabled() {
     return (
       within(this.element).getByRole('switch').getAttribute('data-enabled') ===
@@ -107,6 +111,10 @@ class PluginStoreItemWrapper {
       .textContent;
   }
 
+  get iconSrc() {
+    return within(this.element).getByRole('img').getAttribute('src');
+  }
+
   get installButton() {
     return within(this.element).getByRole('button');
   }
@@ -130,5 +138,6 @@ class PluginStoreItemWrapper {
 
   install = async () => {
     await userEvent.click(this.installButton);
+    await userEvent.click(await screen.findByTestId('confirm-install-plugin'));
   };
 }

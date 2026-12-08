@@ -22,10 +22,20 @@ const PROVIDER_KINDS: ProviderKind[] = [
   'playlists',
 ];
 
+const PREFERRED_PROVIDER_IDS: Partial<Record<ProviderKind, string[]>> = {
+  // The default stack for a new install: lossless audio from Monochrome,
+  // SoundCloud and YouTube as fallbacks, Spotify metadata with Apple artwork
+  // behind it, and the Deezer dashboard.
+  metadata: ['spotify', 'apple-artwork'],
+  streaming: ['monochrome', 'soundcloud', 'youtube'],
+  dashboard: ['deezer'],
+};
+
 const createProvidersHost = (): ProvidersHost => {
   const byKind = new Map<ProviderKind, Map<string, ProviderDescriptor>>();
   const byId = new Map<string, ProviderDescriptor>();
   const subscribers = new Set<() => void>();
+  const autoSelected = new Map<ProviderKind, string>();
 
   const notify = () => {
     for (const listener of subscribers) {
@@ -38,6 +48,29 @@ const createProvidersHost = (): ProvidersHost => {
 
   const isRegistered = (providerId: string | undefined): boolean =>
     !isUndefined(providerId) && byId.has(providerId);
+
+  const findPreferred = (
+    kind: ProviderKind,
+  ): ProviderDescriptor | undefined => {
+    const needles = PREFERRED_PROVIDER_IDS[kind];
+    if (!needles) {
+      return undefined;
+    }
+    const providers = Array.from(byKind.get(kind)?.values() ?? []);
+    for (const needle of needles) {
+      const exact = providers.find((provider) => provider.id === needle);
+      if (exact) {
+        return exact;
+      }
+      const partial = providers.find((provider) =>
+        provider.id.toLowerCase().includes(needle),
+      );
+      if (partial) {
+        return partial;
+      }
+    }
+    return undefined;
+  };
 
   const pairedStreamingProviderIdFor = (
     metadataProviderId: string | undefined,
@@ -64,6 +97,7 @@ const createProvidersHost = (): ProvidersHost => {
       // provider may still register later.
       if (!store.getActive(provider.kind)) {
         store.setActive(provider.kind, provider.id);
+        autoSelected.set(provider.kind, provider.id);
       }
 
       notify();
@@ -127,6 +161,7 @@ const createProvidersHost = (): ProvidersHost => {
     clear() {
       byKind.clear();
       byId.clear();
+      autoSelected.clear();
       useProvidersStore.getState().clearAllActive();
       notify();
     },
@@ -136,6 +171,7 @@ const createProvidersHost = (): ProvidersHost => {
     },
 
     setActive(kind: ProviderKind, providerId: string) {
+      autoSelected.delete(kind);
       useProvidersStore.getState().setActive(kind, providerId);
     },
 
@@ -149,21 +185,34 @@ const createProvidersHost = (): ProvidersHost => {
     resolveActiveOnBootstrap() {
       const store = useProvidersStore.getState();
 
-      PROVIDER_KINDS.filter(
-        (kind) => !isRegistered(store.getActive(kind)),
-      ).forEach((kind) => {
-        const fallback = firstOfKind(kind);
-        if (fallback) {
-          store.setActive(kind, fallback.id);
+      PROVIDER_KINDS.forEach((kind) => {
+        const current = store.getActive(kind);
+        const autoId = autoSelected.get(kind);
+        const isAutoSelected = autoId !== undefined && current === autoId;
+        if (isRegistered(current) && !isAutoSelected) {
+          return;
+        }
+        const preferred = findPreferred(kind);
+        const fallback = preferred ?? firstOfKind(kind);
+        if (!fallback) {
+          return;
+        }
+        store.setActive(kind, fallback.id);
+        if (preferred) {
+          autoSelected.delete(kind);
         }
       });
 
       const pairedStreamingProviderId = pairedStreamingProviderIdFor(
         store.getActive('metadata'),
       );
+      const preferredStreaming = findPreferred('streaming');
+      const keepPreferredStreaming =
+        preferredStreaming !== undefined && autoSelected.has('streaming');
       if (
         pairedStreamingProviderId &&
-        store.getActive('streaming') !== pairedStreamingProviderId
+        store.getActive('streaming') !== pairedStreamingProviderId &&
+        !keepPreferredStreaming
       ) {
         store.setActive('streaming', pairedStreamingProviderId);
       }

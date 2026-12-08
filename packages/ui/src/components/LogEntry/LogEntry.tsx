@@ -92,68 +92,73 @@ const LogEntryImpl: FC<LogEntryProps> = ({
   return (
     <div
       className={cn(
-        'group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm',
+        'group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1',
         levelBorderVariants({ level: entry.level }),
         index !== undefined && index % 2 === 1 ? 'bg-foreground/[0.03]' : '',
         className,
       )}
       {...props}
     >
-      <div className="flex w-4 items-center justify-center pt-0.5">
-        {isCollapsible ? (
-          <button
-            type="button"
-            data-testid="log-expand-toggle"
-            className={cn(
-              'text-foreground/40 hover:text-foreground/60 cursor-pointer transition-transform duration-150',
-              isExpanded && 'rotate-90',
-            )}
-            onClick={toggle}
-          >
-            <ChevronRight className="size-4" />
-          </button>
-        ) : (
-          <span className="size-4" />
-        )}
+      {/* Desktop: display contents keeps these four cells in the parent grid
+          exactly as before. Mobile: they collapse into one metadata row and
+          the message takes the full width instead of ~90px. */}
+      <div className="flex items-center gap-2 md:contents">
+        <div className="flex w-4 items-center justify-center pt-0.5">
+          {isCollapsible ? (
+            <button
+              type="button"
+              data-testid="log-expand-toggle"
+              className={cn(
+                'text-foreground/40 hover:text-foreground/60 cursor-pointer transition-transform duration-150',
+                isExpanded && 'rotate-90',
+              )}
+              onClick={toggle}
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          ) : (
+            <span className="size-4" />
+          )}
+        </div>
+        <span
+          data-testid="log-timestamp"
+          className="text-foreground/60 whitespace-nowrap"
+        >
+          {formattedTime}
+        </span>
+        <button
+          type="button"
+          data-testid="log-level"
+          className={cn(
+            levelBadgeVariants({ level: entry.level }),
+            'cursor-pointer hover:opacity-80',
+          )}
+          onClick={() => onLevelClick(entry.level)}
+        >
+          {entry.level.toUpperCase()}
+        </button>
+        {displayLabel &&
+          (scopeClickable ? (
+            <button
+              type="button"
+              data-testid="log-scope"
+              className={cn(
+                sourceChipVariants({ type: entry.source.type }),
+                'cursor-pointer hover:opacity-80',
+              )}
+              onClick={() => onScopeClick(entry.source.scope)}
+            >
+              {displayLabel}
+            </button>
+          ) : (
+            <span
+              data-testid="log-scope"
+              className={sourceChipVariants({ type: entry.source.type })}
+            >
+              {displayLabel}
+            </span>
+          ))}
       </div>
-      <span
-        data-testid="log-timestamp"
-        className="text-foreground/60 whitespace-nowrap"
-      >
-        {formattedTime}
-      </span>
-      <button
-        type="button"
-        data-testid="log-level"
-        className={cn(
-          levelBadgeVariants({ level: entry.level }),
-          'cursor-pointer hover:opacity-80',
-        )}
-        onClick={() => onLevelClick(entry.level)}
-      >
-        {entry.level.toUpperCase()}
-      </button>
-      {displayLabel &&
-        (scopeClickable ? (
-          <button
-            type="button"
-            data-testid="log-scope"
-            className={cn(
-              sourceChipVariants({ type: entry.source.type }),
-              'cursor-pointer hover:opacity-80',
-            )}
-            onClick={() => onScopeClick(entry.source.scope)}
-          >
-            {displayLabel}
-          </button>
-        ) : (
-          <span
-            data-testid="log-scope"
-            className={sourceChipVariants({ type: entry.source.type })}
-          >
-            {displayLabel}
-          </span>
-        ))}
       <span
         data-testid="log-message"
         className="text-foreground break-all whitespace-pre-wrap"

@@ -31,7 +31,13 @@ export function ReorderLayer({
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
   );
 
-  if (!enabled) {
+  const isMobile =
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 768 ||
+      (typeof navigator !== 'undefined' &&
+        /Android/i.test(navigator.userAgent)));
+
+  if (!enabled || isMobile) {
     return <>{children}</>;
   }
   return (

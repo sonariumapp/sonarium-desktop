@@ -57,22 +57,22 @@ exports[`LyricsTypeBadge > (Snapshot) renders the expanded variant for each lyri
       xmlns="http://www.w3.org/2000/svg"
     >
       <path
+        d="M3 5h.01"
+      />
+      <path
         d="M3 12h.01"
       />
       <path
-        d="M3 18h.01"
+        d="M3 19h.01"
       />
       <path
-        d="M3 6h.01"
+        d="M8 5h13"
       />
       <path
         d="M8 12h13"
       />
       <path
-        d="M8 18h13"
-      />
-      <path
-        d="M8 6h13"
+        d="M8 19h13"
       />
     </svg>
     Line synced
@@ -82,7 +82,7 @@ exports[`LyricsTypeBadge > (Snapshot) renders the expanded variant for each lyri
   >
     <svg
       aria-hidden="true"
-      class="lucide lucide-align-left size-3.5"
+      class="lucide lucide-text-align-start size-3.5"
       fill="none"
       height="24"
       stroke="currentColor"
@@ -94,13 +94,13 @@ exports[`LyricsTypeBadge > (Snapshot) renders the expanded variant for each lyri
       xmlns="http://www.w3.org/2000/svg"
     >
       <path
+        d="M21 5H3"
+      />
+      <path
         d="M15 12H3"
       />
       <path
-        d="M17 18H3"
-      />
-      <path
-        d="M21 6H3"
+        d="M17 19H3"
       />
     </svg>
     Plain
@@ -170,22 +170,22 @@ exports[`LyricsTypeBadge > (Snapshot) renders the icon variant for each lyrics t
       xmlns="http://www.w3.org/2000/svg"
     >
       <path
+        d="M3 5h.01"
+      />
+      <path
         d="M3 12h.01"
       />
       <path
-        d="M3 18h.01"
+        d="M3 19h.01"
       />
       <path
-        d="M3 6h.01"
+        d="M8 5h13"
       />
       <path
         d="M8 12h13"
       />
       <path
-        d="M8 18h13"
-      />
-      <path
-        d="M8 6h13"
+        d="M8 19h13"
       />
     </svg>
   </span>
@@ -197,7 +197,7 @@ exports[`LyricsTypeBadge > (Snapshot) renders the icon variant for each lyrics t
   >
     <svg
       aria-hidden="true"
-      class="lucide lucide-align-left size-3.5"
+      class="lucide lucide-text-align-start size-3.5"
       fill="none"
       height="24"
       stroke="currentColor"
@@ -209,13 +209,13 @@ exports[`LyricsTypeBadge > (Snapshot) renders the icon variant for each lyrics t
       xmlns="http://www.w3.org/2000/svg"
     >
       <path
+        d="M21 5H3"
+      />
+      <path
         d="M15 12H3"
       />
       <path
-        d="M17 18H3"
-      />
-      <path
-        d="M21 6H3"
+        d="M17 19H3"
       />
     </svg>
   </span>

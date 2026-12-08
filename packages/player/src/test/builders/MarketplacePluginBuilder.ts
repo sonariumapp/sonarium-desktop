@@ -52,6 +52,11 @@ export class MarketplacePluginBuilder {
     return this;
   }
 
+  withIcon(link: string): MarketplacePluginBuilder {
+    this.plugin.icon = { type: 'link', link };
+    return this;
+  }
+
   withCategories(categories: string[]): MarketplacePluginBuilder {
     this.plugin.categories = categories;
     return this;

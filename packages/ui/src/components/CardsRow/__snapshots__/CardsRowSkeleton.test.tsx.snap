@@ -28,7 +28,7 @@ exports[`CardsRow.Skeleton > (Snapshot) renders correctly with title and badge 1
     class="flex gap-2 overflow-hidden pb-2"
   >
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
       data-testid="card-skeleton"
     >
       <div
@@ -61,7 +61,7 @@ exports[`CardsRow.Skeleton > (Snapshot) renders correctly with title and badge 1
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
       data-testid="card-skeleton"
     >
       <div
@@ -94,7 +94,7 @@ exports[`CardsRow.Skeleton > (Snapshot) renders correctly with title and badge 1
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
       data-testid="card-skeleton"
     >
       <div
@@ -127,7 +127,7 @@ exports[`CardsRow.Skeleton > (Snapshot) renders correctly with title and badge 1
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
       data-testid="card-skeleton"
     >
       <div
@@ -160,7 +160,7 @@ exports[`CardsRow.Skeleton > (Snapshot) renders correctly with title and badge 1
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
       data-testid="card-skeleton"
     >
       <div
@@ -217,7 +217,7 @@ exports[`CardsRow.Skeleton > (Snapshot) renders correctly without a title 1`] = 
     class="flex gap-2 overflow-hidden pb-2"
   >
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
       data-testid="card-skeleton"
     >
       <div
@@ -250,7 +250,7 @@ exports[`CardsRow.Skeleton > (Snapshot) renders correctly without a title 1`] = 
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
       data-testid="card-skeleton"
     >
       <div
@@ -283,7 +283,7 @@ exports[`CardsRow.Skeleton > (Snapshot) renders correctly without a title 1`] = 
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
       data-testid="card-skeleton"
     >
       <div
@@ -316,7 +316,7 @@ exports[`CardsRow.Skeleton > (Snapshot) renders correctly without a title 1`] = 
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
       data-testid="card-skeleton"
     >
       <div
@@ -349,7 +349,7 @@ exports[`CardsRow.Skeleton > (Snapshot) renders correctly without a title 1`] = 
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2 shrink-0"
       data-testid="card-skeleton"
     >
       <div

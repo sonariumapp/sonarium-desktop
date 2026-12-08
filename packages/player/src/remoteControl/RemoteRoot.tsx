@@ -1,10 +1,12 @@
 import { Outlet } from '@tanstack/react-router';
-import { FC } from 'react';
+import { FC, useState } from 'react';
 
 import { useTranslation } from '@nuclearplayer/i18n';
 import { NuclearJam } from '@nuclearplayer/ui';
 
+import { RemotePairing } from './RemotePairing';
 import { useRemoteStore } from './remoteStore';
+import { getRemoteToken } from './remoteToken';
 import { useRemoteConnection } from './useRemoteConnection';
 import { useRemoteLanguage } from './useRemoteLanguage';
 import { useRemoteTheme } from './useRemoteTheme';
@@ -39,7 +41,7 @@ const RemoteRootContent: FC = () => {
   return <Outlet />;
 };
 
-export const RemoteRoot: FC = () => {
+const RemoteConnectedRoot: FC = () => {
   useRemoteConnection();
   useRemoteTheme();
   useRemoteLanguage();
@@ -49,4 +51,14 @@ export const RemoteRoot: FC = () => {
       <RemoteRootContent />
     </NuclearJam>
   );
+};
+
+export const RemoteRoot: FC = () => {
+  const [token, setToken] = useState(getRemoteToken);
+
+  if (!token) {
+    return <RemotePairing onPaired={setToken} />;
+  }
+
+  return <RemoteConnectedRoot />;
 };

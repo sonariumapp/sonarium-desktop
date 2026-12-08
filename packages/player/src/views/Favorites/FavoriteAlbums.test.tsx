@@ -5,11 +5,11 @@ import userEvent from '@testing-library/user-event';
 import { stripResolutionState } from '@nuclearplayer/model';
 
 import App from '../../App';
-import { PlayerBarWrapper } from '../../integration-tests/PlayerBar.test-wrapper';
 import { routeTree } from '../../routeTree.gen';
 import { providersHost } from '../../services/providersHost';
 import { useFavoritesStore } from '../../stores/favoritesStore';
 import { useQueueStore } from '../../stores/queue/queueStore';
+import { useSoundStore } from '../../stores/soundStore';
 import { MetadataProviderBuilder } from '../../test/builders/MetadataProviderBuilder';
 import {
   createMockCandidate,
@@ -32,9 +32,11 @@ vi.mock('sonner', () => ({
   },
 }));
 
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn().mockResolvedValue(9100),
-}));
+vi.mock('@tauri-apps/api/core', async () => {
+  const { defaultInvokeResult } =
+    await import('../../test/utils/defaultInvokeResult');
+  return { invoke: vi.fn((cmd: string) => defaultInvokeResult(cmd)) };
+});
 
 const renderAtRoute = async (route: string) => {
   const history = createMemoryHistory({ initialEntries: [route] });
@@ -179,7 +181,7 @@ describe('FavoriteAlbums view', () => {
       await FavoriteAlbumsWrapper.card(0).play();
 
       await vi.waitFor(() => {
-        expect(PlayerBarWrapper.isPlaying).toBe(true);
+        expect(useSoundStore.getState().status).toBe('playing');
       });
       expect(queuedTracks().map(stripResolutionState)).toEqual(
         GIANT_STEPS_TRACKS,

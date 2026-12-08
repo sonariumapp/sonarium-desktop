@@ -1,4 +1,5 @@
 import {
+  ActivityIcon,
   BlocksIcon,
   KeyboardIcon,
   PaletteIcon,
@@ -10,8 +11,10 @@ import { ReactNode } from 'react';
 import { useTranslation } from '@nuclearplayer/i18n';
 import { SettingsNavigationSection } from '@nuclearplayer/ui';
 
+import { haptic } from '../services/androidMediaBridge';
 import { useSettingsModalStore } from '../stores/settingsModalStore';
 import { KeyboardShortcuts } from '../views/KeyboardShortcuts';
+import { LibraryHealth } from '../views/LibraryHealth/LibraryHealth';
 import { Logs } from '../views/Logs/Logs';
 import { Plugins } from '../views/Plugins/Plugins';
 import { Settings } from '../views/Settings/Settings';
@@ -45,6 +48,12 @@ const APP_TABS = [
     view: <Logs />,
   },
   {
+    id: 'library-health',
+    labelKey: 'Library health',
+    icon: <ActivityIcon />,
+    view: <LibraryHealth />,
+  },
+  {
     id: 'whats-new',
     labelKey: 'whats-new.title',
     icon: <SparklesIcon />,
@@ -61,9 +70,18 @@ export const useSettingsNavigation = (): SettingsNavigation => {
   const { t } = useTranslation('preferences');
   const { activeItemId, selectItem } = useSettingsModalStore();
   const settingsGroups = useSettingsGroups();
+  const isAndroid =
+    typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+  const visibleAppTabs = isAndroid
+    ? APP_TABS.filter((tab) => tab.id !== 'shortcuts')
+    : APP_TABS;
 
-  const activeTab = APP_TABS.find((tab) => tab.id === activeItemId);
+  const activeTab = visibleAppTabs.find((tab) => tab.id === activeItemId);
   const highlightedItemId = activeItemId ?? settingsGroups[0]?.name ?? null;
+  const selectItemWithHaptic = (id: string) => {
+    haptic('light');
+    selectItem(id);
+  };
 
   return {
     sections: [
@@ -72,21 +90,24 @@ export const useSettingsNavigation = (): SettingsNavigation => {
         label: t('navigation.general'),
         items: settingsGroups.map((group) => ({
           id: group.name,
-          label: t(`${group.name}.title`, group.name),
+          label:
+            group.name === 'plugins'
+              ? t('navigation.pluginSettings')
+              : t(`${group.name}.title`, group.name),
         })),
         activeItemId: highlightedItemId,
-        onSelect: selectItem,
+        onSelect: selectItemWithHaptic,
       },
       {
         id: 'app',
         label: t('navigation.app'),
-        items: APP_TABS.map((tab) => ({
+        items: visibleAppTabs.map((tab) => ({
           id: tab.id,
           label: t(tab.labelKey),
           icon: tab.icon,
         })),
         activeItemId: highlightedItemId,
-        onSelect: selectItem,
+        onSelect: selectItemWithHaptic,
       },
     ],
     content: activeTab?.view ?? <Settings />,

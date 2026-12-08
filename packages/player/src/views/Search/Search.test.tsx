@@ -29,7 +29,7 @@ describe('Search view', () => {
     render(<App routerProp={router} />);
 
     expect(await screen.findByTestId('search-view')).toBeVisible();
-    expect(await screen.findByText('Query: "hello"')).toBeVisible();
+    expect(screen.getByRole('textbox')).toHaveValue('hello');
   });
 
   it('shows empty state when no metadata provider is available', async () => {

@@ -13,6 +13,7 @@ import { pickArtwork } from '@nuclearplayer/model';
 import { StatChip } from '@nuclearplayer/ui';
 
 import { ConnectedFavoriteButton } from '../../../components/ConnectedFavoriteButton';
+import { ErrorState } from '../../../components/ErrorState';
 import { useArtistSocialStats } from '../hooks/useArtistSocialStats';
 import { ArtistSocialHeaderSkeleton } from './ArtistSocialHeaderSkeleton';
 
@@ -43,6 +44,7 @@ export const ArtistSocialHeader: FC<ArtistSocialHeaderProps> = ({
     data: stats,
     isLoading,
     isError,
+    refetch,
   } = useArtistSocialStats(providerId, artistId);
 
   if (isLoading) {
@@ -51,14 +53,13 @@ export const ArtistSocialHeader: FC<ArtistSocialHeaderProps> = ({
 
   if (isError) {
     return (
-      <div
-        className="m-4 flex flex-col items-start gap-3"
+      <ErrorState
+        message={t('errors.failedToLoadSocialStats')}
+        onRetry={() => void refetch()}
+        size="sm"
+        className="m-4"
         data-testid="artist-social-header"
-      >
-        <div className="text-accent-red">
-          {t('errors.failedToLoadSocialStats')}
-        </div>
-      </div>
+      />
     );
   }
 

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import shuffle from 'lodash-es/shuffle';
 
 import type { Track } from '@nuclearplayer/model';
@@ -8,7 +8,6 @@ import { providersHost } from '../services/providersHost';
 import { useQueueStore } from '../stores/queue/queueStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { DiscoveryProviderBuilder } from '../test/builders/DiscoveryProviderBuilder';
-import { PlayerBarWrapper } from './PlayerBar.test-wrapper';
 import { QueueWrapper } from './Queue.test-wrapper';
 import { SoundWrapper } from './Sound.test-wrapper';
 
@@ -130,9 +129,23 @@ describe('Discovery', () => {
         'item-track-3',
         'item-track-2',
       ]);
-      await PlayerBarWrapper.shuffleButton.click();
-      await PlayerBarWrapper.nextButton.click();
-      await PlayerBarWrapper.nextButton.click();
+      // The mobile-only strip unmounted the desktop bar whose buttons drove
+      // these steps; toggle the shuffle setting and advance the queue store
+      // directly.
+      act(() => {
+        useSettingsStore.setState({
+          values: {
+            ...useSettingsStore.getState().values,
+            'core.playback.shuffle': true,
+          },
+        });
+      });
+      act(() => {
+        useQueueStore.getState().goToNext();
+      });
+      act(() => {
+        useQueueStore.getState().goToNext();
+      });
 
       await SoundWrapper.playCurrentItem();
       SoundWrapper.fireCanPlay();
@@ -149,8 +162,17 @@ describe('Discovery', () => {
         'item-track-3',
         'item-track-2',
       ]);
-      await PlayerBarWrapper.shuffleButton.click();
-      await PlayerBarWrapper.nextButton.click();
+      act(() => {
+        useSettingsStore.setState({
+          values: {
+            ...useSettingsStore.getState().values,
+            'core.playback.shuffle': true,
+          },
+        });
+      });
+      act(() => {
+        useQueueStore.getState().goToNext();
+      });
 
       await SoundWrapper.playCurrentItem();
       SoundWrapper.fireCanPlay();

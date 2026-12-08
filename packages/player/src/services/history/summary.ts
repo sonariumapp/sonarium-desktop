@@ -40,7 +40,6 @@ type SummaryData = {
 };
 
 type Stats = Pick<TopArtist, 'msPlayed' | 'plays'>;
-
 type Section = { heading: string; lines: string[] };
 
 class ListeningSummary {
@@ -77,23 +76,21 @@ class ListeningSummary {
   }
 
   private section({ heading, lines }: Section) {
-    const numbered = lines.map((line, index) => `${index + 1}. ${line}`);
-    return [heading, ...numbered].join('\n');
+    return [
+      heading,
+      ...lines.map((line, index) => `${index + 1}. ${line}`),
+    ].join('\n');
   }
 
   private line(label: string, { msPlayed, plays }: Stats) {
     const duration = formatListeningDuration(msPlayed);
-    if (plays === 1) {
-      return `${label}: ${duration}, 1 play`;
-    }
-    return `${label}: ${duration}, ${plays} plays`;
+    return plays === 1
+      ? `${label}: ${duration}, 1 play`
+      : `${label}: ${duration}, ${plays} plays`;
   }
 
   private byArtists(title: string, artists: string[]) {
-    if (artists.length === 0) {
-      return title;
-    }
-    return `${title} by ${artists.join(', ')}`;
+    return artists.length === 0 ? title : `${title} by ${artists.join(', ')}`;
   }
 }
 

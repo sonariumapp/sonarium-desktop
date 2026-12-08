@@ -2,6 +2,9 @@ import type { SettingDefinition } from '@nuclearplayer/plugin-sdk';
 
 import { registerCoreSettings } from '../stores/settingsStore';
 
+const isAndroidMobile =
+  typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+
 const LANGUAGE_OPTIONS = [
   { value: 'en_US', label: 'English' },
   { value: 'de_DE', label: 'Deutsch' },
@@ -23,6 +26,7 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     category: 'appearance',
     kind: 'boolean',
     default: false,
+    hidden: isAndroidMobile,
     widget: { type: 'toggle' },
   },
   {
@@ -32,6 +36,7 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     category: 'appearance',
     kind: 'boolean',
     default: false,
+    hidden: isAndroidMobile,
     widget: { type: 'toggle' },
   },
   {
@@ -46,6 +51,7 @@ export const CORE_SETTINGS: SettingDefinition[] = [
       { value: 'windows', label: 'Windows / Linux' },
     ],
     default: 'auto',
+    hidden: isAndroidMobile,
     widget: { type: 'select' },
   },
   {
@@ -79,6 +85,20 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     widget: { type: 'toggle' },
   },
   {
+    id: 'theme.mode',
+    title: 'preferences.appearance.themeMode.title',
+    description: 'preferences.appearance.themeMode.description',
+    category: 'appearance',
+    kind: 'enum',
+    options: [
+      { value: 'system', label: 'System' },
+      { value: 'light', label: 'Light' },
+      { value: 'dark', label: 'Dark' },
+    ],
+    default: 'system',
+    widget: { type: 'select' },
+  },
+  {
     id: 'playback.volume',
     title: 'preferences.playback.volume.title',
     description: 'preferences.playback.volume.description',
@@ -109,6 +129,20 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     widget: { type: 'toggle' },
   },
   {
+    id: 'playback.shuffleMode',
+    title: 'preferences.playback.shuffleMode.title',
+    description: 'preferences.playback.shuffleMode.description',
+    category: 'playback',
+    kind: 'enum',
+    options: [
+      { value: 'random', label: 'Fully random' },
+      { value: 'explore', label: 'Explore' },
+      { value: 'balanced', label: 'Balanced' },
+    ],
+    default: 'random',
+    widget: { type: 'select' },
+  },
+  {
     id: 'playback.repeat',
     title: 'preferences.playback.repeat.title',
     description: 'preferences.playback.repeat.description',
@@ -117,6 +151,38 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     default: 'off',
     hidden: true,
     widget: { type: 'text' },
+  },
+  {
+    id: 'playback.replayGain',
+    title: 'preferences.playback.replayGain.title',
+    description: 'preferences.playback.replayGain.description',
+    category: 'playback',
+    kind: 'enum',
+    options: [
+      { value: 'off', label: 'Off' },
+      { value: 'track', label: 'Track gain' },
+      { value: 'album', label: 'Album gain' },
+    ],
+    default: 'off',
+    widget: { type: 'select' },
+  },
+  {
+    id: 'playback.bitPerfect',
+    title: 'preferences.playback.bitPerfect.title',
+    description: 'preferences.playback.bitPerfect.description',
+    category: 'playback',
+    kind: 'boolean',
+    default: false,
+    widget: { type: 'toggle' },
+  },
+  {
+    id: 'playback.nativeAudio',
+    title: 'preferences.playback.nativeAudio.title',
+    description: 'preferences.playback.nativeAudio.description',
+    category: 'playback',
+    kind: 'boolean',
+    default: false,
+    widget: { type: 'toggle' },
   },
   {
     id: 'playback.discovery',
@@ -202,6 +268,25 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     category: 'playback',
     kind: 'boolean',
     default: true,
+    widget: { type: 'toggle' },
+  },
+  {
+    id: 'playback.autoDownloadPlayed',
+    title: 'preferences.playback.autoDownloadPlayed.title',
+    description: 'preferences.playback.autoDownloadPlayed.description',
+    category: 'playback',
+    kind: 'boolean',
+    default: false,
+    widget: { type: 'toggle' },
+  },
+  {
+    id: 'playback.exportDownloadsToPublicFolder',
+    title: 'preferences.playback.exportDownloadsToPublicFolder.title',
+    description:
+      'preferences.playback.exportDownloadsToPublicFolder.description',
+    category: 'playback',
+    kind: 'boolean',
+    default: false,
     widget: { type: 'toggle' },
   },
   {
@@ -308,30 +393,13 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     widget: { type: 'info' },
   },
   {
-    id: 'integrations.mcp.enabled',
-    title: 'preferences.integrations.mcp.enabled.title',
-    description: 'preferences.integrations.mcp.enabled.description',
-    category: 'integrations',
-    kind: 'boolean',
-    default: false,
-    widget: { type: 'toggle' },
-  },
-  {
-    id: 'integrations.mcp.serverUrl',
-    title: 'preferences.integrations.mcp.serverUrl.title',
-    description: 'preferences.integrations.mcp.serverUrl.description',
-    category: 'integrations',
-    kind: 'string',
-    default: 'http://127.0.0.1:8800/mcp',
-    widget: { type: 'info' },
-  },
-  {
     id: 'integrations.mpd.enabled',
     title: 'preferences.integrations.mpd.enabled.title',
     description: 'preferences.integrations.mpd.enabled.description',
     category: 'integrations',
     kind: 'boolean',
     default: false,
+    hidden: isAndroidMobile,
     widget: { type: 'toggle' },
   },
   {
@@ -341,6 +409,7 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     category: 'integrations',
     kind: 'string',
     default: 'mpd://127.0.0.1:6600',
+    hidden: isAndroidMobile,
     widget: { type: 'info' },
   },
   {
@@ -350,6 +419,7 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     category: 'integrations',
     kind: 'boolean',
     default: false,
+    hidden: isAndroidMobile,
     widget: { type: 'toggle' },
   },
   {

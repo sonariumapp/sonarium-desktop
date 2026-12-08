@@ -15,6 +15,19 @@ pub enum Audience {
     ThisComputer,
 }
 
+/// Local DNS names (Pi-hole, NextDNS, router DNS, mDNS) are accepted so a
+/// custom resolver does not lock Nuclear Jam out. Public domains still fail
+/// the host check, which keeps DNS-rebinding pages out of the LAN server.
+fn is_private_dns_name(host: &str) -> bool {
+    let host = host.to_ascii_lowercase();
+    !host.contains('.')
+        || host.ends_with(".local")
+        || host.ends_with(".lan")
+        || host.ends_with(".home")
+        || host.ends_with(".internal")
+        || host.ends_with(".localdomain")
+}
+
 struct Caller {
     ip: IpAddr,
     host: Option<Authority>,
@@ -51,7 +64,9 @@ impl Caller {
             return false;
         };
         let hostname = host.host().trim_start_matches('[').trim_end_matches(']');
-        hostname == "localhost" || hostname.parse::<IpAddr>().is_ok()
+        hostname == "localhost"
+            || hostname.parse::<IpAddr>().is_ok()
+            || is_private_dns_name(hostname)
     }
 }
 
@@ -144,6 +159,24 @@ mod tests {
         for host in ["localhost:4120", "127.0.0.1:4120", "[::1]:4120"] {
             assert_eq!(
                 status_for(Audience::LocalNetwork, "127.0.0.1", host).await,
+                StatusCode::OK,
+                "{host}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn local_network_admits_private_dns_names() {
+        for host in [
+            "sonarium:4120",
+            "sonarium.lan:4120",
+            "phone.local:4120",
+            "media.home:4120",
+            "music.internal:4120",
+            "sonarium.localdomain:4120",
+        ] {
+            assert_eq!(
+                status_for(Audience::LocalNetwork, "192.168.1.42", host).await,
                 StatusCode::OK,
                 "{host}"
             );

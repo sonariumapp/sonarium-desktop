@@ -1,9 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+
+import {
+  resetLyricsOffsetMs,
+  setLyricsOffsetMs,
+} from '../services/lyricsOffset';
 
 const OFFSET_STEP_MS = 100;
 
 export const useLyricsOffset = () => {
   const [offsetMs, setOffsetMs] = useState(0);
+
+  useEffect(() => {
+    setLyricsOffsetMs(offsetMs);
+  }, [offsetMs]);
+
+  useEffect(() => () => resetLyricsOffsetMs(), []);
 
   return {
     offsetMs,

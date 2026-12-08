@@ -17,7 +17,6 @@ export const LOG_SCOPES = [
   'dashboard',
   'discord',
   'discovery',
-  'mcp',
   'mpd',
   'playback',
   'streaming',
@@ -27,12 +26,13 @@ export const LOG_SCOPES = [
   'history',
   'settings',
   'themes',
-  'updates',
   'queue',
   'http-api',
   'metadata',
   'playlists',
   'lyrics',
+  'mcp',
+  'updates',
 ] as const;
 
 export type LogScope = (typeof LOG_SCOPES)[number];

@@ -312,7 +312,7 @@ exports[`QueuePanel > (Snapshot) renders default state 1`] = `
                       </div>
                       <button
                         aria-label="Remove from queue"
-                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center absolute right-4 opacity-0 group-hover:opacity-100"
+                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center max-md:size-11 absolute right-4 opacity-0 group-hover:opacity-100 max-md:opacity-100"
                         data-headlessui-state=""
                         data-testid="queue-item-remove-button"
                         type="button"
@@ -411,7 +411,7 @@ exports[`QueuePanel > (Snapshot) renders default state 1`] = `
                       </div>
                       <button
                         aria-label="Remove from queue"
-                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center absolute right-4 opacity-0 group-hover:opacity-100"
+                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center max-md:size-11 absolute right-4 opacity-0 group-hover:opacity-100 max-md:opacity-100"
                         data-headlessui-state=""
                         data-testid="queue-item-remove-button"
                         type="button"
@@ -510,7 +510,7 @@ exports[`QueuePanel > (Snapshot) renders default state 1`] = `
                       </div>
                       <button
                         aria-label="Remove from queue"
-                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center absolute right-4 opacity-0 group-hover:opacity-100"
+                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center max-md:size-11 absolute right-4 opacity-0 group-hover:opacity-100 max-md:opacity-100"
                         data-headlessui-state=""
                         data-testid="queue-item-remove-button"
                         type="button"

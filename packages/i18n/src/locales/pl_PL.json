@@ -1,7 +1,7 @@
 {
   "common": {
     "app": {
-      "name": "Nuclear",
+      "name": "Sonarium",
       "description": "Darmowa aplikacja do streamingu muzyki"
     },
     "actions": {
@@ -24,6 +24,13 @@
     "errors": {
       "network": "Błąd sieci. Sprawdź swoje połączenie.",
       "notFound": "Nie znaleziono"
+    },
+    "errorRoute": {
+      "title": "Coś poszło nie tak",
+      "description": "Nieoczekiwany błąd zatrzymał ten ekran. Biblioteka i ustawienia zostały nienaruszone.",
+      "retry": "Spróbuj ponownie",
+      "home": "Wróć na start",
+      "details": "Szczegóły techniczne"
     }
   },
   "navigation": {
@@ -88,7 +95,7 @@
     "discovery": "Odkrywanie",
     "discoveryDescription": "Źródła odkrywania polecają nowe utwory na podstawie tego, czego słuchasz. Włącz odkrywanie muzyki, klikając ikonę boomboxa na dolnym pasku.",
     "lyrics": "Teksty",
-    "lyricsDescription": "Źródła tekstów dostarczają teksty aktualnie odtwarzanego utworu. Nuclear pobiera teksty ze wszystkich źródeł tekstów jednocześnie i pokazuje najlepszy wynik. Tekst z innego źródła możesz wybrać w widoku tekstów.",
+    "lyricsDescription": "Źródła tekstów dostarczają teksty aktualnie odtwarzanego utworu. Sonarium pobiera teksty ze wszystkich źródeł tekstów jednocześnie i pokazuje najlepszy wynik. Tekst z innego źródła możesz wybrać w widoku tekstów.",
     "lockedReason": "Źródło metadanych <metadata>{{metadataName}}</metadata> wymaga źródła streamingu <streaming>{{streamingName}}</streaming>.",
     "missingStreamingProvider": "Wymagany dostawca streamingu „{{providerId}}” nie jest dostępny",
     "noProviders": "Nie zainstalowano dostawców"
@@ -180,7 +187,9 @@
       "removeFrom": "Usuń z folderu",
       "empty": "Ten folder jest pusty",
       "emptyDescription": "Przenieś tu listy odtwarzania z ich menu albo utwórz nową"
-    }
+    },
+    "importM3u8": "Import from M3U/M3U8",
+    "exportM3u8": "Export as M3U/M3U8"
   },
   "search": {
     "title": "Wyszukiwanie",
@@ -269,7 +278,7 @@
   },
   "dashboard": {
     "title": "Panel",
-    "empty-state": "Witaj w Nuclear",
+    "empty-state": "Witaj w Sonarium",
     "empty-state-description": "Zainstaluj wtyczkę, aby zobaczyć tutaj najpopularniejsze utwory, nowości i rekomendacje.",
     "empty-state-action": "Przeglądaj wtyczki",
     "top-tracks": "Najpopularniejsze utwory",
@@ -337,7 +346,7 @@
     "clickToRestart": "Kliknij, aby uruchomić ponownie"
   },
   "flatpak": {
-    "sandboxWarning": "Nuclear działa w piaskownicy Flatpak. Niektóre funkcje mogą nie działać poprawnie. Jeśli występują problemy, spróbuj wersji .deb lub AppImage.",
+    "sandboxWarning": "Sonarium działa w piaskownicy Flatpak. Niektóre funkcje mogą nie działać poprawnie. Jeśli występują problemy, spróbuj wersji .deb lub AppImage.",
     "dismiss": "Rozumiem"
   },
   "preferences": {
@@ -404,6 +413,10 @@
       "titleBarStyle": {
         "title": "Styl paska tytułu",
         "description": "Wybierz wygląd elementów własnego paska tytułu."
+      },
+      "themeMode": {
+        "title": "Tryb motywu",
+        "description": "Wybierz, czy aplikacja ma używać systemowego trybu ciemnego/jasnego, czy stałego motywu."
       }
     },
     "lyrics": {
@@ -474,12 +487,12 @@
       "title": "Integracje",
       "jam": {
         "enabled": {
-          "title": "Nuclear Jam",
-          "description": "Uruchom lokalny serwer WWW, który pozwala sterować Nuclear z innych urządzeń w twojej sieci."
+          "title": "Sonarium Jam",
+          "description": "Uruchom lokalny serwer WWW, który pozwala sterować Sonarium z innych urządzeń w twojej sieci."
         },
         "remoteUrl": {
           "title": "Adres URL zdalnego sterowania",
-          "description": "Otwórz ten adres na innym urządzeniu, aby sterować Nuclear."
+          "description": "Otwórz ten adres na innym urządzeniu, aby sterować Sonarium."
         },
         "apiUrl": {
           "title": "Adres URL API",
@@ -499,11 +512,11 @@
       "mpd": {
         "enabled": {
           "title": "Włącz serwer MPD",
-          "description": "Uruchom lokalny serwer kompatybilny z MPD, aby klienci MPD mogli sterować Nuclear."
+          "description": "Uruchom lokalny serwer kompatybilny z MPD, aby klienci MPD mogli sterować Sonarium."
         },
         "serverUrl": {
           "title": "Adres URL serwera MPD",
-          "description": "Podłącz klienta MPD pod ten adres, aby połączyć się z Nuclear."
+          "description": "Podłącz klienta MPD pod ten adres, aby połączyć się z Sonarium."
         }
       },
       "discord": {
@@ -625,7 +638,7 @@
     "noLyricsDescription": "Brak wyników od: {{providers, list}}.",
     "noLyricsFromAnyProvider": "Żaden dostawca tekstów nie zwrócił wyników.",
     "loadError": "Nie udało się wczytać tekstów",
-    "loadErrorDescription": "Sprawdź połączenie z Nuclear i spróbuj ponownie.",
+    "loadErrorDescription": "Sprawdź połączenie z Sonarium i spróbuj ponownie.",
     "providerError": "Dostawca tekstów nie mógł wczytać tekstów",
     "instrumental": "Instrumentalny",
     "instrumentalDescription": "Ten utwór nie ma tekstu.",
@@ -661,12 +674,12 @@
   },
   "remote": {
     "connecting": {
-      "title": "Łączenie z Nuclear...",
-      "subtitle": "Upewnij się, że Nuclear jest uruchomiony i włączony jest Nuclear Jam"
+      "title": "Łączenie z Sonarium...",
+      "subtitle": "Upewnij się, że Sonarium jest uruchomiony i włączony jest Sonarium Jam"
     },
     "error": {
-      "title": "Nie udało się połączyć z Nuclear",
-      "subtitle": "Upewnij się, że Nuclear jest uruchomiony i że w ustawieniach włączono Nuclear Jam"
+      "title": "Nie udało się połączyć z Sonarium",
+      "subtitle": "Upewnij się, że Sonarium jest uruchomiony i że w ustawieniach włączono Sonarium Jam"
     },
     "connection": {
       "connecting": "Łączenie",
@@ -681,22 +694,22 @@
     "queue": {
       "upNext": "Następnie",
       "emptyTitle": "Kolejka jest pusta",
-      "emptySubtitle": "Dodaj utwory w Nuclear, aby zobaczyć je tutaj"
+      "emptySubtitle": "Dodaj utwory w Sonarium, aby zobaczyć je tutaj"
     },
     "search": {
       "placeholder": "Szukaj muzyki",
       "emptyTitle": "Brak wyników",
       "emptyDescription": "Nic nie znaleziono dla podanych słów",
       "errorTitle": "Wyszukiwanie nie powiodło się",
-      "errorDescription": "Sprawdź połączenie z Nuclear i spróbuj ponownie"
+      "errorDescription": "Sprawdź połączenie z Sonarium i spróbuj ponownie"
     },
     "qrCode": {
-      "tooltip": "Pilot Nuclear Jam",
-      "instructions": "Zeskanuj kod QR lub skopiuj poniższy adres, aby połączyć się z Nuclear Jam"
+      "tooltip": "Pilot Sonarium Jam",
+      "instructions": "Zeskanuj kod QR lub skopiuj poniższy adres, aby połączyć się z Sonarium Jam"
     }
   },
   "titleBar": {
-    "title": "Nuclear – odtwarzacz muzyki",
+    "title": "Sonarium",
     "minimize": "Minimalizuj",
     "maximize": "Maksymalizuj",
     "close": "Zamknij"
@@ -715,5 +728,10 @@
       "plugin": "Wtyczka",
       "docs": "Dokumentacja"
     }
+  },
+  "dsp": {
+    "preamp": "Wzmocnienie wstępne",
+    "clipLight": "Wskaźnik przesterowania",
+    "clipLightTitle": "Zapala się, gdy wyjście osiągnęło pełną skalę w ciągu ostatniej sekundy. Jeśli świeci ciągle, zmniejsz wzmocnienie wstępne."
   }
 }

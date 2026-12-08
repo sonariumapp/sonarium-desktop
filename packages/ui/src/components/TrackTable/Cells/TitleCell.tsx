@@ -2,7 +2,7 @@ import { CellContext } from '@tanstack/react-table';
 import { EllipsisVertical, Plus } from 'lucide-react';
 import { FC, forwardRef } from 'react';
 
-import { Track } from '@nuclearplayer/model';
+import { cleanTitle, Track } from '@nuclearplayer/model';
 
 import { Button } from '../../Button';
 import { useTrackTableContext } from '../TrackTableContext';
@@ -24,7 +24,9 @@ const AddToQueueButton: FC<AddToQueueButtonProps> = ({ label, onClick }) => (
     data-testid="add-to-queue-button"
     size="icon-sm"
     variant="text"
-    className="opacity-0 transition-none group-hover:opacity-100"
+    // Visible on touch like the context-menu button: hover-only reveal leaves
+    // an invisible control on phones (R-26).
+    className="opacity-0 transition-none group-hover:opacity-100 max-md:opacity-100"
     onClick={(e) => {
       e.stopPropagation();
       onClick();
@@ -39,8 +41,14 @@ type ContextMenuButtonProps = {
   label: string;
 };
 
+const isMobileEnv = () =>
+  typeof window !== 'undefined' &&
+  (window.innerWidth < 768 ||
+    (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)));
+
 const ContextMenuButton = forwardRef<HTMLElement, ContextMenuButtonProps>(
   function ContextMenuButton({ label, ...props }, ref) {
+    const isMobile = isMobileEnv();
     return (
       <Button
         {...props}
@@ -48,7 +56,11 @@ const ContextMenuButton = forwardRef<HTMLElement, ContextMenuButtonProps>(
         data-testid="track-context-menu-button"
         size="icon-sm"
         variant="text"
-        className="opacity-0 transition-none group-hover:opacity-100"
+        className={
+          isMobile
+            ? 'opacity-100'
+            : 'transition-none group-hover:opacity-100 max-md:opacity-100 md:opacity-0'
+        }
         onClick={(e) => e.stopPropagation()}
         aria-label={label}
       >
@@ -71,18 +83,33 @@ export const TitleCell = <T extends Track>({
   const hasAddToQueue = Boolean(meta?.onAddToQueue);
   const hasContextMenu = Boolean(ContextMenuWrapper);
   const hasActions = hasAddToQueue || hasContextMenu;
+  const artistName = track.artists?.map((a) => a.name).join(', ');
+  const isMobile = isMobileEnv();
 
   return (
     <td className="truncate px-2">
       <div className="flex items-center justify-between gap-2">
         <button
-          className="min-w-0 flex-1 cursor-pointer truncate text-left hover:underline"
+          className="min-w-0 flex-1 cursor-pointer truncate py-1.5 text-left hover:underline md:py-2"
           onClick={(e) => {
             e.stopPropagation();
             actions.onPlayNow?.(track);
           }}
         >
-          {getValue()}
+          <div className="truncate text-[13px] leading-tight font-semibold md:text-sm md:font-normal">
+            {cleanTitle(getValue() as string | undefined)}
+          </div>
+          {artistName && (
+            <div
+              className={
+                isMobile
+                  ? 'text-muted-foreground/75 truncate text-[11px] leading-tight'
+                  : 'text-muted-foreground/75 truncate text-[11px] leading-tight md:hidden'
+              }
+            >
+              {artistName}
+            </div>
+          )}
         </button>
         {showControls && hasActions && (
           <div className="flex items-center gap-1">

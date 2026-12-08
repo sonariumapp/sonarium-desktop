@@ -3,7 +3,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::actions::bridge_action;
-use super::routes::{AppState, BridgeErrorResponse};
+use super::routes::{AppState, ApiError};
 
 #[derive(Deserialize)]
 pub struct RegisterBody {
@@ -18,7 +18,7 @@ pub struct UnregisterBody {
 pub async fn register(
     State(state): State<AppState>,
     Json(body): Json<RegisterBody>,
-) -> Result<StatusCode, BridgeErrorResponse> {
+) -> Result<StatusCode, ApiError> {
     bridge_action(
         &state.bridge,
         "Views.register",
@@ -30,6 +30,6 @@ pub async fn register(
 pub async fn unregister(
     State(state): State<AppState>,
     Json(body): Json<UnregisterBody>,
-) -> Result<StatusCode, BridgeErrorResponse> {
+) -> Result<StatusCode, ApiError> {
     bridge_action(&state.bridge, "Views.unregister", json!({ "id": body.id })).await
 }

@@ -2,11 +2,6 @@ import { RefObject, useEffect, useRef } from 'react';
 
 import { SoundStatus } from '../types';
 
-const HAVE_FUTURE_DATA = 3;
-
-const isReadyToPlay = (audio: HTMLAudioElement): boolean =>
-  audio.readyState >= HAVE_FUTURE_DATA;
-
 export const usePlaybackStatus = (
   audioRef: RefObject<HTMLAudioElement | null>,
   status: SoundStatus,
@@ -14,6 +9,8 @@ export const usePlaybackStatus = (
   onError?: (error: Error) => void,
 ) => {
   const activeSrcRef = useRef(srcUrl);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -21,42 +18,72 @@ export const usePlaybackStatus = (
       return;
     }
 
-    const srcChanged = srcUrl !== activeSrcRef.current;
+    let cancelled = false;
+    let playPending = false;
 
     const tryPlay = () => {
-      if (!isReadyToPlay(audio)) {
+      if (cancelled || playPending) {
         return;
       }
-      if (!audio.paused) {
+      if (!audio.paused && !audio.ended) {
         return;
       }
       activeSrcRef.current = srcUrl;
-      audio.play().then(undefined, (err: DOMException) => {
-        if (err.name === 'AbortError') {
-          return;
-        }
-        onError?.(err);
-      });
+      // play() before readyState >= HAVE_FUTURE_DATA is valid: the browser
+      // waits for data. Gating this on srcChanged/readyState dropped the
+      // first play after a source swap because canplay had already fired.
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPending = true;
+        playPromise.then(
+          () => {
+            playPending = false;
+            if (cancelled) {
+              audio.pause();
+            }
+          },
+          (err: DOMException) => {
+            playPending = false;
+            if (
+              cancelled ||
+              err.name === 'AbortError' ||
+              err.name === 'NotSupportedError'
+            ) {
+              return;
+            }
+            onErrorRef.current?.(err);
+          },
+        );
+      }
     };
 
     switch (status) {
       case 'playing': {
-        if (!srcChanged) {
-          tryPlay();
-        }
+        tryPlay();
         const onCanPlay = () => tryPlay();
         audio.addEventListener('canplay', onCanPlay);
-        return () => audio.removeEventListener('canplay', onCanPlay);
+        audio.addEventListener('loadeddata', onCanPlay);
+        audio.addEventListener('seeked', onCanPlay);
+        return () => {
+          cancelled = true;
+          audio.removeEventListener('canplay', onCanPlay);
+          audio.removeEventListener('loadeddata', onCanPlay);
+          audio.removeEventListener('seeked', onCanPlay);
+        };
       }
       case 'paused': {
         audio.pause();
-        return;
+        return () => {
+          cancelled = true;
+        };
       }
       case 'stopped': {
         audio.pause();
         audio.currentTime = 0;
-        return;
+        return () => {
+          cancelled = true;
+        };
       }
     }
-  }, [status, srcUrl, audioRef, onError]);
+  }, [status, srcUrl, audioRef]);
 };

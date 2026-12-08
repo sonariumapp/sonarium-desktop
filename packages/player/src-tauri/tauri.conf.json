@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Nuclear",
-  "mainBinaryName": "nuclear-music-player",
-  "version": "1.58.0",
-  "identifier": "com.nuclearplayer",
+  "productName": "Sonarium",
+  "mainBinaryName": "sonarium",
+  "version": "1.0.0-beta.1",
+  "identifier": "com.sonarium.desktop",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
@@ -11,31 +11,29 @@
     "beforeBuildCommand": "cd ../.. && pnpm --filter @nuclearplayer/player build:frontend"
   },
   "app": {
-    "macOSPrivateApi": true,
     "windows": [
       {
-        "title": "Nuclear Music Player",
+        "title": "Sonarium",
         "width": 1280,
         "height": 720,
         "maximized": true,
         "resizable": true,
         "fullscreen": false,
-        "visible": false,
-        "create": false
+        "visible": false
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self' tauri: asset: http://asset.localhost; script-src 'self' 'unsafe-inline' 'unsafe-eval' tauri:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http: tauri: asset: http://asset.localhost; media-src 'self' data: blob: https: http: tauri: asset: http://asset.localhost http://127.0.0.1:*; connect-src 'self' tauri: ipc: http://ipc.localhost https: ws: wss: http://127.0.0.1:* http://localhost:*; font-src 'self' data: https:; frame-src https: blob:; object-src 'none'; base-uri 'self'"
     }
   },
   "bundle": {
     "active": true,
     "category": "Music",
-    "shortDescription": "Music streaming app for your desktop",
-    "longDescription": "Nuclear is a free, open-source music player without ads or tracking. Search for any song or artist, build playlists, and start listening.",
-    "copyright": "Copyright 2025-2026 nukeop",
-    "homepage": "https://nuclearplayer.com",
-    "createUpdaterArtifacts": true,
+    "shortDescription": "A mobile and desktop first music player",
+    "longDescription": "Sonarium is a mobile and desktop first music player. Local files, downloads, playlists, lyrics, plugins. The desktop edition runs on Linux, Windows and macOS, built on the Nuclear backend and the Sonarium plugin/theme ecosystem.",
+    "copyright": "Copyright 2025-2026 sonariumapp contributors",
+    "homepage": "https://sonariumapp.github.io",
+    "createUpdaterArtifacts": false,
     "targets": "all",
     "icon": [
       "icons/icon.png",
@@ -87,7 +85,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDczRDk0QzBFODNCNDEyNUUKUldSZUVyU0REa3paYzdTaE9IdlErcjNoTmdyMkNLL0d3alFZTHVMcytxQzJ3K1NJRlFWQlVaYk4K",
       "endpoints": [
-        "https://github.com/nukeop/nuclear/releases/latest/download/latest.json"
+        "https://github.com/sonariumapp/sonarium-desktop/releases/latest/download/latest.json"
       ]
     }
   }

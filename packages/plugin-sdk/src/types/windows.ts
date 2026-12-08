@@ -1,9 +1,27 @@
-import type { WindowOptions as TauriWindowOptions } from '@tauri-apps/api/window';
 import type { FC } from 'react';
 
 import type { NuclearPluginAPI } from '../api';
 
-export type WindowOptions = Omit<TauriWindowOptions, 'parent'>;
+/** Structural subset of Tauri's window options; the SDK does not depend on Tauri. */
+export type WindowOptions = {
+  title?: string;
+  width?: number;
+  height?: number;
+  x?: number;
+  y?: number;
+  minWidth?: number;
+  minHeight?: number;
+  maxWidth?: number;
+  maxHeight?: number;
+  resizable?: boolean;
+  fullscreen?: boolean;
+  decorations?: boolean;
+  transparent?: boolean;
+  alwaysOnTop?: boolean;
+  center?: boolean;
+  visible?: boolean;
+  [key: string]: unknown;
+};
 
 export type OpenWindowRequest<Params = unknown> = {
   options?: WindowOptions;

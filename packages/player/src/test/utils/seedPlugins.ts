@@ -16,13 +16,6 @@ type SeedParams = {
   installationMethod?: 'dev' | 'store';
   originalPath?: string;
   warnings?: string[];
-};
-
-type SeedPluginParams = Pick<
-  SeedParams,
-  'id' | 'version' | 'enabled' | 'installationMethod'
-> & {
-  displayName?: string;
   instance?: NuclearPlugin;
 };
 
@@ -34,21 +27,21 @@ export const seedPlugin = async ({
   version = '1.0.0',
   enabled = false,
   installationMethod = 'store',
-  displayName = id,
-  instance = new NuclearPluginBuilder().build(),
-}: SeedPluginParams) => {
+  instance,
+}: Pick<
+  SeedParams,
+  'id' | 'version' | 'enabled' | 'installationMethod' | 'instance'
+>) => {
   usePluginStore.setState((state) => ({
     plugins: {
       ...state.plugins,
       [id]: new PluginStateBuilder()
         .withId(id)
-        .withDisplayName(displayName)
         .withVersion(version)
-        .withPath(managedPathFor(id, version))
         .withEnabled(enabled)
         .withInstallationMethod(installationMethod)
-        .withInstance(instance)
-        .withApi(createPluginAPI(id, displayName))
+        .withInstance(instance ?? new NuclearPluginBuilder().build())
+        .withApi(createPluginAPI(id, id))
         .build(),
     },
   }));

@@ -23,6 +23,11 @@ const tryPairStreaming = (host: ProvidersHost): void => {
   if (currentStreamingId === metadataProvider.streamingProviderId) {
     return;
   }
+  // Keep the preferred lossless streaming provider (Monochrome) when the
+  // metadata provider advertises a different paired streamer.
+  if (currentStreamingId?.toLowerCase().includes('monochrome')) {
+    return;
+  }
 
   const streamingProvider = host.get(
     metadataProvider.streamingProviderId,

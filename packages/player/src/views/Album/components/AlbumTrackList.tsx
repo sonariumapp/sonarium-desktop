@@ -4,6 +4,7 @@ import { useTranslation } from '@nuclearplayer/i18n';
 import { TrackTable } from '@nuclearplayer/ui';
 
 import { ConnectedTrackTable } from '../../../components/ConnectedTrackTable';
+import { ErrorState } from '../../../components/ErrorState';
 import { albumToTracks, useAlbumDetails } from '../../../queries/albumDetails';
 
 type AlbumTrackListProps = {
@@ -20,6 +21,7 @@ export const AlbumTrackList: FC<AlbumTrackListProps> = ({
     data: album,
     isLoading,
     isError,
+    refetch,
   } = useAlbumDetails(providerId, albumId);
 
   const tracks = useMemo(() => (album ? albumToTracks(album) : []), [album]);
@@ -35,9 +37,12 @@ export const AlbumTrackList: FC<AlbumTrackListProps> = ({
 
   if (isError) {
     return (
-      <div className="text-accent-red p-4">
-        {t('errors.failedToLoadTracks')}
-      </div>
+      <ErrorState
+        message={t('errors.failedToLoadTracks')}
+        onRetry={() => void refetch()}
+        size="sm"
+        data-testid="album-tracks-error"
+      />
     );
   }
 

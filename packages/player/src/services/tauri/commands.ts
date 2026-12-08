@@ -21,8 +21,13 @@ export const extractZip = async (
 export const downloadFile = async (
   url: string,
   destPath: string,
+  downloadId?: string,
 ): Promise<void> => {
-  await invoke('download_file', { url, destPath });
+  await invoke('download_file', { url, destPath, downloadId });
+};
+
+export const cancelDownload = async (downloadId: string): Promise<boolean> => {
+  return invoke<boolean>('cancel_download', { downloadId });
 };
 
 export const sha256File = async (path: string): Promise<string> => {

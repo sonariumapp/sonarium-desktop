@@ -58,8 +58,8 @@ export class NuclearAPI {
   readonly Lyrics: LyricsAPI;
   readonly Navigation: NavigationAPI;
   readonly Views: ViewsAPI;
-  readonly Windows: WindowsAPI;
   readonly History: HistoryAPI;
+  readonly Windows: WindowsAPI;
 
   constructor(opts?: {
     settingsHost?: SettingsHost;
@@ -80,8 +80,8 @@ export class NuclearAPI {
     lyricsHost?: LyricsHost;
     navigationHost?: NavigationHost;
     viewsHost?: ViewsHost;
-    windowsHost?: WindowsHost;
     historyHost?: HistoryHost;
+    windowsHost?: WindowsHost;
     widgetRegistry?: WidgetRegistry;
     pluginId?: string;
   }) {
@@ -107,8 +107,8 @@ export class NuclearAPI {
     this.Lyrics = new LyricsAPI(opts?.lyricsHost);
     this.Navigation = new NavigationAPI(opts?.navigationHost);
     this.Views = new ViewsAPI(opts?.viewsHost);
-    this.Windows = new WindowsAPI(opts?.windowsHost);
     this.History = new HistoryAPI(opts?.historyHost);
+    this.Windows = new WindowsAPI(opts?.windowsHost);
   }
 }
 

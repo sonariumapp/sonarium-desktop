@@ -2,6 +2,8 @@ import shuffle from 'lodash-es/shuffle';
 
 import type { QueueItem, RepeatMode } from '@nuclearplayer/model';
 
+import type { ShufflePick } from './shuffleMode';
+
 export class PlayOrder {
   constructor(
     readonly itemIds: string[],
@@ -29,7 +31,7 @@ export class PlayOrder {
     return this.itemIds.findIndex((itemId) => itemId === this.playNextTailId);
   }
 
-  shuffle() {
+  shuffle(pick: ShufflePick = shuffle) {
     const currentItemId = this.currentItemId;
     if (!currentItemId) {
       return this;
@@ -37,14 +39,41 @@ export class PlayOrder {
     const otherItemIds = this.itemIds.filter(
       (itemId) => itemId !== currentItemId,
     );
-    return new PlayOrder([currentItemId, ...shuffle(otherItemIds)], 0, null);
+    return new PlayOrder([currentItemId, ...pick(otherItemIds)], 0, null);
   }
 
-  shuffleIn(newItemIds: string[]) {
+  shuffleAll(pick: ShufflePick = shuffle) {
+    if (this.itemIds.length <= 1) {
+      return this;
+    }
+    return new PlayOrder(pick(this.itemIds), 0, null);
+  }
+
+  moveBefore(itemId: string, beforeItemId: string | null) {
+    if (!this.itemIds.includes(itemId) || itemId === beforeItemId) {
+      return this;
+    }
+    const currentItemId = this.currentItemId;
+    const otherIds = this.itemIds.filter((id) => id !== itemId);
+    const insertIndex =
+      beforeItemId === null ? otherIds.length : otherIds.indexOf(beforeItemId);
+    const targetIndex = insertIndex === -1 ? otherIds.length : insertIndex;
+    const nextItemIds = [
+      ...otherIds.slice(0, targetIndex),
+      itemId,
+      ...otherIds.slice(targetIndex),
+    ];
+    const nextCursor = currentItemId
+      ? Math.max(0, nextItemIds.indexOf(currentItemId))
+      : this.cursor;
+    return new PlayOrder(nextItemIds, nextCursor, this.playNextTailId);
+  }
+
+  shuffleIn(newItemIds: string[], pick: ShufflePick = shuffle) {
     const allItemIds = [...this.itemIds, ...newItemIds];
     const firstShuffledSlot = Math.max(this.cursor, this.playNextTailSlot) + 1;
     const protectedItemIds = allItemIds.slice(0, firstShuffledSlot);
-    const shuffledItemIds = shuffle(allItemIds.slice(firstShuffledSlot));
+    const shuffledItemIds = pick(allItemIds.slice(firstShuffledSlot));
     return new PlayOrder(
       [...protectedItemIds, ...shuffledItemIds],
       this.cursor,
@@ -114,7 +143,11 @@ export class PlayOrder {
     return new PlayOrder(this.itemIds, cursor, this.playNextTailId);
   }
 
-  next(repeatMode: RepeatMode, shuffleEnabled: boolean) {
+  next(
+    repeatMode: RepeatMode,
+    shuffleEnabled: boolean,
+    pick: ShufflePick = shuffle,
+  ) {
     if (this.cursor < this.lastSlot) {
       return this.moveTo(this.cursor + 1);
     }
@@ -125,11 +158,7 @@ export class PlayOrder {
       return this.moveTo(0);
     }
     const otherItemIds = this.itemIds.slice(0, this.lastSlot);
-    return new PlayOrder(
-      [...shuffle(otherItemIds), this.currentItemId],
-      0,
-      null,
-    );
+    return new PlayOrder([...pick(otherItemIds), this.currentItemId], 0, null);
   }
 
   previous(repeatMode: RepeatMode) {
@@ -142,3 +171,28 @@ export class PlayOrder {
     return this;
   }
 }
+
+export const orderQueueItems = (
+  items: QueueItem[],
+  playOrder: string[],
+): QueueItem[] => {
+  if (playOrder.length === 0) {
+    return items;
+  }
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const ordered: QueueItem[] = [];
+  const seen = new Set<string>();
+  for (const id of playOrder) {
+    const item = byId.get(id);
+    if (item && !seen.has(id)) {
+      ordered.push(item);
+      seen.add(id);
+    }
+  }
+  for (const item of items) {
+    if (!seen.has(item.id)) {
+      ordered.push(item);
+    }
+  }
+  return ordered;
+};

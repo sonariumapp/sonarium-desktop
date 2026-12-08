@@ -22,7 +22,7 @@ const InstalledPluginsContent: FC<{
   }
 
   return (
-    <ScrollableArea className="flex-1 overflow-hidden">
+    <ScrollableArea className="min-h-0 flex-1 overflow-hidden">
       <div className="flex flex-col gap-4 overflow-visible px-2 py-2">
         {plugins.map((plugin) => (
           <ConnectedPluginItem key={plugin.metadata.id} plugin={plugin} />
@@ -39,6 +39,11 @@ export const InstalledPlugins: FC<InstalledPluginsProps> = ({
   const store = usePluginStore();
   const plugins = store.getAllPlugins();
 
+  // Local plugin loading is a desktop development flow; on android only
+  // sha256-pinned store installs are allowed.
+  const canAddLocalPlugins =
+    typeof navigator === 'undefined' || !/Android/i.test(navigator.userAgent);
+
   const handleAdd = async () => {
     const path = await open({ directory: true, multiple: false });
     if (isString(path)) {
@@ -47,12 +52,14 @@ export const InstalledPlugins: FC<InstalledPluginsProps> = ({
   };
 
   return (
-    <div className="relative flex w-full flex-1 flex-col gap-4 overflow-hidden">
-      <div className="flex items-center">
-        <Button onClick={handleAdd} size="sm">
-          {t('addPlugin')}
-        </Button>
-      </div>
+    <div className="relative flex min-h-0 w-full flex-1 flex-col gap-4 overflow-hidden">
+      {canAddLocalPlugins && (
+        <div className="flex items-center">
+          <Button onClick={handleAdd} size="sm">
+            {t('addPlugin')}
+          </Button>
+        </div>
+      )}
       <InstalledPluginsContent plugins={plugins} onGoToStore={onGoToStore} />
     </div>
   );

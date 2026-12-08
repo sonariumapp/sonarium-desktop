@@ -12,7 +12,7 @@ export const CardSkeleton: FC<CardSkeletonProps> = ({ className }) => (
   <div
     data-testid="card-skeleton"
     className={cn(
-      'surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2',
+      'surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2',
       className,
     )}
   >

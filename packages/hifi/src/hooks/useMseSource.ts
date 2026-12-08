@@ -8,6 +8,7 @@ export const useMseSource = (
   src: AudioSource,
   onError?: (error: Error) => void,
   onSourceInvalid?: () => void,
+  onStartPositionApplied?: () => void,
 ) => {
   const controllerRef = useRef<MseController | null>(null);
 
@@ -26,6 +27,8 @@ export const useMseSource = (
     controllerRef.current = controller;
     controller.init(audio, src.url, {
       codec: src.codec,
+      startPositionSeconds: src.startPositionSeconds,
+      onStartPositionApplied,
       onError,
       onSourceInvalid,
     });
@@ -48,5 +51,14 @@ export const useMseSource = (
       controller.destroy(audio);
       controllerRef.current = null;
     };
-  }, [src.url, src.protocol, audioRef, onError, onSourceInvalid]);
+  }, [
+    src.url,
+    src.protocol,
+    src.codec,
+    src.startPositionSeconds,
+    audioRef,
+    onError,
+    onSourceInvalid,
+    onStartPositionApplied,
+  ]);
 };

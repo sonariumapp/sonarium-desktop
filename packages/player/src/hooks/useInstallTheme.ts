@@ -5,6 +5,7 @@ import { useTranslation } from '@nuclearplayer/i18n';
 import { type MarketplaceTheme } from '@nuclearplayer/themes';
 
 import { themeRegistryApi } from '../apis/themeRegistryApi';
+import { loadAndApplyMarketplaceTheme } from '../services/advancedThemeService';
 import { useThemeStore } from '../stores/themeStore';
 import { reportError } from '../utils/logging';
 import { ensureDir } from '../utils/path';
@@ -34,8 +35,10 @@ export const useInstallTheme = () => {
     },
     onSuccess: (theme) => {
       const store = useThemeStore.getState();
+      // Reinstalling used to append a duplicate entry; keep one row per id and
+      // apply the theme immediately so "Install" has a visible result.
       store.setMarketplaceThemes([
-        ...store.marketplaceThemes,
+        ...store.marketplaceThemes.filter((entry) => entry.id !== theme.id),
         {
           id: theme.id,
           name: theme.name,
@@ -45,6 +48,12 @@ export const useInstallTheme = () => {
       queryClient.invalidateQueries({
         queryKey: MARKETPLACE_THEMES_QUERY_KEY,
       });
+      void loadAndApplyMarketplaceTheme(theme.id).catch((error) =>
+        reportError('themes', {
+          userMessage: t('store.installError', { name: theme.name }),
+          error,
+        }),
+      );
     },
     onError: (error, { theme }) => {
       reportError('themes', {

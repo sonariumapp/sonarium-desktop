@@ -6,10 +6,13 @@ import { vi, type Mock } from 'vitest';
 
 import type { PlaylistItem } from '@nuclearplayer/model';
 
-import { PlayerBarWrapper } from '../../integration-tests/PlayerBar.test-wrapper';
 import { QueueWrapper } from '../../integration-tests/Queue.test-wrapper';
 import { providersHost } from '../../services/providersHost';
+import { useDownloadStore } from '../../stores/downloadStore';
+import { useFavoritesStore } from '../../stores/favoritesStore';
+import { usePlaylistStore } from '../../stores/playlistStore';
 import { useQueueStore } from '../../stores/queue/queueStore';
+import { useSoundStore } from '../../stores/soundStore';
 import { useStartupStore } from '../../stores/startupStore';
 import { MetadataProviderBuilder } from '../../test/builders/MetadataProviderBuilder';
 import { PlaylistBuilder } from '../../test/builders/PlaylistBuilder';
@@ -41,9 +44,11 @@ vi.mock('sonner', () => ({
   },
 }));
 
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn().mockResolvedValue(9100),
-}));
+vi.mock('@tauri-apps/api/core', async () => {
+  const { defaultInvokeResult } =
+    await import('../../test/utils/defaultInvokeResult');
+  return { invoke: vi.fn((cmd: string) => defaultInvokeResult(cmd)) };
+});
 
 const defaultPlaylist = () =>
   new PlaylistBuilder()
@@ -56,11 +61,14 @@ describe('PlaylistDetail view', () => {
     mockUuid.reset();
     resetInMemoryTauriStore();
     useQueueStore.setState({ items: [], currentIndex: 0 });
+    useFavoritesStore.setState({ tracks: [], albums: [], artists: [] });
+    useDownloadStore.setState({ items: {}, downloadingKeys: {} });
     useStartupStore.setState({ isStartingUp: false });
     providersHost.clear();
     PlaylistDetailWrapper.seedPlaylist(defaultPlaylist());
     (dialog.save as Mock).mockResolvedValue(null);
     toastError.mockClear();
+    toastSuccess.mockClear();
   });
 
   it('(Snapshot) renders playlist detail with tracks', async () => {
@@ -144,7 +152,7 @@ describe('PlaylistDetail view', () => {
     expect(queueItems[0]?.title).toBe('Giant Steps');
     expect(queueItems[1]?.title).toBe('So What');
     await waitFor(() => {
-      expect(PlayerBarWrapper.isPlaying).toBe(true);
+      expect(useSoundStore.getState().status).toBe('playing');
     });
   });
 
@@ -316,6 +324,34 @@ describe('PlaylistDetail view', () => {
     expect(PlaylistDetailWrapper.artworkImages.length).toBeGreaterThan(0);
   });
 
+  it('sets a custom cover from track artwork', async () => {
+    PlaylistDetailWrapper.seedPlaylist(
+      new PlaylistBuilder()
+        .withId('cover-playlist')
+        .withName('Playlist With Cover')
+        .withTrackArtworks([
+          'https://example.com/cover-one.jpg',
+          'https://example.com/cover-two.jpg',
+        ]),
+    );
+
+    await PlaylistDetailWrapper.mount('cover-playlist');
+    await PlaylistDetailWrapper.actionsButton.click();
+    await userEvent.click(screen.getByTestId('change-cover-action'));
+
+    const options = await screen.findAllByTestId('playlist-cover-option');
+    expect(options).toHaveLength(2);
+    await userEvent.click(options[1]!);
+
+    await waitFor(() => {
+      expect(
+        usePlaylistStore.getState().playlists.get('cover-playlist')?.artwork,
+      ).toEqual({
+        items: [{ url: 'https://example.com/cover-two.jpg', purpose: 'cover' }],
+      });
+    });
+  });
+
   it('renames the playlist via the edit button', async () => {
     await PlaylistDetailWrapper.mount('test-playlist');
 
@@ -440,6 +476,180 @@ describe('PlaylistDetail view', () => {
           description: 'Dialog unavailable',
         });
       });
+    });
+  });
+
+  describe('Add songs area inside playlist', () => {
+    it('renders the Add songs panel for editable playlists and hides it for read-only playlists', async () => {
+      await PlaylistDetailWrapper.mount('test-playlist');
+      expect(
+        screen.getByTestId('playlist-add-songs-panel'),
+      ).toBeInTheDocument();
+
+      PlaylistDetailWrapper.seedPlaylist(
+        new PlaylistBuilder()
+          .withId('readonly-playlist')
+          .withName('Read-Only')
+          .readOnly()
+          .withOrigin({ provider: 'example-music', id: 'ext-1' })
+          .withTrackNames(['Track A']),
+      );
+      await PlaylistDetailWrapper.mount('readonly-playlist');
+      expect(
+        screen.queryByTestId('playlist-add-songs-panel'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('searches via MetadataProvider and adds a track into the playlist', async () => {
+      const searchMock = vi.fn(async () => ({
+        tracks: [
+          {
+            title: 'Round Midnight',
+            artists: [
+              {
+                name: 'Thelonious Monk',
+                roles: ['primary'],
+                source: { provider: 'test-meta', id: 'artist-monk' },
+              },
+            ],
+            durationMs: 192000,
+            source: { provider: 'test-meta', id: 'track-monk-1' },
+          },
+        ],
+      }));
+      providersHost.register(
+        new MetadataProviderBuilder()
+          .withId('test-meta')
+          .withSearchCapabilities(['unified', 'tracks'])
+          .withSearch(searchMock)
+          .build(),
+      );
+
+      await PlaylistDetailWrapper.mount('test-playlist');
+
+      const input = screen.getByTestId('playlist-add-songs-input');
+      await userEvent.type(input, 'Round Midnight{Enter}');
+
+      const resultRow = await screen.findByTestId('playlist-add-song-result');
+      expect(resultRow).toHaveTextContent('Round Midnight');
+      expect(resultRow).toHaveTextContent('Thelonious Monk');
+
+      const addBtn = screen.getByTestId('playlist-add-song-button');
+      expect(addBtn).toHaveTextContent('Add');
+      await userEvent.click(addBtn);
+
+      await waitFor(() => {
+        const updated = usePlaylistStore
+          .getState()
+          .playlists.get('test-playlist');
+        expect(updated?.items).toHaveLength(3);
+        expect(updated?.items[2]?.track.title).toBe('Round Midnight');
+      });
+
+      expect(screen.getByTestId('playlist-add-song-button')).toHaveTextContent(
+        'Added',
+      );
+      expect(screen.getByTestId('playlist-add-song-button')).toBeDisabled();
+      expect(toastSuccess).toHaveBeenCalled();
+    });
+
+    it('lets the user pick a liked song to populate an empty playlist', async () => {
+      PlaylistDetailWrapper.seedPlaylist(
+        new PlaylistBuilder()
+          .withId('empty-playlist')
+          .withName('Empty Playlist'),
+      );
+      useFavoritesStore.setState({
+        tracks: [
+          {
+            addedAtIso: new Date().toISOString(),
+            ref: {
+              title: 'Blue in Green',
+              artists: [
+                {
+                  name: 'Miles Davis',
+                  roles: ['primary'],
+                  source: { provider: 'test', id: 'miles' },
+                },
+              ],
+              durationMs: 327000,
+              source: { provider: 'test', id: 'blue-in-green' },
+            },
+          },
+        ],
+      });
+
+      await PlaylistDetailWrapper.mount('empty-playlist');
+      expect(PlaylistDetailWrapper.emptyState).toBeInTheDocument();
+
+      await userEvent.click(screen.getByTestId('playlist-add-songs-tab-liked'));
+
+      const resultRow = await screen.findByTestId('playlist-add-song-result');
+      expect(resultRow).toHaveTextContent('Blue in Green');
+
+      await userEvent.click(screen.getByTestId('playlist-add-song-button'));
+
+      await waitFor(() => {
+        expect(PlaylistDetailWrapper.trackTable).toHaveTextContent(
+          'Blue in Green',
+        );
+        expect(PlaylistDetailWrapper.emptyState).not.toBeInTheDocument();
+      });
+    });
+
+    it('uses downloaded artwork in the add songs list', async () => {
+      useDownloadStore.setState({
+        items: {
+          'download-1': {
+            key: 'download-1',
+            fileName: 'download-1.mp3',
+            title: 'Downloaded Song',
+            artist: 'Downloaded Artist',
+            durationMs: 180000,
+            artworkUrl: 'https://example.com/downloaded.jpg',
+            downloadedAtIso: new Date().toISOString(),
+          },
+        },
+        downloadingKeys: {},
+      });
+
+      await PlaylistDetailWrapper.mount('test-playlist');
+      await userEvent.click(
+        screen.getByTestId('playlist-add-songs-tab-downloaded'),
+      );
+
+      const row = await screen.findByTestId('playlist-add-song-result');
+      expect(row.querySelector('img')).toHaveAttribute(
+        'src',
+        'https://example.com/downloaded.jpg',
+      );
+    });
+
+    it('falls back to streaming provider search when no metadata provider is registered', async () => {
+      const streamingSearch = vi.fn(async () => [
+        {
+          id: 'yt-fallback-1',
+          title: 'Daft Punk - Digital Love',
+          durationMs: 298000,
+          failed: false,
+          source: { provider: 'youtube', id: 'yt-fallback-1' },
+        },
+      ]);
+      providersHost.register(
+        new StreamingProviderBuilder()
+          .withSearchForTrack(streamingSearch)
+          .build(),
+      );
+
+      await PlaylistDetailWrapper.mount('test-playlist');
+
+      const input = screen.getByTestId('playlist-add-songs-input');
+      await userEvent.type(input, 'Digital Love{Enter}');
+
+      const resultRow = await screen.findByTestId('playlist-add-song-result');
+      expect(resultRow).toHaveTextContent('Digital Love');
+      expect(resultRow).toHaveTextContent('Daft Punk');
+      expect(streamingSearch).toHaveBeenCalledWith('', 'Digital Love');
     });
   });
 });

@@ -11,7 +11,9 @@ if (import.meta.env.DEV) {
 }
 
 export const DevTools: FC = () => {
-  if (import.meta.env.MODE === 'test') {
+  // Developer tooling must not ship in release builds: the overlay keeps
+  // listeners and a second React tree alive on low-end phones.
+  if (!import.meta.env.DEV || import.meta.env.MODE === 'test') {
     return null;
   }
 

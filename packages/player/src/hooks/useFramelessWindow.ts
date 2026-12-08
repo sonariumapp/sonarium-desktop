@@ -8,18 +8,22 @@ export const useFramelessWindow = () => {
   const [customTitleBar] = useCoreSetting<boolean>('appearance.customTitleBar');
 
   useEffect(() => {
-    const window = getCurrentWindow();
+    try {
+      const window = getCurrentWindow();
 
-    if (customTitleBar) {
-      window.setDecorations(false);
-      // Removing decorations causes the window to become unminimizable
-      // We need to explicitly add the attribute back
-      window.setMinimizable(true);
-    }
+      if (customTitleBar) {
+        Promise.resolve(window.setDecorations(false)).catch(() => {});
+        // Removing decorations causes the window to become unminimizable
+        // We need to explicitly add the attribute back
+        Promise.resolve(window.setMinimizable(true)).catch(() => {});
+      }
 
-    if (!customTitleBar && frameless !== undefined) {
-      window.setDecorations(!frameless);
-      window.setMinimizable(true);
+      if (!customTitleBar && frameless !== undefined) {
+        Promise.resolve(window.setDecorations(!frameless)).catch(() => {});
+        Promise.resolve(window.setMinimizable(true)).catch(() => {});
+      }
+    } catch {
+      // Ignore on mobile WebView
     }
   }, [frameless, customTitleBar]);
 

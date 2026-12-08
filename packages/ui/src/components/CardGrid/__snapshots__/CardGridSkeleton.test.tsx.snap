@@ -8,7 +8,7 @@ exports[`CardGridSkeleton > (Snapshot) Renders correctly 1`] = `
     role="grid"
   >
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
       data-testid="card-skeleton"
     >
       <div
@@ -41,7 +41,7 @@ exports[`CardGridSkeleton > (Snapshot) Renders correctly 1`] = `
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
       data-testid="card-skeleton"
     >
       <div
@@ -74,7 +74,7 @@ exports[`CardGridSkeleton > (Snapshot) Renders correctly 1`] = `
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
       data-testid="card-skeleton"
     >
       <div
@@ -107,7 +107,7 @@ exports[`CardGridSkeleton > (Snapshot) Renders correctly 1`] = `
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
       data-testid="card-skeleton"
     >
       <div
@@ -140,7 +140,7 @@ exports[`CardGridSkeleton > (Snapshot) Renders correctly 1`] = `
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
       data-testid="card-skeleton"
     >
       <div
@@ -173,7 +173,7 @@ exports[`CardGridSkeleton > (Snapshot) Renders correctly 1`] = `
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
       data-testid="card-skeleton"
     >
       <div
@@ -206,7 +206,7 @@ exports[`CardGridSkeleton > (Snapshot) Renders correctly 1`] = `
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
       data-testid="card-skeleton"
     >
       <div
@@ -239,7 +239,7 @@ exports[`CardGridSkeleton > (Snapshot) Renders correctly 1`] = `
       </div>
     </div>
     <div
-      class="surface-card border-border shadow-shadow flex w-42 flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
+      class="surface-card border-border shadow-shadow flex w-42 max-w-full flex-col items-stretch gap-2 rounded-md border-(length:--border-width) p-2"
       data-testid="card-skeleton"
     >
       <div

@@ -26,6 +26,10 @@ export const fakeMarketplacePlugins: MarketplacePlugin[] = [
     description: 'Stream music from YouTube',
     author: 'nukeop',
     repo: 'NuclearPlayer/nuclear-youtube-plugin',
+    icon: {
+      type: 'link',
+      link: 'https://example.com/registry-youtube-icon.png',
+    },
     category: 'streaming',
     addedAt: '2026-01-15T00:00:00Z',
   },

@@ -1,0 +1,27 @@
+# Maintainer: ivan-petrovich1 <ivan-petrovich1@users.noreply.github.com>
+pkgname=nuclear-mobile-bin
+pkgver=1.0.8
+pkgrel=1
+pkgdesc="Enhanced multi-platform fork of Nuclear music player (Tauri desktop build)"
+arch=('x86_64')
+url="https://github.com/ivan-petrovich1/nuclear-mobile"
+license=('AGPL-3.0-only')
+depends=(
+  'webkit2gtk-4.1'
+  'gtk3'
+  'libappindicator-gtk3'
+  'librsvg'
+  'openssl'
+  'gst-plugins-base'
+  'gst-plugins-good'
+  'gst-libav'
+)
+provides=('nuclear-player')
+conflicts=('nuclear-player' 'nuclear-player-bin')
+options=('!strip')
+source_x86_64=("${pkgname}-${pkgver}.deb::https://github.com/ivan-petrovich1/nuclear-mobile/releases/download/v${pkgver}/Nuclear-Linux-amd64.deb")
+sha256sums_x86_64=('ff4ce9116c36e2eecf8ded9f4c092c6d8001d511edb54a4b90e57c2279a5eca7')
+
+package() {
+  tar -xf "${srcdir}/data.tar."* -C "${pkgdir}"
+}

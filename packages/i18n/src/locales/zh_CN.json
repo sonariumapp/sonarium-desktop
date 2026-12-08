@@ -1,7 +1,7 @@
 {
   "common": {
     "app": {
-      "name": "Nuclear",
+      "name": "Sonarium",
       "description": "面向桌面端的音乐流媒体应用"
     },
     "actions": {
@@ -24,6 +24,13 @@
     "errors": {
       "network": "网络错误。请检查你的连接。",
       "notFound": "未找到"
+    },
+    "errorRoute": {
+      "title": "出了点问题",
+      "description": "意外错误中断了此页面。你的资料库和设置不受影响。",
+      "retry": "重试",
+      "home": "回到首页",
+      "details": "技术详情"
     }
   },
   "navigation": {
@@ -88,7 +95,7 @@
     "discovery": "发现",
     "discoveryDescription": "发现音源会根据你的收听内容推荐新曲目。点击底部栏中的收录机图标即可开启音乐发现。",
     "lyrics": "歌词",
-    "lyricsDescription": "歌词音源为当前曲目提供歌词。Nuclear 会同时从所有歌词音源获取歌词，并显示最佳结果。你可以在歌词视图中选择其他音源的歌词。",
+    "lyricsDescription": "歌词音源为当前曲目提供歌词。Sonarium 会同时从所有歌词音源获取歌词，并显示最佳结果。你可以在歌词视图中选择其他音源的歌词。",
     "lockedReason": "<metadata>{{metadataName}}</metadata> 元数据音源需要 <streaming>{{streamingName}}</streaming> 流媒体音源。",
     "missingStreamingProvider": "所需的流媒体提供商“{{providerId}}”不可用",
     "noProviders": "未安装任何提供商"
@@ -174,7 +181,9 @@
       "removeFrom": "从文件夹中移除",
       "empty": "此文件夹为空",
       "emptyDescription": "从播放列表的菜单中把播放列表移到这里，或新建一个。"
-    }
+    },
+    "importM3u8": "Import from M3U/M3U8",
+    "exportM3u8": "Export as M3U/M3U8"
   },
   "search": {
     "title": "搜索",
@@ -263,7 +272,7 @@
   },
   "dashboard": {
     "title": "主页",
-    "empty-state": "欢迎使用 Nuclear",
+    "empty-state": "欢迎使用 Sonarium",
     "empty-state-description": "安装插件后，即可在此处查看热门曲目、新发行内容和推荐。",
     "empty-state-action": "浏览插件",
     "top-tracks": "热门曲目",
@@ -331,7 +340,7 @@
     "clickToRestart": "点击重启"
   },
   "flatpak": {
-    "sandboxWarning": "你正在 Flatpak 沙盒中运行 Nuclear。部分功能可能无法正常工作。如果遇到问题，请改用 .deb 或 AppImage 版本。",
+    "sandboxWarning": "你正在 Flatpak 沙盒中运行 Sonarium。部分功能可能无法正常工作。如果遇到问题，请改用 .deb 或 AppImage 版本。",
     "dismiss": "知道了"
   },
   "preferences": {
@@ -398,6 +407,10 @@
       "titleBarStyle": {
         "title": "标题栏样式",
         "description": "选择自定义标题栏控件的视觉样式。"
+      },
+      "themeMode": {
+        "title": "主题模式",
+        "description": "跟随系统的深色/浅色设置，或选择固定主题。"
       }
     },
     "lyrics": {
@@ -468,12 +481,12 @@
       "title": "集成",
       "jam": {
         "enabled": {
-          "title": "Nuclear Jam",
-          "description": "启动一个本地网页服务器，让你可以通过局域网内的其他设备控制 Nuclear。"
+          "title": "Sonarium Jam",
+          "description": "启动一个本地网页服务器，让你可以通过局域网内的其他设备控制 Sonarium。"
         },
         "remoteUrl": {
           "title": "远程网址",
-          "description": "在其他设备上打开此网址即可控制 Nuclear。"
+          "description": "在其他设备上打开此网址即可控制 Sonarium。"
         },
         "apiUrl": {
           "title": "API 网址",
@@ -493,11 +506,11 @@
       "mpd": {
         "enabled": {
           "title": "启用 MPD 服务器",
-          "description": "启动一个兼容 MPD 的本地服务器，使 MPD 客户端可以控制 Nuclear。"
+          "description": "启动一个兼容 MPD 的本地服务器，使 MPD 客户端可以控制 Sonarium。"
         },
         "serverUrl": {
           "title": "MPD 服务器网址",
-          "description": "将你的 MPD 客户端指向此地址即可连接 Nuclear。"
+          "description": "将你的 MPD 客户端指向此地址即可连接 Sonarium。"
         }
       },
       "discord": {
@@ -619,7 +632,7 @@
     "noLyricsDescription": "{{providers, list}} 没有返回结果。",
     "noLyricsFromAnyProvider": "没有歌词提供商返回结果。",
     "loadError": "无法加载歌词",
-    "loadErrorDescription": "请检查与 Nuclear 的连接，然后重试。",
+    "loadErrorDescription": "请检查与 Sonarium 的连接，然后重试。",
     "providerError": "歌词提供商加载歌词失败",
     "instrumental": "纯音乐",
     "instrumentalDescription": "此曲目没有歌词。",
@@ -653,12 +666,12 @@
   },
   "remote": {
     "connecting": {
-      "title": "正在连接 Nuclear……",
-      "subtitle": "请确保 Nuclear 正在运行，且已启用 Nuclear Jam"
+      "title": "正在连接 Sonarium……",
+      "subtitle": "请确保 Sonarium 正在运行，且已启用 Sonarium Jam"
     },
     "error": {
-      "title": "无法连接到 Nuclear",
-      "subtitle": "请确保 Nuclear 正在运行，并在设置中启用 Nuclear Jam"
+      "title": "无法连接到 Sonarium",
+      "subtitle": "请确保 Sonarium 正在运行，并在设置中启用 Sonarium Jam"
     },
     "connection": {
       "connecting": "连接中",
@@ -673,22 +686,22 @@
     "queue": {
       "upNext": "接下来播放",
       "emptyTitle": "队列为空",
-      "emptySubtitle": "在 Nuclear 中添加曲目后即可在此查看"
+      "emptySubtitle": "在 Sonarium 中添加曲目后即可在此查看"
     },
     "search": {
       "placeholder": "搜索音乐",
       "emptyTitle": "没有结果",
       "emptyDescription": "未找到与你的搜索词匹配的内容",
       "errorTitle": "搜索失败",
-      "errorDescription": "请检查与 Nuclear 的连接，然后重试"
+      "errorDescription": "请检查与 Sonarium 的连接，然后重试"
     },
     "qrCode": {
-      "tooltip": "Nuclear Jam 远程控制",
-      "instructions": "扫描二维码或复制下方地址，即可连接到 Nuclear Jam"
+      "tooltip": "Sonarium Jam 远程控制",
+      "instructions": "扫描二维码或复制下方地址，即可连接到 Sonarium Jam"
     }
   },
   "titleBar": {
-    "title": "Nuclear 音乐播放器",
+    "title": "Sonarium",
     "minimize": "最小化",
     "maximize": "最大化",
     "close": "关闭"
@@ -705,5 +718,10 @@
       "plugin": "插件",
       "docs": "文档"
     }
+  },
+  "dsp": {
+    "preamp": "前置放大",
+    "clipLight": "削波指示灯",
+    "clipLightTitle": "最近一秒内输出达到满刻度时点亮。若持续点亮，请降低前置增益。"
   }
 }

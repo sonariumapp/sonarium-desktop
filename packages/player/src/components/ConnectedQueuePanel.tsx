@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
-import { EllipsisIcon, Trash2Icon } from 'lucide-react';
+import { DownloadIcon, EllipsisIcon, Trash2Icon } from 'lucide-react';
 import { FC, useState } from 'react';
 
 import { useTranslation } from '@nuclearplayer/i18n';
@@ -8,6 +8,8 @@ import { Button, Dialog, Input, Popover, QueuePanel } from '@nuclearplayer/ui';
 import { useCurrentQueueItem } from '../hooks/useCurrentQueueItem';
 import { useQueue } from '../hooks/useQueue';
 import { useQueueActions } from '../hooks/useQueueActions';
+import { haptic } from '../services/androidMediaBridge';
+import { useDownloadStore } from '../stores/downloadStore';
 import { usePlaylistStore } from '../stores/playlistStore';
 
 type ConnectedQueuePanelProps = {
@@ -23,10 +25,12 @@ export const ConnectedQueuePanel: FC<ConnectedQueuePanelProps> = ({
   const actions = useQueueActions();
 
   const handleSelectItem = (itemId: string) => {
+    haptic('light');
     actions.goToId(itemId);
   };
 
   const handleRemoveItem = (itemId: string) => {
+    haptic('medium');
     actions.removeByIds([itemId]);
   };
 
@@ -61,6 +65,7 @@ export const QueueHeaderActions: FC = () => {
   const saveQueueAsPlaylist = usePlaylistStore(
     (state) => state.saveQueueAsPlaylist,
   );
+  const downloadTracks = useDownloadStore((state) => state.downloadTracks);
 
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [playlistName, setPlaylistName] = useState('');
@@ -81,6 +86,16 @@ export const QueueHeaderActions: FC = () => {
 
   return (
     <>
+      <Button
+        size="icon"
+        data-testid="download-queue-button"
+        onClick={() => {
+          void downloadTracks(queue.items.map((item) => item.track));
+        }}
+        aria-label="Download Queue"
+      >
+        <DownloadIcon />
+      </Button>
       <Button size="icon" data-testid="clear-queue-button" onClick={clearQueue}>
         <Trash2Icon />
       </Button>
@@ -94,6 +109,14 @@ export const QueueHeaderActions: FC = () => {
         anchor="bottom end"
       >
         <Popover.Menu>
+          <Popover.Item
+            onClick={() => {
+              void downloadTracks(queue.items.map((item) => item.track));
+            }}
+            data-testid="download-queue-action"
+          >
+            Download Queue Songs
+          </Popover.Item>
           <Popover.Item
             onClick={() => setSaveDialogOpen(true)}
             data-testid="save-queue-as-playlist"

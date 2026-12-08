@@ -33,9 +33,9 @@ export const Plugins: FC = () => {
       <Tabs
         selectedIndex={findIndex(items, { id: selectedTab })}
         onChange={(index) => selectTab(items[index].id)}
-        className="flex flex-1 flex-col overflow-hidden"
-        panelsClassName="flex-1 overflow-hidden"
-        panelClassName="flex flex-1 overflow-hidden"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        panelsClassName="min-h-0 flex-1 overflow-hidden"
+        panelClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
         items={items}
       />
     </ViewShell>

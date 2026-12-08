@@ -4,6 +4,8 @@ use reqwest::{header::HeaderMap, header::HeaderName, header::HeaderValue, Client
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::str::FromStr;
+use std::sync::OnceLock;
+use std::time::Duration;
 use tauri::command;
 
 const REDACTED_HEADERS: &[&str] = &[
@@ -106,12 +108,46 @@ pub struct HttpResponse {
     body: String,
 }
 
+static SHARED_HTTP_CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
+
+fn shared_http_client() -> Result<&'static Client, String> {
+    SHARED_HTTP_CLIENT
+        .get_or_init(|| {
+            crate::net::http_client_builder()
+                .connect_timeout(Duration::from_secs(15))
+                .timeout(Duration::from_secs(45))
+                .pool_idle_timeout(Duration::from_secs(30))
+                .build()
+                .map_err(|e| format!("Failed to create HTTP client: {}", e))
+        })
+        .as_ref()
+        .map_err(|e| e.clone())
+}
+
 #[command]
 #[specta::specta]
 pub async fn http_fetch(request: HttpRequest) -> Result<HttpResponse, String> {
-    let client = Client::builder()
-        .build()
-        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+    let parsed_url = reqwest::Url::parse(&request.url)
+        .map_err(|e| format!("Invalid URL: {}", e))?;
+    match parsed_url.scheme() {
+        "http" | "https" => {}
+        scheme => return Err(format!("Blocked URL scheme: {}", scheme)),
+    }
+    if parsed_url.scheme() == "http"
+        && !crate::net::is_allowed_cleartext_host(parsed_url.host_str())
+    {
+        return Err(format!(
+            "Blocked cleartext HTTP outside loopback: {}",
+            parsed_url.host_str().unwrap_or("<unknown>")
+        ));
+    }
+
+    if crate::adblock::is_blocked_host(&parsed_url) {
+        let host = parsed_url.host_str().unwrap_or_default();
+        return Err(format!("Blocked by built-in adblocker: {host}"));
+    }
+
+    let client = shared_http_client()?;
 
     let method = request
         .method
@@ -250,13 +286,13 @@ mod tests {
         fn preserves_safe_headers() {
             let mut headers = HashMap::new();
             headers.insert("content-type".to_string(), "application/json".to_string());
-            headers.insert("user-agent".to_string(), "Nuclear/1.0".to_string());
+            headers.insert("user-agent".to_string(), "Sonarium/1.0".to_string());
             headers.insert("accept".to_string(), "*/*".to_string());
 
             let redacted = redact_headers(&headers);
 
             assert_eq!(redacted.get("content-type").unwrap(), "application/json");
-            assert_eq!(redacted.get("user-agent").unwrap(), "Nuclear/1.0");
+            assert_eq!(redacted.get("user-agent").unwrap(), "Sonarium/1.0");
             assert_eq!(redacted.get("accept").unwrap(), "*/*");
         }
     }
