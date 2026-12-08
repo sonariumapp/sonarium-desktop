@@ -1,9 +1,15 @@
 # sonarium desktop
 
-a desktop port of sonarium, built on the nuclear desktop codebase.
+a desktop port of sonarium, a mobile and desktop first music player.
+local files, downloads, playlists, lyrics, plugins.
+
+built on the nuclear desktop codebase.
 
 status: early. the upstream code is in this repo, but the sonarium port is not
 finished, not packaged and not released. the android app is the current release.
+
+install scripts exist for linux and windows, but they stop until a public
+release exists. see `docs/install.md`.
 
 ## platforms
 
