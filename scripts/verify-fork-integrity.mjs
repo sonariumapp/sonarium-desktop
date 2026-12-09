@@ -72,7 +72,6 @@ const REQUIRED_FORK_FILES = [
   'packages/player/src/components/LiveLyricTicker.tsx',
   'packages/player/src/views/Dashboard/components/PersonalizedDashboard.tsx',
   'packages/player/src/services/mobileEnhancements.ts',
-  'packages/player/src/services/searchEasterEggs.ts',
   'packages/player/src/services/shareService.ts',
   'packages/player/src/services/vibeCardGenerator.ts',
   'packages/player/src/services/personalizedFeed.ts',
