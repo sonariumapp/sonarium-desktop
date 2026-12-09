@@ -44,8 +44,7 @@ review-required packages/hifi/src/hooks/usePlaybackStatus.ts
 review-required packages/player/src/services/coreSettings.ts
 review-required packages/player/src/services/personalizedFeed.ts
 review-required packages/player/src/services/shareService.ts
-review-required packages/player/src/services/searchEasterEggs.ts
-review-required packages/player/src/components/SearchBox/useSearchBox.ts
+review-required review-required packages/player/src/components/SearchBox/useSearchBox.ts
 review-required packages/player/src/services/streamResolution/streamResolution.ts
 review-required packages/player/src/components/ConnectedTrackTable.tsx
 review-required packages/player/src/components/ConnectedTrackContextMenu.tsx

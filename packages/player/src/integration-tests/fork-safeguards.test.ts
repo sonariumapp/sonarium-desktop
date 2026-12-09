@@ -8,7 +8,6 @@ import {
   pickBestLrcCandidate,
 } from '../services/mobileEnhancements';
 import { playbackManager } from '../services/playback';
-import { maybeTriggerSearchEasterEgg } from '../services/searchEasterEggs';
 import {
   buildPlaylistSharePayload,
   buildTrackSharePayload,
@@ -351,17 +350,6 @@ describe('Fork safeguards (protects custom features across upstream syncs)', () 
         true,
       );
       expect(rejected).toBeUndefined();
-    });
-  });
-
-  describe('Search easter egg safeguards', () => {
-    it('triggers Hava Nagila on exact "jew" query without affecting other queries', () => {
-      expect(maybeTriggerSearchEasterEgg('jewel')).toBe(false);
-      expect(maybeTriggerSearchEasterEgg('nirvana')).toBe(false);
-      expect(maybeTriggerSearchEasterEgg('  Jew  ')).toBe(true);
-      expect(useQueueStore.getState().getCurrentItem()?.track.title).toBe(
-        'Hava Nagila',
-      );
     });
   });
 
