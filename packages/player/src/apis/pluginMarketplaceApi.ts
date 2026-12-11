@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { verifySignedRegistry } from '../services/plugins/registrySigning';
 import { ApiClient } from './ApiClient';
 
 const PluginIconSchema = z
@@ -68,7 +69,14 @@ class PluginRegistryApi extends ApiClient {
   }
 
   async getPlugins(): Promise<MarketplacePlugin[]> {
-    const registry = await this.fetch('/plugins.json', RegistrySchema);
+    const { data: registry, text } = await this.fetchRaw(
+      '/plugins.json',
+      RegistrySchema,
+    );
+    const signature = await this.fetchText('/plugins.json.sig');
+    // Refuse a registry that is not signed by the pinned Sonarium key before
+    // trusting any downloadUrl or sha256 in it.
+    await verifySignedRegistry(text, signature);
     // Hide desktop-only plugins (e.g. floating mini player) on android.
     const isAndroid =
       typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
