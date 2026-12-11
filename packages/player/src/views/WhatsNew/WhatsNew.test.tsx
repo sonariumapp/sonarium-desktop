@@ -2,11 +2,11 @@ import { TEST_CHANGELOG } from '../../test/fixtures/changelog';
 import { WhatsNewWrapper } from './WhatsNew.test-wrapper';
 
 vi.mock('../../../changelog.json', () => ({
-  default: TEST_CHANGELOG,
+  default: [],
 }));
 
 vi.mock('../../../fork-changelog.json', () => ({
-  default: [],
+  default: TEST_CHANGELOG,
 }));
 
 vi.mock('@tauri-apps/api/core', () => ({
