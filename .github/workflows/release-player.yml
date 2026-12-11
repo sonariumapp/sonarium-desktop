@@ -113,13 +113,13 @@ jobs:
           name: ${{ matrix.artifact }}
           if-no-files-found: error
           path: |
-            ${{ matrix.bundle-dir }}/dmg/Nuclear_${{ env.VERSION }}_*.dmg
-            ${{ matrix.bundle-dir }}/macos/Nuclear.app.tar.gz*
-            ${{ matrix.bundle-dir }}/appimage/Nuclear_${{ env.VERSION }}_*.AppImage*
-            ${{ matrix.bundle-dir }}/deb/Nuclear_${{ env.VERSION }}_*.deb*
-            ${{ matrix.bundle-dir }}/rpm/Sonarium-${{ env.VERSION }}-*.rpm*
-            ${{ matrix.bundle-dir }}/msi/Nuclear_${{ env.VERSION }}_*.msi*
-            ${{ matrix.bundle-dir }}/nsis/Nuclear_${{ env.VERSION }}_*-setup.exe*
+            ${{ matrix.bundle-dir }}/dmg/*.dmg
+            ${{ matrix.bundle-dir }}/macos/*.app.tar.gz*
+            ${{ matrix.bundle-dir }}/appimage/*.AppImage*
+            ${{ matrix.bundle-dir }}/deb/*.deb*
+            ${{ matrix.bundle-dir }}/rpm/*.rpm*
+            ${{ matrix.bundle-dir }}/msi/*.msi*
+            ${{ matrix.bundle-dir }}/nsis/*-setup.exe*
 
   flatpak:
     runs-on: ubuntu-latest
@@ -153,8 +153,8 @@ jobs:
       - name: Build Flatpak bundle
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          bundle: Nuclear_${{ env.VERSION }}_x86_64.flatpak
-          manifest-path: flatpak/com.nuclearplayer.Nuclear.yml
+          bundle: Sonarium_${{ env.VERSION }}_x86_64.flatpak
+          manifest-path: flatpak/com.sonarium.desktop.yml
           cache-key: flatpak-builder-${{ github.sha }}
 
   snap:

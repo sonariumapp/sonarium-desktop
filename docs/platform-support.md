@@ -5,19 +5,21 @@ nuclear base and is not a focus.
 
 ## linux
 
-- wayland native, x11 native and xwayland
+- wayland native is preferred, xwayland/x11 is the automatic fallback when a
+  wayland session is not available
+- `SONARIUM_FORCE_X11=1` forces x11 when a compositor misbehaves
 - no gnome or kde dependency; xdg desktop portals for file dialogs
 - mpris for media keys and playerctl
-- tray is optional and uses statusnotifier where the desktop supports it
-- pipewire, pulseaudio and raw alsa through gstreamer
+- a tray is a target, not implemented yet
+- pulseaudio through gstreamer; pipewire through its pulse server. raw alsa and a device picker are not implemented yet
 - gst-libav plus the good, bad and ugly plugin sets are runtime dependencies
 
-packaging targets: appimage, flatpak, deb, rpm, nix, aur, void and gentoo.
+built today: appimage, deb and rpm. flatpak, snap and aur manifests are in the tree but not hardware-verified. nix, void and gentoo are targets.
 
 ## windows
 
-- webview2 runtime required
-- msi/nsis installers, per-user install
+- windows 10 1809+ and windows 11; webview2 runtime required (silent evergreen bootstrapper)
+- msi and nsis (.exe) installers; nsis is per-user
 - smtc media controls, taskbar thumbar and tray
 - wasapi output through the system audio stack
 

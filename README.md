@@ -12,11 +12,11 @@ it is an early port. the code is here, but it is not packaged and not released. 
 
 ## what it does
 
-- local files, downloads and offline playback
+- downloads and offline playback; local file playback is inherited but the desktop folder picker and library index are still being wired
 - queue, playlists, favorites, history and lyrics
 - sonarium plugins and themes from the sonarium registries
 - desktop player bar with a multi-column library and a collapsible queue
-- 5-band eq, preamp, replaygain, limiter, crossfade and a bit-perfect bypass
+- 5-band eq, preamp, replaygain, limiter and crossfade, plus a dsp bypass (not a guaranteed bit-perfect output)
 - sonarium jam remote control, mpris media controls and discord rich presence
 - no telemetry, no accounts, no tracking; ad and tracker host blocklist in the http layer and stream proxy
 

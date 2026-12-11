@@ -19,8 +19,8 @@ depends=(
 provides=('sonarium-desktop')
 conflicts=('sonarium-desktop')
 options=('!strip')
-source_x86_64=("${pkgname}-${pkgver}.deb::https://github.com/sonariumapp/sonarium-desktop/releases/download/v${pkgver}/Sonarium-Linux-amd64.deb")
-source_aarch64=("${pkgname}-${pkgver}.deb::https://github.com/sonariumapp/sonarium-desktop/releases/download/v${pkgver}/Sonarium-Linux-arm64.deb")
+source_x86_64=("${pkgname}-${pkgver}.deb::https://github.com/sonariumapp/sonarium-desktop/releases/download/v1.0.0-beta.1/Sonarium-Linux-amd64.deb")
+source_aarch64=("${pkgname}-${pkgver}.deb::https://github.com/sonariumapp/sonarium-desktop/releases/download/v1.0.0-beta.1/Sonarium-Linux-arm64.deb")
 sha256sums_x86_64=('SKIP')
 sha256sums_aarch64=('SKIP')
 

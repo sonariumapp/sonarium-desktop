@@ -5,9 +5,9 @@ use tauri::AppHandle;
 
 pub fn config(_app_handle: &AppHandle) -> Result<MprisConfig, String> {
     Ok(MprisConfig {
-        dbus_name: "com.nuclearplayer.Nuclear".to_string(),
-        identity: "Nuclear".to_string(),
-        desktop_entry: "com.nuclearplayer.Nuclear".to_string(),
+        dbus_name: "com.sonarium.desktop".to_string(),
+        identity: "Sonarium".to_string(),
+        desktop_entry: "com.sonarium.desktop".to_string(),
     })
 }
 

@@ -36,9 +36,9 @@ fn set_desktop_identity() {
 
 #[cfg(target_os = "linux")]
 fn set_audio_stream_identity() {
-    glib::set_application_name("Nuclear");
+    glib::set_application_name("Sonarium");
 
-    let icon = std::env::var("FLATPAK_ID").unwrap_or_else(|_| "nuclear-music-player".to_string());
+    let icon = std::env::var("FLATPAK_ID").unwrap_or_else(|_| "com.sonarium.desktop".to_string());
     // WirePlumber keys `stream-properties` by `application.name="Nuclear"` across both
     // GStreamer `music` and `webaudio` roles. Without `state.restore-props=false`, mute or
     // volume states saved from one `<audio>` pipeline leak onto newly created Web Audio
@@ -134,18 +134,60 @@ fn apply_linux_workarounds() {
         }
     }
 
-    // Prefer X11 over Wayland. WebKitGTK's Wayland backend reports a negative
-    // devicePixelRatio and an absurd font size on some KDE Wayland setups,
-    // which lays the React tree out offscreen and leaves a blank window. X11
-    // (via XWayland) renders correctly. Only fall back when the user has not
-    // explicitly chosen a backend, so GDK_BACKEND=wayland still works.
+    // Prefer native Wayland, then fall back to X11/XWayland. WebKitGTK's Wayland
+    // backend reports a negative devicePixelRatio and an absurd font size on
+    // some KDE Wayland setups, which lays the React tree out offscreen and
+    // leaves a blank window; X11 (via XWayland) renders correctly there.
+    // GDK_BACKEND=wayland,x11 lets GDK try Wayland first and drop to XWayland
+    // when no compositor is reachable, while x11 skips Wayland entirely when
+    // the session has none. An explicitly set GDK_BACKEND is always respected,
+    // and SONARIUM_FORCE_X11=1 pins the app to X11 as an escape hatch for
+    // compositors that still misbehave. KDE Wayland is pinned to X11 for the
+    // same reason; SONARIUM_FORCE_WAYLAND=1 overrides that.
     if std::env::var_os("GDK_BACKEND").is_none() {
+        let force_x11 = std::env::var("SONARIUM_FORCE_X11").is_ok_and(|value| value == "1");
+        let force_wayland = std::env::var("SONARIUM_FORCE_WAYLAND").is_ok_and(|value| value == "1");
+        // KDE Wayland still hits the WebKitGTK fractional-scale bug, so pin it
+        // to XWayland unless the user explicitly asks for Wayland.
+        let kde_wayland = std::env::var("XDG_CURRENT_DESKTOP")
+            .map(|value| value.to_ascii_uppercase().contains("KDE"))
+            .unwrap_or(false);
+        let backend = if force_wayland {
+            "wayland,x11"
+        } else if force_x11 || kde_wayland || !wayland_session_available() {
+            "x11"
+        } else {
+            "wayland,x11"
+        };
         unsafe {
-            std::env::set_var("GDK_BACKEND", "x11");
+            std::env::set_var("GDK_BACKEND", backend);
         }
     }
 
     apply_appimage_fontconfig_workaround();
+}
+
+// A Wayland session counts only when its socket exists. Stale WAYLAND_DISPLAY
+// values (or a compositor that died) should not hide a working X11 session.
+// XDG_SESSION_TYPE is the secondary signal for setups that do not export
+// WAYLAND_DISPLAY to child processes.
+#[cfg(target_os = "linux")]
+fn wayland_session_available() -> bool {
+    if let Some(display) = std::env::var_os("WAYLAND_DISPLAY").filter(|value| !value.is_empty()) {
+        let display = std::path::Path::new(&display);
+        let socket = if display.is_absolute() {
+            Some(display.to_path_buf())
+        } else {
+            std::env::var_os("XDG_RUNTIME_DIR")
+                .filter(|dir| !dir.is_empty())
+                .map(|dir| std::path::Path::new(&dir).join(display))
+        };
+        if socket.is_some_and(|socket| socket.exists()) {
+            return true;
+        }
+    }
+
+    std::env::var("XDG_SESSION_TYPE").is_ok_and(|session_type| session_type == "wayland")
 }
 
 #[cfg(target_os = "linux")]

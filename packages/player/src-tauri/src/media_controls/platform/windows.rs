@@ -24,8 +24,6 @@ pub fn permissions() -> WindowsPermissions {
 }
 
 pub fn set_cover(controls: &mut OsMediaControls, url: Option<String>) -> Result<(), OsError> {
-    let Some(url) = url else {
-        return Ok(());
-    };
-    controls.set_cover(Some(WindowsCover::Uri(url)))
+    // None clears the previous artwork instead of keeping a stale cover.
+    controls.set_cover(url.map(WindowsCover::Uri))
 }

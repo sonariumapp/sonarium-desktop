@@ -16,6 +16,15 @@ export const commands = {
 	selfUpdateWindows: (url: string) => __TAURI_INVOKE<boolean>("self_update_windows", { url }),
 	selfUpdateMacos: (url: string) => __TAURI_INVOKE<boolean>("self_update_macos", { url }),
 	sha256File: (path: string) => __TAURI_INVOKE<string>("sha256_file", { path }),
+	/**
+	 *  Verify an ed25519 signature over the raw registry bytes.
+	 * 
+	 *  The app pins the public key, so this only needs to answer "did the registry
+	 *  owner sign these exact bytes". A bad signature returns `false`; malformed
+	 *  input returns an error so the caller can tell a broken response apart from
+	 *  a tampered one.
+	 */
+	verifyRegistrySignature: (payload: string, signature: string, publicKey: string) => __TAURI_INVOKE<boolean>("verify_registry_signature", { payload, signature, publicKey }),
 	httpFetch: (request: HttpRequest_Deserialize) => __TAURI_INVOKE<HttpResponse>("http_fetch", { request }),
 	ytdlpSearch: (query: string, maxResults: number | null) => __TAURI_INVOKE<YtdlpSearchResult_Serialize[]>("ytdlp_search", { query, maxResults }),
 	ytdlpGetStream: (url: string | null, videoId: string | null) => __TAURI_INVOKE<YtdlpStreamInfo_Serialize>("ytdlp_get_stream", { url, videoId }),
