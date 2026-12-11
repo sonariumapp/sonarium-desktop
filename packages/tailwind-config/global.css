@@ -558,3 +558,43 @@ html[data-custom-wallpaper='true'][data-android='true'] .surface-popover {
     width: calc(100% - var(--mobile-offset-left) * 2);
   }
 }
+
+/* Performance mode: flatten shading, gradients and non-essential motion for
+   older machines and low-memory devices. */
+/* Themes declare their gradients at the same specificity as this block and
+   are bundled after it, so the overrides must be important or performance
+   mode silently keeps the theme shading. */
+:root[data-performance='true'] {
+  --shadow-x: 0px !important;
+  --shadow-y: 0px !important;
+  --shadow-blur: 0px !important;
+  --shadow-nav: none !important;
+  --wallpaper: none !important;
+  --background-gradient: none !important;
+  --muted-gradient: none !important;
+  --card-gradient: none !important;
+  --popover-gradient: none !important;
+  --input-gradient: none !important;
+  --primary-gradient: none !important;
+  --topbar-gradient: none !important;
+  --bottombar-gradient: none !important;
+  --sidebar-left-gradient: none !important;
+  --sidebar-right-gradient: none !important;
+  --seekbar-track-gradient: none !important;
+  --accent-green-gradient: none !important;
+  --accent-yellow-gradient: none !important;
+  --accent-purple-gradient: none !important;
+  --accent-blue-gradient: none !important;
+  --accent-orange-gradient: none !important;
+  --accent-cyan-gradient: none !important;
+  --accent-red-gradient: none !important;
+}
+
+:root[data-performance='true'] *,
+:root[data-performance='true'] *::before,
+:root[data-performance='true'] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  backdrop-filter: none !important;
+}

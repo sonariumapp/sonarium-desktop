@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import {
   clearAdvancedTheme,
   DEFAULT_THEME_ID,
+  getBasicThemeModes,
   setThemeId,
 } from '@nuclearplayer/themes';
 
@@ -66,6 +67,12 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => ({
     setThemeId(id);
     const theme: BasicTheme = { type: 'basic', id };
     set({ activeTheme: theme });
+    if (
+      !getBasicThemeModes(id).includes('light') &&
+      useSettingsStore.getState().getValue('core.theme.mode') === 'light'
+    ) {
+      await setSetting('core.theme.mode', 'dark');
+    }
     await persistActiveTheme(theme);
   },
 

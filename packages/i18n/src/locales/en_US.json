@@ -444,6 +444,10 @@
         "title": "Title bar style",
         "description": "Choose the visual style for the custom title bar controls."
       },
+      "performanceMode": {
+        "title": "Performance mode",
+        "description": "Flatten shadows and gradients and disable non-essential animations. Recommended on older machines."
+      },
       "themeMode": {
         "title": "Theme mode",
         "description": "Follow the system dark or light setting, or pick a fixed theme."
@@ -543,6 +547,12 @@
     },
     "integrations": {
       "title": "Integrations",
+      "backend": {
+        "apiUrl": {
+          "title": "Backend API",
+          "description": "Base URL of the Sonarium device sync, catalog and registry backend. Leave empty to use http://127.0.0.1:8080."
+        }
+      },
       "jam": {
         "enabled": {
           "title": "Sonarium Jam",

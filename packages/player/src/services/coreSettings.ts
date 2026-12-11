@@ -40,6 +40,15 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     widget: { type: 'toggle' },
   },
   {
+    id: 'appearance.performanceMode',
+    title: 'preferences.appearance.performanceMode.title',
+    description: 'preferences.appearance.performanceMode.description',
+    category: 'appearance',
+    kind: 'boolean',
+    default: false,
+    widget: { type: 'toggle' },
+  },
+  {
     id: 'appearance.titleBarStyle',
     title: 'preferences.appearance.titleBarStyle.title',
     description: 'preferences.appearance.titleBarStyle.description',
@@ -364,6 +373,15 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     kind: 'boolean',
     default: true,
     widget: { type: 'toggle' },
+  },
+  {
+    id: 'integrations.backend.apiUrl',
+    title: 'preferences.integrations.backend.apiUrl.title',
+    description: 'preferences.integrations.backend.apiUrl.description',
+    category: 'integrations',
+    kind: 'string',
+    default: '',
+    widget: { type: 'text' },
   },
   {
     id: 'integrations.jam.enabled',

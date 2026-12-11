@@ -6,6 +6,8 @@ export const BUILTIN_BASIC_THEME_IDS = [
   'nuclear:ember',
   'nuclear:lagoon',
   'nuclear:arctic-moss',
+  'nuclear:spotify',
+  'nuclear:apple-music',
 ] as const;
 
 export type BuiltinBasicThemeId = (typeof BUILTIN_BASIC_THEME_IDS)[number];
