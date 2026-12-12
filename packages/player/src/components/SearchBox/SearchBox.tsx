@@ -56,7 +56,7 @@ export const SearchBox: FC = () => {
           variant="text"
           onClick={clear}
           // after: extends the 24px icon to a 44px touch target without shifting visual centering
-          className="after:content-[''] after:absolute after:-inset-2.5 absolute top-1/2 right-1 size-6 -translate-y-1/2 justify-center p-0"
+          className="absolute top-1/2 right-1 size-6 -translate-y-1/2 justify-center p-0 after:absolute after:-inset-2.5 after:content-['']"
         >
           <X className="size-4" />
         </Button>

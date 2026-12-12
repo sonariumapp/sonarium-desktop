@@ -97,9 +97,7 @@ describe('ensureDefaultPlugins', () => {
     expect(mocks.installMarketplacePlugin).toHaveBeenCalledWith(appleArtwork);
     expect(mocks.installMarketplacePlugin).toHaveBeenCalledWith(deezer);
     expect(mocks.resolveActiveOnBootstrap).toHaveBeenCalled();
-    expect(localStorage.getItem('nuclear.plugins.defaultsSeeded.v1')).toBe(
-      '1',
-    );
+    expect(localStorage.getItem('nuclear.plugins.defaultsSeeded.v1')).toBe('1');
   });
 
   it('leaves an existing user plugin setup alone', async () => {
@@ -108,9 +106,7 @@ describe('ensureDefaultPlugins', () => {
     await ensureDefaultPlugins();
 
     expect(mocks.installMarketplacePlugin).not.toHaveBeenCalled();
-    expect(localStorage.getItem('nuclear.plugins.defaultsSeeded.v1')).toBe(
-      '1',
-    );
+    expect(localStorage.getItem('nuclear.plugins.defaultsSeeded.v1')).toBe('1');
   });
 
   it('does not seed again after the flag is set', async () => {
