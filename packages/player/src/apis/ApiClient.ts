@@ -92,17 +92,33 @@ export class ApiClient {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
       Logger.http.debug(`GET ${href} -> ${response.status}`);
-      return await response.text();
+      if (typeof response.text === 'function') {
+        return await response.text();
+      }
+      // Test doubles and older polyfills only expose json().
+      return JSON.stringify(await response.json());
     } catch (webviewError) {
       // WebKitGTK can refuse external https in some dev/desktop setups while
       // the native HTTP host still works. Fall back instead of hiding the
       // plugin and theme registries behind "check your internet connection".
-      const native = await httpHost.fetch(href);
-      if (native.status < 200 || native.status >= 300) {
-        throw new Error(`HTTP ${native.status}`, { cause: webviewError });
+      try {
+        const native = await httpHost.fetch(href);
+        if (native.status < 200 || native.status >= 300) {
+          throw new Error(`HTTP ${native.status}`, { cause: webviewError });
+        }
+        Logger.http.debug(`GET ${href} -> ${native.status} (native)`);
+        return native.body;
+      } catch (nativeError) {
+        // Outside the app runtime the host is unavailable; keep the original
+        // webview error so callers and tests see the real failure.
+        if (
+          nativeError instanceof Error &&
+          nativeError.message.startsWith('HTTP ')
+        ) {
+          throw nativeError;
+        }
+        throw webviewError;
       }
-      Logger.http.debug(`GET ${href} -> ${native.status} (native)`);
-      return native.body;
     }
   }
 }

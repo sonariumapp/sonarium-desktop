@@ -23,7 +23,7 @@ exports[`Themes view > (Snapshot) renders the themes view 1`] = `
   >
     <div
       animate="[object Object]"
-      class="border-border surface-background shadow-shadow rounded-md border-(length:--border-width) wrap-anywhere narrow:inset-0 narrow:rounded-none narrow:border-0 fixed inset-8 flex w-auto max-w-none flex-col p-0 md:flex-row [html[data-android='true']_&]:top-[max(1.75rem,env(safe-area-inset-top))] [html[data-android='true']_&]:bottom-[max(3.25rem,env(safe-area-inset-bottom))]"
+      class="border-border surface-background shadow-shadow rounded-md border-(length:--border-width) wrap-anywhere narrow:inset-0 narrow:rounded-none narrow:border-0 fixed inset-8 flex w-auto max-w-none flex-col p-0 md:inset-auto md:top-1/2 md:left-1/2 md:h-[min(84vh,760px)] md:w-[min(92vw,1040px)] md:-translate-x-1/2 md:-translate-y-1/2 md:flex-row md:rounded-md md:border-(length:--border-width) [html[data-android='true']_&]:top-[max(1.75rem,env(safe-area-inset-top))] [html[data-android='true']_&]:bottom-[max(3.25rem,env(safe-area-inset-bottom))]"
       exit="[object Object]"
       initial="[object Object]"
       transition="[object Object]"
@@ -775,6 +775,78 @@ exports[`Themes view > (Snapshot) renders the themes view 1`] = `
                                           aria-hidden="true"
                                           class="ring-border inline-block size-5 rounded-full ring-2"
                                           style="background-color: oklch(0.2 0.02 175);"
+                                        />
+                                      </div>
+                                    </button>
+                                    <button
+                                      aria-pressed="false"
+                                      class="cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-muted border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto flex flex-col justify-between gap-2 px-4 py-2"
+                                      data-headlessui-state=""
+                                      type="button"
+                                    >
+                                      <span
+                                        class="text-left text-base font-bold"
+                                      >
+                                        Spotify
+                                      </span>
+                                      <div
+                                        class="block"
+                                      >
+                                        <span
+                                          aria-hidden="true"
+                                          class="ring-border inline-block size-5 rounded-full ring-2"
+                                          style="background-color: rgb(18, 18, 18);"
+                                        />
+                                        <span
+                                          aria-hidden="true"
+                                          class="ring-border inline-block size-5 rounded-full ring-2"
+                                          style="background-color: rgb(29, 185, 84);"
+                                        />
+                                        <span
+                                          aria-hidden="true"
+                                          class="ring-border inline-block size-5 rounded-full ring-2"
+                                          style="background-color: rgb(24, 24, 24);"
+                                        />
+                                        <span
+                                          aria-hidden="true"
+                                          class="ring-border inline-block size-5 rounded-full ring-2"
+                                          style="background-color: rgb(255, 255, 255);"
+                                        />
+                                      </div>
+                                    </button>
+                                    <button
+                                      aria-pressed="false"
+                                      class="cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-muted border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-auto flex flex-col justify-between gap-2 px-4 py-2"
+                                      data-headlessui-state=""
+                                      type="button"
+                                    >
+                                      <span
+                                        class="text-left text-base font-bold"
+                                      >
+                                        Apple Music
+                                      </span>
+                                      <div
+                                        class="block"
+                                      >
+                                        <span
+                                          aria-hidden="true"
+                                          class="ring-border inline-block size-5 rounded-full ring-2"
+                                          style="background-color: rgb(245, 245, 247);"
+                                        />
+                                        <span
+                                          aria-hidden="true"
+                                          class="ring-border inline-block size-5 rounded-full ring-2"
+                                          style="background-color: rgb(250, 35, 59);"
+                                        />
+                                        <span
+                                          aria-hidden="true"
+                                          class="ring-border inline-block size-5 rounded-full ring-2"
+                                          style="background-color: rgb(255, 255, 255);"
+                                        />
+                                        <span
+                                          aria-hidden="true"
+                                          class="ring-border inline-block size-5 rounded-full ring-2"
+                                          style="background-color: rgb(29, 29, 31);"
                                         />
                                       </div>
                                     </button>
