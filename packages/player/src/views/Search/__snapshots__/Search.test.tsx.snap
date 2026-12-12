@@ -210,7 +210,7 @@ exports[`Search view > (Snapshot) renders the search view 1`] = `
             />
           </div>
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 after:content-[''] after:absolute after:-inset-2.5 absolute top-1/2 right-1 size-6 -translate-y-1/2 justify-center p-0"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 absolute top-1/2 right-1 size-6 -translate-y-1/2 justify-center p-0 after:absolute after:-inset-2.5 after:content-['']"
             data-headlessui-state=""
             data-testid="search-box-clear"
             type="button"
