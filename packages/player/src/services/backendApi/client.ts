@@ -5,8 +5,32 @@ import { httpHost } from '../httpHost';
 import { Logger } from '../logger';
 import { deviceTokenStore } from './deviceTokenStore';
 
+export const BACKEND_API_ENABLED_SETTING = 'core.integrations.backend.enabled';
 export const BACKEND_API_URL_SETTING = 'core.integrations.backend.apiUrl';
-export const DEFAULT_BACKEND_API_URL = 'http://127.0.0.1:8080';
+export const DEFAULT_BACKEND_API_URL =
+  (
+    import.meta.env as unknown as Record<string, string | undefined> | undefined
+  )?.VITE_SONARIUM_API_URL?.trim() || 'http://127.0.0.1:8080';
+
+export const isBackendApiEnabled = (): boolean =>
+  getSetting(BACKEND_API_ENABLED_SETTING) === true;
+
+export const isInsecureRemoteBackendUrl = (value: string): boolean => {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'http:') {
+      return false;
+    }
+    return !(
+      url.hostname === 'localhost' ||
+      url.hostname === '127.0.0.1' ||
+      url.hostname === '[::1]' ||
+      url.hostname === '::1'
+    );
+  } catch {
+    return false;
+  }
+};
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
@@ -42,6 +66,7 @@ export type BackendRequestOptions<T> = {
   query?: Record<string, QueryValue>;
   body?: unknown;
   auth?: boolean;
+  optionalAuth?: boolean;
   timeoutMs?: number;
   signal?: AbortSignal;
   schema?: z.ZodType<T>;
@@ -208,7 +233,8 @@ const fetchResponse = async (
         headers: options.headers,
         body: options.body,
       });
-      return new Response(native.body ?? null, {
+      const nullBody = [101, 204, 205, 304].includes(native.status);
+      return new Response(nullBody ? null : (native.body ?? null), {
         status: native.status,
         headers: new Headers(native.headers),
       });
@@ -236,6 +262,7 @@ class BackendHttpClient {
       query,
       body,
       auth = false,
+      optionalAuth = false,
       timeoutMs = DEFAULT_TIMEOUT_MS,
       signal,
       schema,
@@ -243,9 +270,10 @@ class BackendHttpClient {
 
     const url = buildUrl(path, query);
     const requestId = createRequestId();
+    // Only send headers allowed by the backend's CORS allow_headers
+    // (Content-Type, Authorization); omitting x-request-id avoids preflight failures.
     const headers: Record<string, string> = {
       Accept: 'application/json',
-      'x-request-id': requestId,
     };
 
     let payload: string | undefined;
@@ -254,9 +282,9 @@ class BackendHttpClient {
       payload = JSON.stringify(body);
     }
 
-    if (auth) {
+    if (auth || optionalAuth) {
       const token = await deviceTokenStore.getToken();
-      if (!token) {
+      if (!token && auth) {
         throw new BackendApiError(
           'This device is not paired with the backend',
           0,
@@ -264,7 +292,9 @@ class BackendHttpClient {
           requestId,
         );
       }
-      headers.Authorization = `Bearer ${token}`;
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
     }
 
     Logger.http.debug(`${method} ${url}`);
@@ -351,7 +381,7 @@ class BackendHttpClient {
 
   delete<T>(
     path: string,
-    options: Omit<BackendRequestOptions<T>, 'method' | 'body'> = {},
+    options: Omit<BackendRequestOptions<T>, 'method'> = {},
   ): Promise<T> {
     return this.request<T>(path, { ...options, method: 'DELETE' });
   }

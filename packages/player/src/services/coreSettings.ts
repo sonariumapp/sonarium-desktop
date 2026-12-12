@@ -375,6 +375,16 @@ export const CORE_SETTINGS: SettingDefinition[] = [
     widget: { type: 'toggle' },
   },
   {
+    id: 'integrations.backend.enabled',
+    title: 'Sonarium API Backend',
+    description:
+      'Connect to a Sonarium API backend for device pairing, stream mappings, and catalog caches.',
+    category: 'integrations',
+    kind: 'boolean',
+    default: false,
+    widget: { type: 'toggle' },
+  },
+  {
     id: 'integrations.backend.apiUrl',
     title: 'preferences.integrations.backend.apiUrl.title',
     description: 'preferences.integrations.backend.apiUrl.description',

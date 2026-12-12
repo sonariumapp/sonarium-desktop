@@ -4,6 +4,11 @@ import { z } from 'zod';
 
 import type { Track } from '@nuclearplayer/model';
 
+import {
+  deviceTokenStore,
+  getBackendBaseUrl,
+  isBackendApiEnabled,
+} from '../services/backendApi';
 import { httpHost } from '../services/httpHost';
 import { Logger } from '../services/logger';
 import { providersHost } from '../services/providersHost';
@@ -115,15 +120,26 @@ class StreamVerificationApi {
     path: string,
     body: MappingRequest,
   ): Promise<Response> {
-    const url = `${this.baseUrl}${path}`;
+    const useBackend = isBackendApiEnabled();
+    const baseUrl = useBackend ? getBackendBaseUrl() : this.baseUrl;
+    const url = `${baseUrl}${path}`;
     const payload = JSON.stringify(body);
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (useBackend) {
+      const token = await deviceTokenStore.getToken();
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+    }
     Logger.http.debug(`${method} ${url}`);
 
     let response: Response;
     try {
       response = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: payload,
       });
     } catch (fetchError) {
@@ -131,11 +147,13 @@ class StreamVerificationApi {
       try {
         const nativeResp = await httpHost.fetch(url, {
           method: method as 'GET' | 'POST' | 'PUT' | 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: payload,
         });
-        response = new Response(nativeResp.body ?? null, {
+        const nullBody = [101, 204, 205, 304].includes(nativeResp.status);
+        response = new Response(nullBody ? null : (nativeResp.body ?? null), {
           status: nativeResp.status,
+          headers: nativeResp.headers,
         });
       } catch {
         throw fetchError;
