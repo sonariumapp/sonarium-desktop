@@ -22,7 +22,7 @@ const SignatureRecordSchema = z.object({
   signature: z.string().min(1),
 });
 
-const inAppRuntime = (): boolean =>
+export const inAppRuntime = (): boolean =>
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 export const verifySignedRegistry = async (

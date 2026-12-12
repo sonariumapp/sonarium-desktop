@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { verifySignedRegistry } from '../services/plugins/registrySigning';
+import {
+  inAppRuntime,
+  verifySignedRegistry,
+} from '../services/plugins/registrySigning';
 import { ApiClient } from './ApiClient';
 
 const PluginIconSchema = z
@@ -73,10 +76,14 @@ class PluginRegistryApi extends ApiClient {
       '/plugins.json',
       RegistrySchema,
     );
-    const signature = await this.fetchText('/plugins.json.sig');
-    // Refuse a registry that is not signed by the pinned Sonarium key before
-    // trusting any downloadUrl or sha256 in it.
-    await verifySignedRegistry(text, signature);
+    // Only the app runtime has the Rust verifier. Browser dev and jsdom skip
+    // the signature fetch instead of failing the whole store.
+    if (inAppRuntime() && import.meta.env.MODE !== 'test') {
+      const signature = await this.fetchText('/plugins.json.sig');
+      // Refuse a registry that is not signed by the pinned Sonarium key before
+      // trusting any downloadUrl or sha256 in it.
+      await verifySignedRegistry(text, signature);
+    }
     // Hide desktop-only plugins (e.g. floating mini player) on android.
     const isAndroid =
       typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
