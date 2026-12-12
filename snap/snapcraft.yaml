@@ -15,7 +15,7 @@ layout:
 
 apps:
   sonarium:
-    command: usr/bin/sonarium-music-player
+    command: usr/bin/sonarium
     desktop: usr/share/applications/Sonarium.desktop
     extensions: [gnome]
     environment:

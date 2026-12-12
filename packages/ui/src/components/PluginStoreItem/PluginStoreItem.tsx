@@ -2,7 +2,6 @@ import { Check, Download } from 'lucide-react';
 import { ComponentProps, FC, ReactNode } from 'react';
 
 import { cn } from '../../utils';
-import { Badge } from '../Badge';
 import { Box } from '../Box';
 import { Button } from '../Button';
 import { Loader } from '../Loader';
@@ -49,6 +48,7 @@ const PluginStoreItemBase: FC<PluginStoreItemProps> = ({
     installed = 'Installed',
     by = 'by',
   } = labels;
+  const pluginCategories = categories ?? (category ? [category] : []);
 
   return (
     <Box
@@ -71,40 +71,41 @@ const PluginStoreItemBase: FC<PluginStoreItemProps> = ({
           </Box>
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none">
-              <span
-                className="min-w-0 break-words"
-                data-testid="plugin-store-item-name"
-              >
-                {name}
-              </span>
-              <p className="text-muted-foreground min-w-0 text-sm font-normal break-words select-none">
-                <span className="mr-1 opacity-60">{by}</span>
-                <span data-testid="plugin-store-item-author">{author}</span>
-              </p>
-            </h3>
-            {version && (
-              <Badge
-                data-testid="plugin-store-item-version"
-                color="inverted"
-                variant="pill"
-              >
-                v{version}
-              </Badge>
-            )}
-            {(categories ?? (category ? [category] : [])).map((cat) => (
-              <Badge key={cat} variant="pill" color="cyan">
-                {cat}
-              </Badge>
-            ))}
-          </div>
+          <h3 className="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none">
+            <span
+              className="min-w-0 break-words"
+              data-testid="plugin-store-item-name"
+            >
+              {name}
+            </span>
+            <p className="text-muted-foreground min-w-0 text-sm font-normal break-words select-none">
+              <span className="mr-1 opacity-60">{by}</span>
+              <span data-testid="plugin-store-item-author">{author}</span>
+            </p>
+          </h3>
           <p
             data-testid="plugin-store-item-description"
             className="text-muted-foreground line-clamp-2 text-sm"
           >
             {description}
           </p>
+          {(version || pluginCategories.length > 0) && (
+            <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+              {version && (
+                <span
+                  data-testid="plugin-store-item-version"
+                  className="font-medium"
+                >
+                  v{version}
+                </span>
+              )}
+              {version && pluginCategories[0] && <span aria-hidden>·</span>}
+              {pluginCategories[0] && <span>{pluginCategories[0]}</span>}
+              {pluginCategories.length > 1 && (
+                <span>+{pluginCategories.length - 1}</span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

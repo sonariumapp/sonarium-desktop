@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { getBasicThemeModes } from '@nuclearplayer/themes';
+
 import {
   getSystemPrefersDark,
   LEGACY_DARK_SETTING,
@@ -8,6 +10,7 @@ import {
   type ThemeMode,
 } from '../services/themePreference';
 import { setSetting, useSettingsStore } from '../stores/settingsStore';
+import { useThemeStore } from '../stores/themeStore';
 import { useCoreSetting } from './useCoreSetting';
 
 /**
@@ -20,6 +23,10 @@ import { useCoreSetting } from './useCoreSetting';
 export const useEffectiveDarkMode = () => {
   const [mode] = useCoreSetting<ThemeMode>(THEME_MODE_SETTING);
   const resolvedMode: ThemeMode = mode ?? 'system';
+  const activeTheme = useThemeStore((state) => state.activeTheme);
+  const themeForcesDark =
+    activeTheme.type === 'basic' &&
+    !getBasicThemeModes(activeTheme.id).includes('light');
 
   // One-time migration: users who explicitly toggled dark before
   // `theme.mode` existed keep their explicit choice instead of being
@@ -73,7 +80,8 @@ export const useEffectiveDarkMode = () => {
   }, [resolvedMode]);
 
   const effectiveIsDark =
-    resolvedMode === 'system' ? systemDark : resolvedMode === 'dark';
+    themeForcesDark ||
+    (resolvedMode === 'system' ? systemDark : resolvedMode === 'dark');
 
   useEffect(() => {
     try {

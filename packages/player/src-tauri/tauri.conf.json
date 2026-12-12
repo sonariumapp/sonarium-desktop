@@ -15,13 +15,16 @@
       {
         "label": "main",
         "title": "Sonarium",
-        "width": 1280,
-        "height": 720,
-        "maximized": true,
+        "width": 1360,
+        "height": 860,
+        "maximized": false,
         "resizable": true,
         "fullscreen": false,
         "visible": false,
-        "create": false
+        "create": false,
+        "minWidth": 1100,
+        "minHeight": 720,
+        "center": true
       }
     ],
     "security": {
@@ -81,6 +84,10 @@
       }
     },
     "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
       "nsis": {
         "installMode": "currentUser"
       }

@@ -122,7 +122,7 @@ describe('PluginStoreItem', () => {
     );
 
     expect(getByText('Metadata')).toBeInTheDocument();
-    expect(getByText('Streaming')).toBeInTheDocument();
+    expect(getByText('+1')).toBeInTheDocument();
   });
 
   it('displays a badge from the legacy category prop', () => {

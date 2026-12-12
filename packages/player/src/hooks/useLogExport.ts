@@ -29,7 +29,7 @@ export const generateExportContent = async (
   const appVersion = await getVersion();
 
   const header = [
-    '# Nuclear - Log Export',
+    '# Sonarium - Log Export',
     `# Version: ${appVersion}`,
     `# Platform: ${navigator.platform}`,
     `# Exported: ${new Date().toISOString()}`,

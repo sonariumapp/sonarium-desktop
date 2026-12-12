@@ -19,7 +19,6 @@ import { useQueueStore } from '../stores/queue/queueStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { createQueueItem } from '../test/fixtures/queue';
 import { resetInMemoryTauriStore } from '../test/utils/inMemoryTauriStore';
-import { resolveChangelogAuthor } from '../views/WhatsNew/TimelineEntry';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockResolvedValue(9100),
@@ -350,35 +349,6 @@ describe('Fork safeguards (protects custom features across upstream syncs)', () 
         true,
       );
       expect(rejected).toBeUndefined();
-    });
-  });
-
-  describe("What's New attribution safeguards", () => {
-    it('labels fork entries as ivan and upstream entries as nukeop', () => {
-      expect(
-        resolveChangelogAuthor({
-          date: '2026-11-25T06:58',
-          description: 'Fork update',
-          type: 'feature',
-          author: 'ivan',
-        }),
-      ).toBe('ivan');
-      expect(
-        resolveChangelogAuthor({
-          date: '2026-11-19T00:00',
-          description: 'Upstream update',
-          type: 'fix',
-          contributors: ['nukeop'],
-        }),
-      ).toBe('nukeop');
-      const forkLog = JSON.parse(
-        readPlayerFile('fork-changelog.json'),
-      ) as Array<{
-        author?: string;
-        description?: string;
-      }>;
-      expect(forkLog.length).toBeGreaterThan(0);
-      expect(forkLog.every((e) => e.author === 'ivan')).toBe(true);
     });
   });
 

@@ -1,0 +1,175 @@
+import { z } from 'zod';
+
+const objectSchema = z.record(z.string(), z.unknown());
+const timestampSchema = z.string().min(1);
+
+export type JsonObject = z.infer<typeof objectSchema>;
+
+export const registeredDeviceSchema = z
+  .object({
+    account_id: z.string().min(1),
+    device_id: z.string().min(1),
+    token: z.string().min(1),
+  })
+  .transform((wire) => ({
+    accountId: wire.account_id,
+    deviceId: wire.device_id,
+    token: wire.token,
+  }));
+
+export type RegisteredDevice = z.infer<typeof registeredDeviceSchema>;
+
+export const pairingCodeSchema = z
+  .object({
+    code: z.string().min(1),
+    expires_at: timestampSchema,
+  })
+  .transform((wire) => ({
+    code: wire.code,
+    expiresAt: wire.expires_at,
+  }));
+
+export type PairingCode = z.infer<typeof pairingCodeSchema>;
+
+const deviceViewSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string(),
+    platform: z.string(),
+    created_at: timestampSchema,
+    last_seen_at: timestampSchema.nullable(),
+    current: z.boolean(),
+  })
+  .transform((wire) => ({
+    id: wire.id,
+    name: wire.name,
+    platform: wire.platform,
+    createdAt: wire.created_at,
+    lastSeenAt: wire.last_seen_at,
+    current: wire.current,
+  }));
+
+export type DeviceView = z.infer<typeof deviceViewSchema>;
+
+export const accountSchema = z
+  .object({
+    id: z.string().min(1),
+    created_at: timestampSchema,
+    devices: z.array(deviceViewSchema),
+  })
+  .transform((wire) => ({
+    id: wire.id,
+    createdAt: wire.created_at,
+    devices: wire.devices,
+  }));
+
+export type Account = z.infer<typeof accountSchema>;
+
+export const settingsSchema = z
+  .object({
+    revision: z.number().int(),
+    values: objectSchema,
+    updated_at: timestampSchema.nullable().optional(),
+  })
+  .transform((wire) => ({
+    revision: wire.revision,
+    values: wire.values,
+    updatedAt: wire.updated_at ?? null,
+  }));
+
+export type SettingsSync = z.infer<typeof settingsSchema>;
+
+const favoriteKindSchema = z.enum(['track', 'album', 'artist']);
+
+export type FavoriteKind = z.infer<typeof favoriteKindSchema>;
+
+const favoriteSchema = z
+  .object({
+    kind: favoriteKindSchema,
+    item_id: z.string().min(1),
+    payload: objectSchema,
+    created_at: timestampSchema,
+  })
+  .transform((wire) => ({
+    kind: wire.kind,
+    itemId: wire.item_id,
+    payload: wire.payload,
+    createdAt: wire.created_at,
+  }));
+
+export type Favorite = z.infer<typeof favoriteSchema>;
+
+export const favoritesSchema = z
+  .object({ items: z.array(favoriteSchema) })
+  .transform((wire) => wire.items);
+
+const historyEntrySchema = z
+  .object({
+    id: z.number().int(),
+    payload: objectSchema,
+    played_at: timestampSchema,
+  })
+  .transform((wire) => ({
+    id: wire.id,
+    payload: wire.payload,
+    playedAt: wire.played_at,
+  }));
+
+export type HistoryRecord = z.infer<typeof historyEntrySchema>;
+
+export const historySchema = z
+  .object({ items: z.array(historyEntrySchema) })
+  .transform((wire) => wire.items);
+
+export const historyAppendSchema = z
+  .object({ appended: z.number().int().nonnegative() })
+  .transform((wire) => wire.appended);
+
+const downloadStatusSchema = z.enum([
+  'queued',
+  'downloading',
+  'complete',
+  'failed',
+]);
+
+export type DownloadStatus = z.infer<typeof downloadStatusSchema>;
+
+const downloadSchema = z
+  .object({
+    track_id: z.string().min(1),
+    status: downloadStatusSchema,
+    payload: objectSchema,
+    updated_at: timestampSchema,
+  })
+  .transform((wire) => ({
+    trackId: wire.track_id,
+    status: wire.status,
+    payload: wire.payload,
+    updatedAt: wire.updated_at,
+  }));
+
+export type Download = z.infer<typeof downloadSchema>;
+
+export const downloadsSchema = z
+  .object({ items: z.array(downloadSchema) })
+  .transform((wire) => wire.items);
+
+export const lyricsSchema = z
+  .object({
+    artist: z.string(),
+    title: z.string(),
+    source: z.string(),
+    payload: objectSchema,
+    fetched_at: timestampSchema,
+    expires_at: timestampSchema,
+  })
+  .transform((wire) => ({
+    artist: wire.artist,
+    title: wire.title,
+    source: wire.source,
+    payload: wire.payload,
+    fetchedAt: wire.fetched_at,
+    expiresAt: wire.expires_at,
+  }));
+
+export type LyricsRecord = z.infer<typeof lyricsSchema>;

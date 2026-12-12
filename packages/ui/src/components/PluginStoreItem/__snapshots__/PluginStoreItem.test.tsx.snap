@@ -11,50 +11,47 @@ exports[`PluginStoreItem > (Snapshot) renders default state 1`] = `
     <div
       class="flex min-w-0 flex-1 flex-col gap-1"
     >
-      <div
-        class="flex flex-wrap items-center gap-2"
+      <h3
+        class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
       >
-        <h3
-          class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
+        <span
+          class="min-w-0 break-words"
+          data-testid="plugin-store-item-name"
+        >
+          YouTube Music
+        </span>
+        <p
+          class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
         >
           <span
-            class="min-w-0 break-words"
-            data-testid="plugin-store-item-name"
+            class="mr-1 opacity-60"
           >
-            YouTube Music
+            by
           </span>
-          <p
-            class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
+          <span
+            data-testid="plugin-store-item-author"
           >
-            <span
-              class="mr-1 opacity-60"
-            >
-              by
-            </span>
-            <span
-              data-testid="plugin-store-item-author"
-            >
-              Nuclear Team
-            </span>
-          </p>
-        </h3>
-        <span
-          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
-        >
-          Streaming
-        </span>
-        <span
-          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
-        >
-          Metadata
-        </span>
-      </div>
+            Nuclear Team
+          </span>
+        </p>
+      </h3>
       <p
         class="text-muted-foreground line-clamp-2 text-sm"
         data-testid="plugin-store-item-description"
       >
         Stream music directly from YouTube Music with full search and playlist support.
       </p>
+      <div
+        class="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm"
+      >
+        <span>
+          Streaming
+        </span>
+        <span>
+          +
+          1
+        </span>
+      </div>
     </div>
   </div>
   <div
@@ -109,50 +106,47 @@ exports[`PluginStoreItem > (Snapshot) renders installed state 1`] = `
     <div
       class="flex min-w-0 flex-1 flex-col gap-1"
     >
-      <div
-        class="flex flex-wrap items-center gap-2"
+      <h3
+        class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
       >
-        <h3
-          class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
+        <span
+          class="min-w-0 break-words"
+          data-testid="plugin-store-item-name"
+        >
+          YouTube Music
+        </span>
+        <p
+          class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
         >
           <span
-            class="min-w-0 break-words"
-            data-testid="plugin-store-item-name"
+            class="mr-1 opacity-60"
           >
-            YouTube Music
+            by
           </span>
-          <p
-            class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
+          <span
+            data-testid="plugin-store-item-author"
           >
-            <span
-              class="mr-1 opacity-60"
-            >
-              by
-            </span>
-            <span
-              data-testid="plugin-store-item-author"
-            >
-              Nuclear Team
-            </span>
-          </p>
-        </h3>
-        <span
-          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
-        >
-          Streaming
-        </span>
-        <span
-          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
-        >
-          Metadata
-        </span>
-      </div>
+            Nuclear Team
+          </span>
+        </p>
+      </h3>
       <p
         class="text-muted-foreground line-clamp-2 text-sm"
         data-testid="plugin-store-item-description"
       >
         Stream music directly from YouTube Music with full search and playlist support.
       </p>
+      <div
+        class="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm"
+      >
+        <span>
+          Streaming
+        </span>
+        <span>
+          +
+          1
+        </span>
+      </div>
     </div>
   </div>
   <div
@@ -203,50 +197,47 @@ exports[`PluginStoreItem > (Snapshot) renders installing state 1`] = `
     <div
       class="flex min-w-0 flex-1 flex-col gap-1"
     >
-      <div
-        class="flex flex-wrap items-center gap-2"
+      <h3
+        class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
       >
-        <h3
-          class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
+        <span
+          class="min-w-0 break-words"
+          data-testid="plugin-store-item-name"
+        >
+          YouTube Music
+        </span>
+        <p
+          class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
         >
           <span
-            class="min-w-0 break-words"
-            data-testid="plugin-store-item-name"
+            class="mr-1 opacity-60"
           >
-            YouTube Music
+            by
           </span>
-          <p
-            class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
+          <span
+            data-testid="plugin-store-item-author"
           >
-            <span
-              class="mr-1 opacity-60"
-            >
-              by
-            </span>
-            <span
-              data-testid="plugin-store-item-author"
-            >
-              Nuclear Team
-            </span>
-          </p>
-        </h3>
-        <span
-          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
-        >
-          Streaming
-        </span>
-        <span
-          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
-        >
-          Metadata
-        </span>
-      </div>
+            Nuclear Team
+          </span>
+        </p>
+      </h3>
       <p
         class="text-muted-foreground line-clamp-2 text-sm"
         data-testid="plugin-store-item-description"
       >
         Stream music directly from YouTube Music with full search and playlist support.
       </p>
+      <div
+        class="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm"
+      >
+        <span>
+          Streaming
+        </span>
+        <span>
+          +
+          1
+        </span>
+      </div>
     </div>
   </div>
   <div
@@ -284,50 +275,47 @@ exports[`PluginStoreItem > (Snapshot) renders with custom labels 1`] = `
     <div
       class="flex min-w-0 flex-1 flex-col gap-1"
     >
-      <div
-        class="flex flex-wrap items-center gap-2"
+      <h3
+        class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
       >
-        <h3
-          class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
+        <span
+          class="min-w-0 break-words"
+          data-testid="plugin-store-item-name"
+        >
+          YouTube Music
+        </span>
+        <p
+          class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
         >
           <span
-            class="min-w-0 break-words"
-            data-testid="plugin-store-item-name"
+            class="mr-1 opacity-60"
           >
-            YouTube Music
+            from
           </span>
-          <p
-            class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
+          <span
+            data-testid="plugin-store-item-author"
           >
-            <span
-              class="mr-1 opacity-60"
-            >
-              from
-            </span>
-            <span
-              data-testid="plugin-store-item-author"
-            >
-              Nuclear Team
-            </span>
-          </p>
-        </h3>
-        <span
-          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
-        >
-          Streaming
-        </span>
-        <span
-          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
-        >
-          Metadata
-        </span>
-      </div>
+            Nuclear Team
+          </span>
+        </p>
+      </h3>
       <p
         class="text-muted-foreground line-clamp-2 text-sm"
         data-testid="plugin-store-item-description"
       >
         Stream music directly from YouTube Music with full search and playlist support.
       </p>
+      <div
+        class="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm"
+      >
+        <span>
+          Streaming
+        </span>
+        <span>
+          +
+          1
+        </span>
+      </div>
     </div>
   </div>
   <div
@@ -382,50 +370,47 @@ exports[`PluginStoreItem > (Snapshot) renders with long description 1`] = `
     <div
       class="flex min-w-0 flex-1 flex-col gap-1"
     >
-      <div
-        class="flex flex-wrap items-center gap-2"
+      <h3
+        class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
       >
-        <h3
-          class="text-foreground flex flex-wrap items-baseline gap-2 text-lg leading-tight font-bold break-words select-none"
+        <span
+          class="min-w-0 break-words"
+          data-testid="plugin-store-item-name"
+        >
+          YouTube Music
+        </span>
+        <p
+          class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
         >
           <span
-            class="min-w-0 break-words"
-            data-testid="plugin-store-item-name"
+            class="mr-1 opacity-60"
           >
-            YouTube Music
+            by
           </span>
-          <p
-            class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
+          <span
+            data-testid="plugin-store-item-author"
           >
-            <span
-              class="mr-1 opacity-60"
-            >
-              by
-            </span>
-            <span
-              data-testid="plugin-store-item-author"
-            >
-              Nuclear Team
-            </span>
-          </p>
-        </h3>
-        <span
-          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
-        >
-          Streaming
-        </span>
-        <span
-          class="border-border inline-flex items-center justify-center border-(length:--border-width) whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold surface-accent-cyan"
-        >
-          Metadata
-        </span>
-      </div>
+            Nuclear Team
+          </span>
+        </p>
+      </h3>
       <p
         class="text-muted-foreground line-clamp-2 text-sm"
         data-testid="plugin-store-item-description"
       >
         This is a very long description that should be truncated after two lines. It contains a lot of text that explains what the plugin does in great detail, including all the features and capabilities it provides to users.
       </p>
+      <div
+        class="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm"
+      >
+        <span>
+          Streaming
+        </span>
+        <span>
+          +
+          1
+        </span>
+      </div>
     </div>
   </div>
   <div

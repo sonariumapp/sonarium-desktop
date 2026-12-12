@@ -1,0 +1,137 @@
+/* Apple Music / Cider-inspired theme. Soft system surfaces, SF-style type,
+   Apple Music red, hairline borders and gentle elevation instead of the
+   neo-brutalist hard shadow. */
+:root[data-theme-id='nuclear:apple-music'] {
+  --background: #f5f5f7;
+  --foreground: #1d1d1f;
+  --muted: #ffffff;
+  --muted-foreground: #6e6e73;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: #ffffff;
+  --popover-foreground: #1d1d1f;
+  --input: #ffffff;
+  --input-foreground: #1d1d1f;
+  --primary: #fa233b;
+  --primary-foreground: #ffffff;
+  --accent-green: #34c759;
+  --accent-yellow: #ffcc00;
+  --accent-purple: #af52de;
+  --accent-blue: #007aff;
+  --accent-orange: #ff9500;
+  --accent-cyan: #32ade6;
+  --accent-red: #ff3b30;
+  --accent-green-foreground: #ffffff;
+  --accent-yellow-foreground: #1d1d1f;
+  --accent-purple-foreground: #ffffff;
+  --accent-blue-foreground: #ffffff;
+  --accent-orange-foreground: #1d1d1f;
+  --accent-cyan-foreground: #1d1d1f;
+  --accent-red-foreground: #ffffff;
+  --border: #d2d2d7;
+  --border-width: 0px;
+  --ring: #fa233b;
+  --overlay: #00000059;
+  --shadow-color: #0000001f;
+  --shadow-x: 0px;
+  --shadow-y: 6px;
+  --shadow-blur: 18px;
+  --font-family:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue',
+    'DM Sans', sans-serif;
+  --font-family-heading:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue',
+    'Bricolage Grotesque', sans-serif;
+  --font-family-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-weight-normal: 400;
+  --font-weight-bold: 600;
+  --font-weight-extra-bold: 700;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --background-gradient:
+    radial-gradient(1100px 480px at 50% -18%, #fa233b2e, transparent 62%),
+    linear-gradient(180deg, #fbfbfd, #f3f3f6);
+  --muted-gradient: linear-gradient(180deg, #ffffff, #f5f5f7);
+  --card-gradient: linear-gradient(180deg, #ffffff, #fbfbfd);
+  --primary-gradient: linear-gradient(180deg, #ff3750, #fa233b);
+  --topbar: #fbfbfd;
+  --topbar-foreground: #6e6e73;
+  --bottombar: #ffffff;
+  --bottombar-foreground: #1d1d1f;
+  --sidebar-left: #ffffff;
+  --sidebar-left-foreground: #6e6e73;
+  --sidebar-right: #ffffff;
+  --sidebar-right-foreground: #1d1d1f;
+  --seekbar: #fa233b;
+  --seekbar-foreground: #ffffff;
+  --seekbar-track: #e8e8ed;
+  --seekbar-track-foreground: #6e6e73;
+}
+
+:root[data-theme-id='nuclear:apple-music'][data-theme='dark'] {
+  --background: #000000;
+  --foreground: #f5f5f7;
+  --muted: #1c1c1e;
+  --muted-foreground: #a1a1a6;
+  --card: #1c1c1e;
+  --card-foreground: #f5f5f7;
+  --popover: #2c2c2e;
+  --popover-foreground: #f5f5f7;
+  --input: #1c1c1e;
+  --input-foreground: #f5f5f7;
+  --primary: #fa2d48;
+  --primary-foreground: #ffffff;
+  --border: #38383a;
+  --border-width: 0px;
+  --ring: #fa2d48;
+  --overlay: #00000099;
+  --shadow-color: #00000066;
+  --shadow-x: 0px;
+  --shadow-y: 8px;
+  --shadow-blur: 24px;
+  --background-gradient:
+    radial-gradient(1100px 480px at 50% -18%, #fa2d482e, transparent 62%),
+    linear-gradient(180deg, #0a0a0a, #000000);
+  --muted-gradient: linear-gradient(180deg, #1c1c1e, #161618);
+  --card-gradient: linear-gradient(180deg, #242426, #1c1c1e);
+  --primary-gradient: linear-gradient(180deg, #ff4058, #fa2d48);
+  --topbar: #1c1c1e;
+  --topbar-foreground: #a1a1a6;
+  --bottombar: #1c1c1e;
+  --bottombar-foreground: #f5f5f7;
+  --sidebar-left: #1c1c1e;
+  --sidebar-left-foreground: #a1a1a6;
+  --sidebar-right: #1c1c1e;
+  --sidebar-right-foreground: #f5f5f7;
+  --seekbar: #fa2d48;
+  --seekbar-foreground: #ffffff;
+  --seekbar-track: #2c2c2e;
+  --seekbar-track-foreground: #a1a1a6;
+}
+
+/* Apple Music lyrics: large centered karaoke lines with the active word
+   filling in Apple Music red. */
+:root[data-theme-id='nuclear:apple-music'] [data-testid='lyrics-content'] {
+  text-align: center;
+  font-family: var(--font-family-heading);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+:root[data-theme-id='nuclear:apple-music'] [data-testid='lyrics-line'] {
+  font-size: clamp(22px, 6.2vw, 34px);
+  line-height: 1.16;
+  padding: 0.35rem 0;
+}
+:root[data-theme-id='nuclear:apple-music']
+  [data-testid='lyrics-line'][data-active='true'] {
+  color: var(--foreground);
+  transform: scale(1.02);
+  transition:
+    transform 200ms ease,
+    color 200ms ease;
+}
+:root[data-theme-id='nuclear:apple-music']
+  [data-testid='lyrics-word'][data-active='true'] {
+  color: var(--primary);
+}

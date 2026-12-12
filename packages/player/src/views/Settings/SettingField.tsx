@@ -6,7 +6,9 @@ import type {
   SettingDefinition,
   SettingValue,
 } from '@nuclearplayer/plugin-sdk';
+import { getBasicThemeModes } from '@nuclearplayer/themes';
 
+import { useThemeStore } from '../../stores/themeStore';
 import { CustomWidgetField } from './CustomWidgetField';
 import { InfoField } from './InfoField';
 import { NumberInputField } from './NumberInputField';
@@ -27,6 +29,12 @@ export const SettingField: FC<SettingFieldProps> = ({
   value,
   setValue,
 }) => {
+  const activeTheme = useThemeStore((state) => state.activeTheme);
+  const supportedModes =
+    activeTheme.type === 'basic'
+      ? getBasicThemeModes(activeTheme.id)
+      : (['light', 'dark'] as const);
+
   if (definition.kind === 'custom') {
     return (
       <CustomWidgetField
@@ -96,7 +104,14 @@ export const SettingField: FC<SettingFieldProps> = ({
         setValue={(v) => setValue(v)}
         options={
           isEnumDefinition(definition)
-            ? definition.options.map((o) => ({ id: o.value, label: o.label }))
+            ? definition.options
+                .filter(
+                  (o) =>
+                    definition.id !== 'theme.mode' ||
+                    o.value === 'system' ||
+                    (supportedModes as readonly string[]).includes(o.value),
+                )
+                .map((o) => ({ id: o.value, label: o.label }))
             : []
         }
       />

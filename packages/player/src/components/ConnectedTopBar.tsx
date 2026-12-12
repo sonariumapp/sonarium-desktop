@@ -90,7 +90,7 @@ export const ConnectedTopBar: FC = () => {
         {!isTitleBarEnabled && !isAndroid && (
           <div className="hidden md:flex">
             <Tooltip
-              content={`Nuclear ${version}`}
+              content={`Sonarium ${version}`}
               side="bottom"
               wrapperClassName="flex items-center"
             >

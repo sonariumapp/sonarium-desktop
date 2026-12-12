@@ -13,6 +13,7 @@ pub mod mpd;
 pub mod net;
 pub mod pagination;
 pub mod profile;
+pub mod registry_sign;
 mod setup;
 pub mod stream_server;
 #[cfg(windows)]
@@ -56,6 +57,7 @@ macro_rules! specta_commands {
             commands::self_update_windows,
             commands::self_update_macos,
             commands::sha256_file,
+                registry_sign::verify_registry_signature,
             http::http_fetch,
             ytdlp::ytdlp_search,
             ytdlp::ytdlp_get_stream,

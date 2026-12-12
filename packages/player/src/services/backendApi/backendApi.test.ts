@@ -1,0 +1,129 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  BackendApiError,
+  deviceTokenStore,
+  getLyrics,
+  getSettings,
+  registerDevice,
+} from './index';
+
+const jsonResponse = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+const INSTANT = '2026-12-11T00:00:00Z';
+
+describe('backendApi', () => {
+  beforeEach(async () => {
+    await deviceTokenStore.clearCredentials();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('builds query parameters and maps lyrics responses to camelCase', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        artist: 'Boards of Canada',
+        title: 'Roygbiv',
+        source: 'lrclib',
+        payload: { synced: '[00:00.00] hello' },
+        fetched_at: INSTANT,
+        expires_at: INSTANT,
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const lyrics = await getLyrics('Boards of Canada', 'Roygbiv');
+
+    expect(lyrics).toEqual({
+      artist: 'Boards of Canada',
+      title: 'Roygbiv',
+      source: 'lrclib',
+      payload: { synced: '[00:00.00] hello' },
+      fetchedAt: INSTANT,
+      expiresAt: INSTANT,
+    });
+
+    const requested = new URL(fetchMock.mock.calls[0]?.[0] as string);
+    expect(requested.pathname).toBe('/v1/catalog/lyrics');
+    expect(requested.searchParams.get('artist')).toBe('Boards of Canada');
+    expect(requested.searchParams.get('title')).toBe('Roygbiv');
+  });
+
+  it('injects the stored device token for authenticated calls', async () => {
+    await deviceTokenStore.saveCredentials({
+      accountId: 'account-1',
+      deviceId: 'device-1',
+      token: 'secret-token',
+    });
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        revision: 3,
+        values: { 'playback.volume': 0.5 },
+        updated_at: INSTANT,
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await getSettings();
+
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.headers).toMatchObject({
+      Authorization: 'Bearer secret-token',
+    });
+  });
+
+  it('parses the error envelope into a typed error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(
+            { error: { code: 'rate_limited', message: 'too many writes' } },
+            429,
+          ),
+        ),
+    );
+
+    await expect(getLyrics('a', 'b')).rejects.toMatchObject<
+      Partial<BackendApiError>
+    >({
+      name: 'BackendApiError',
+      status: 429,
+      code: 'rate_limited',
+      message: 'too many writes',
+    });
+  });
+
+  it('persists the token after registering a device', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        account_id: 'account-1',
+        device_id: 'device-1',
+        token: 'secret-token',
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await registerDevice({
+      name: 'desktop',
+      platform: 'linux',
+      pairingCode: '123456',
+    });
+
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.body).toContain('"pairing_code":"123456"');
+    expect(deviceTokenStore.getCached()).toEqual({
+      accountId: 'account-1',
+      deviceId: 'device-1',
+      token: 'secret-token',
+    });
+  });
+});

@@ -63,8 +63,6 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.targets }}" != "all" ] && [ "${{ inputs.targets }}" != "${{ matrix.kind }}" ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event_name }}" = "release" ] && [ "${{ matrix.kind }}" != "linux-arm64" ]; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
@@ -202,7 +200,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -lh dist-assets/
-          gh release upload "${{ steps.meta.outputs.tag }}" dist-assets/* --clobber
+          ( cd dist-assets && sha256sum * > SHA256SUMS.txt )
+          # Published release assets are immutable; do not clobber them.
+          gh release upload "${{ steps.meta.outputs.tag }}" dist-assets/*
 
   build-macos:
     if: >-
@@ -319,4 +319,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -lh dist-assets/
-          gh release upload "${{ steps.meta.outputs.tag }}" dist-assets/* --clobber
+          ( cd dist-assets && sha256sum * > SHA256SUMS.txt )
+          # Published release assets are immutable; do not clobber them.
+          gh release upload "${{ steps.meta.outputs.tag }}" dist-assets/*

@@ -41,7 +41,7 @@ export const SettingsPanel: FC<SettingsPanelProps> = ({
   <DialogRoot
     isOpen={isOpen}
     onClose={onClose}
-    className="narrow:inset-0 narrow:rounded-none narrow:border-0 fixed inset-8 flex w-auto max-w-none flex-col p-0 md:flex-row [html[data-android='true']_&]:top-[max(1.75rem,env(safe-area-inset-top))] [html[data-android='true']_&]:bottom-[max(3.25rem,env(safe-area-inset-bottom))]"
+    className="narrow:inset-0 narrow:rounded-none narrow:border-0 fixed inset-8 flex w-auto max-w-none flex-col p-0 md:inset-auto md:top-1/2 md:left-1/2 md:h-[min(84vh,760px)] md:w-[min(92vw,1040px)] md:-translate-x-1/2 md:-translate-y-1/2 md:flex-row md:rounded-md md:border-(length:--border-width) [html[data-android='true']_&]:top-[max(1.75rem,env(safe-area-inset-top))] [html[data-android='true']_&]:bottom-[max(3.25rem,env(safe-area-inset-bottom))]"
   >
     <div
       data-testid="settings-panel-header"

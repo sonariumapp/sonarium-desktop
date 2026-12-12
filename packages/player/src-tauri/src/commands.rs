@@ -675,7 +675,15 @@ pub fn get_runtime_platform() -> RuntimePlatformInfo {
     let package_type = if cfg!(target_os = "android") {
         "apk".to_string()
     } else if cfg!(target_os = "windows") {
-        "nsis".to_string()
+        // NSIS installs under the per-user programs dir, MSI under Program
+        // Files. The updater must not run the NSIS setup over an MSI install.
+        let exe = std::env::current_exe().unwrap_or_default();
+        let path = exe.to_string_lossy().to_ascii_lowercase();
+        if path.contains("program files") {
+            "msi".to_string()
+        } else {
+            "nsis".to_string()
+        }
     } else if cfg!(target_os = "macos") {
         "dmg".to_string()
     } else if std::env::var("APPIMAGE")
@@ -779,6 +787,7 @@ pub async fn self_update_windows(app: tauri::AppHandle, url: String) -> Result<b
         }
 
         std::process::Command::new(&setup_path)
+            .arg("/S")
             .spawn()
             .map_err(|e| e.to_string())?;
         app.exit(0);
