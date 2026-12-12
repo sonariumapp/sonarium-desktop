@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: publish
     container:
-      image: archlinux:latest
+      image: archlinux:latest@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
 
     steps:
       - name: Install dependencies

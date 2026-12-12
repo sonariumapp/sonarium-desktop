@@ -69,7 +69,7 @@ jobs:
 
       - name: Checkout repository
         if: steps.select.outputs.run == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Determine release tag
         if: steps.select.outputs.run == 'true'
@@ -84,7 +84,7 @@ jobs:
 
       - name: Install & cache Linux system dependencies (with clang + lld fast linker)
         if: steps.select.outputs.run == 'true' && runner.os == 'Linux'
-        uses: awalsh128/cache-apt-pkgs-action@v1
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
         with:
           packages: >-
             libwebkit2gtk-4.1-dev
@@ -104,11 +104,11 @@ jobs:
 
       - name: Setup PNPM
         if: steps.select.outputs.run == 'true'
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@v6.1.1
 
       - name: Setup Node.js
         if: steps.select.outputs.run == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
           cache: "pnpm"
@@ -120,7 +120,7 @@ jobs:
 
       - name: Cache Turborepo & Tauri bundler tools
         if: steps.select.outputs.run == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v4.3.0
         with:
           path: |
             .turbo
@@ -135,7 +135,7 @@ jobs:
 
       - name: Cache Cargo dependencies
         if: steps.select.outputs.run == 'true'
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: packages/player/src-tauri -> target
           shared-key: "release-v2-${{ matrix.kind }}"
@@ -187,7 +187,7 @@ jobs:
 
       - name: Upload workflow artifacts
         if: steps.select.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: sonarium-desktop-${{ matrix.kind }}
           path: dist-assets/*
@@ -240,7 +240,7 @@ jobs:
 
       - name: Checkout repository
         if: steps.select.outputs.run == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Determine release tag
         if: steps.select.outputs.run == 'true'
@@ -255,11 +255,11 @@ jobs:
 
       - name: Setup PNPM
         if: steps.select.outputs.run == 'true'
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@v6.1.1
 
       - name: Setup Node.js
         if: steps.select.outputs.run == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
           cache: "pnpm"
@@ -271,7 +271,7 @@ jobs:
 
       - name: Cache Turborepo build outputs
         if: steps.select.outputs.run == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v4.3.0
         with:
           path: .turbo
           key: turbo-${{ matrix.kind }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -286,7 +286,7 @@ jobs:
 
       - name: Cache Cargo dependencies
         if: steps.select.outputs.run == 'true'
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: packages/player/src-tauri -> target
           shared-key: "release-v2-${{ matrix.target }}"
@@ -306,7 +306,7 @@ jobs:
 
       - name: Upload macOS workflow artifact
         if: steps.select.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: sonarium-desktop-${{ matrix.kind }}
           path: dist-assets/*
