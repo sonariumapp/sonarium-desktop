@@ -104,6 +104,8 @@ export const commands = {
       range,
       limit,
     }),
+  historyTakeRecoveryNotice: () =>
+    __TAURI_INVOKE<string | null>('history_take_recovery_notice'),
   windowsPrepare: (label: string, options: Record<string, unknown>) =>
     __TAURI_INVOKE<null>('windows_prepare', { label, options }),
   windowsClose: (label: string) =>

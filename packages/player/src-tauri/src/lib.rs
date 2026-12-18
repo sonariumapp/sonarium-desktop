@@ -84,7 +84,8 @@ macro_rules! specta_commands {
             history::commands::history_first_play_at,
             history::commands::history_top_artists,
             history::commands::history_top_albums,
-            history::commands::history_top_tracks
+            history::commands::history_top_tracks,
+            history::commands::history_take_recovery_notice
             $(, $module::$command)*
         ]
     };

@@ -8,6 +8,7 @@ import { I18nextProvider } from 'react-i18next';
 import { i18n } from '@nuclearplayer/i18n';
 import { Platform, PlatformProvider } from '@nuclearplayer/ui';
 
+import { useHistoryRecoveryNotice } from './hooks/useHistoryRecoveryNotice';
 import { usePowerSaveMode } from './hooks/usePowerSaveMode';
 import { useYtdlpDownload } from './hooks/useYtdlpDownload';
 import { routeTree } from './routeTree.gen';
@@ -29,6 +30,7 @@ type AppProps = {
 
 const App: FC<AppProps> = ({ routerProp, queryClientProp }) => {
   useYtdlpDownload();
+  useHistoryRecoveryNotice();
   const powerSave = usePowerSaveMode();
   const activeRouter = routerProp ?? router;
   useEffect(() => {

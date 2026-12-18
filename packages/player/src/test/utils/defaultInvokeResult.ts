@@ -18,6 +18,8 @@ export const defaultInvokeResult = async (cmd: string): Promise<unknown> => {
       return true;
     case 'history_first_play_at':
       return null;
+    case 'history_take_recovery_notice':
+      return null;
     case 'history_fetch':
       return { items: [], total: 0 };
     case 'history_hourly_listening_time':

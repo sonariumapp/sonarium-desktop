@@ -3,7 +3,7 @@ use crate::pagination::{Page, PageRequest};
 use super::stats::listening_time::{DailyListeningTime, FirstPlay, HourlyListeningTime};
 use super::stats::top_lists::{TopAlbum, TopArtist, TopTrack};
 use super::types::{HistoryEntry, PlayEvent, TimeRange};
-use super::HistoryDb;
+use super::{HistoryDb, HistoryRecovery};
 
 #[tauri::command]
 #[specta::specta]
@@ -89,4 +89,12 @@ pub async fn history_delete_range(
     range: TimeRange,
 ) -> Result<(), String> {
     state.delete_range(range.from, range.to).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn history_take_recovery_notice(
+    recovery: tauri::State<'_, HistoryRecovery>,
+) -> Result<Option<String>, String> {
+    Ok(recovery.take_notice().await)
 }

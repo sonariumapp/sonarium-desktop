@@ -51,6 +51,10 @@
     "emptyDescription": "Tracks you play will appear here",
     "today": "Today",
     "yesterday": "Yesterday",
+    "recovery": {
+      "title": "Listening history was reset",
+      "description": "The history database could not be read, so Sonarium started a fresh one. The damaged file was kept at {{path}}."
+    },
     "tabs": {
       "stats": "Stats",
       "listeningHistory": "Listening history"
