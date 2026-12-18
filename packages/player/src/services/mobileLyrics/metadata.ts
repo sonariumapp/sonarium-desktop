@@ -26,6 +26,13 @@ export const cleanArtistForLookup = (value: unknown): string =>
     .replace(/VEVO$/i, '')
     .trim();
 
+/** lyrics.ovh matches on the base title, so drop any parenthetical suffix. */
+export const cleanTitleForOvh = (value: unknown): string =>
+  safe(value)
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 export const normalizeArtist = (track: Track): string => {
   const artists = track.artists
     ?.map((artist) => artist?.name)
@@ -92,8 +99,19 @@ export const titleMatches = (
 };
 
 const ARTIST_FILLER_WORDS = new Set([
+  'a',
+  'an',
   'the',
   'and',
+  'of',
+  'in',
+  'on',
+  'to',
+  'for',
+  'at',
+  'by',
+  'with',
+  'from',
   'feat',
   'ft',
   'official',
@@ -110,7 +128,10 @@ export const artistMatches = (
   const hint = new Set(normalizeForMatch(target.artistHint).split(' '));
   return normalizeForMatch(found)
     .split(' ')
-    .some((word) => word && !ARTIST_FILLER_WORDS.has(word) && hint.has(word));
+    .some(
+      (word) =>
+        word.length > 1 && !ARTIST_FILLER_WORDS.has(word) && hint.has(word),
+    );
 };
 
 export type LyricsMatchCandidate<T> = {

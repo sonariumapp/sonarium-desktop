@@ -1,4 +1,4 @@
-import { ArtworkSet, pickArtwork } from '.';
+import { ArtworkSet, artworkVariantUrl, pickArtwork } from '.';
 
 describe('Artwork helpers', () => {
   it('should pick nothing when the set is empty', () => {
@@ -94,5 +94,67 @@ describe('Artwork helpers', () => {
 
     const artwork = pickArtwork(set, 'avatar', 200);
     expect(artwork?.url).toBe('no-dimensions');
+  });
+
+  it('rewrites known provider artwork URLs to a smaller variant', () => {
+    expect(
+      artworkVariantUrl(
+        'https://is1-ssl.mzstatic.com/image/thumb/abc/1000x1000bb.jpg',
+        300,
+      ),
+    ).toBe('https://is1-ssl.mzstatic.com/image/thumb/abc/300x300bb.jpg');
+    expect(
+      artworkVariantUrl(
+        'https://e-cdns-images.dzcdn.net/images/cover/abc/1000x1000-000000-80-0-0.jpg',
+        120,
+      ),
+    ).toBe(
+      'https://e-cdns-images.dzcdn.net/images/cover/abc/120x120-000000-80-0-0.jpg',
+    );
+    expect(
+      artworkVariantUrl('https://i1.sndcdn.com/artworks-abc-t500x500.jpg', 200),
+    ).toBe('https://i1.sndcdn.com/artworks-abc-t300x300.jpg');
+    expect(
+      artworkVariantUrl(
+        'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
+        300,
+      ),
+    ).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg');
+  });
+
+  it('never upscales provider artwork variants or rewrites unknown hosts', () => {
+    expect(
+      artworkVariantUrl(
+        'https://is1-ssl.mzstatic.com/image/thumb/abc/100x100bb.jpg',
+        600,
+      ),
+    ).toBe('https://is1-ssl.mzstatic.com/image/thumb/abc/100x100bb.jpg');
+    expect(
+      artworkVariantUrl(
+        'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+        900,
+      ),
+    ).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+    expect(artworkVariantUrl('https://cdn.example.com/cover.jpg', 64)).toBe(
+      'https://cdn.example.com/cover.jpg',
+    );
+    expect(artworkVariantUrl('http://127.0.0.1:9100/local/cover.jpg', 64)).toBe(
+      'http://127.0.0.1:9100/local/cover.jpg',
+    );
+  });
+
+  it('applies the variant rewrite to the artwork picked for a target size', () => {
+    const set: ArtworkSet = {
+      items: [
+        {
+          url: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
+          purpose: 'thumbnail',
+        },
+      ],
+    };
+
+    expect(pickArtwork(set, 'thumbnail', 64)?.url).toBe(
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/default.jpg',
+    );
   });
 });

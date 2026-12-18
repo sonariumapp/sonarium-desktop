@@ -951,12 +951,45 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                 class="flex flex-col gap-4 md:gap-6"
                               >
                                 <div
+                                  class="flex flex-col gap-2"
+                                >
+                                  <div
+                                    class="flex items-center gap-3"
+                                  >
+                                    <button
+                                      aria-checked="false"
+                                      aria-label="Shuffle"
+                                      class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
+                                      data-headlessui-state=""
+                                      id="headlessui-switch-:r12:"
+                                      role="switch"
+                                      tabindex="0"
+                                      type="button"
+                                    >
+                                      <span
+                                        class="border-border bg-muted [&>svg]:fill-muted pointer-events-none flex h-4 w-4 items-center justify-center rounded-full border-(length:--border-width) ring-0 transition-transform translate-x-1"
+                                        data-testid="toggle-knob"
+                                      />
+                                    </button>
+                                    <span
+                                      class="text-foreground text-sm font-semibold"
+                                    >
+                                      Shuffle
+                                    </span>
+                                  </div>
+                                  <p
+                                    class="text-foreground/60 text-sm select-none"
+                                  >
+                                    Play the queue in shuffled order and keep the current track.
+                                  </p>
+                                </div>
+                                <div
                                   class="relative flex w-full flex-col gap-2"
                                 >
                                   <label
                                     class="text-foreground text-sm font-semibold"
-                                    for="select-:r12:"
-                                    id="select-:r12:-label"
+                                    for="select-:r13:"
+                                    id="select-:r13:-label"
                                   >
                                     Shuffle mode
                                   </label>
@@ -965,7 +998,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                     aria-haspopup="listbox"
                                     class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted relative flex w-full items-center justify-between rounded-md border-(length:--border-width) text-left transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary px-3 py-2 text-sm"
                                     data-headlessui-state=""
-                                    id="select-:r12:"
+                                    id="select-:r13:"
                                     type="button"
                                   >
                                     <span
@@ -974,7 +1007,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       <span
                                         class="truncate"
                                       >
-                                        Fully random
+                                        Random
                                       </span>
                                     </span>
                                     <span
@@ -1001,9 +1034,9 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                   </button>
                                   <p
                                     class="text-foreground/60 text-sm select-none"
-                                    id="select-:r12:-description"
+                                    id="select-:r13:-description"
                                   >
-                                    How shuffled queues are ordered. Explore favors tracks you listen to less, balanced sits between the two.
+                                    How shuffled queues are ordered. Random ignores play counts. Balanced mixes them in, explore favors less-played tracks, and Smart Shuffle adds related recommendations while keeping your own tracks first. Recently played tracks move back in every mode.
                                   </p>
                                 </div>
                                 <div
@@ -1011,8 +1044,8 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                 >
                                   <label
                                     class="text-foreground text-sm font-semibold"
-                                    for="select-:r19:"
-                                    id="select-:r19:-label"
+                                    for="select-:r1a:"
+                                    id="select-:r1a:-label"
                                   >
                                     ReplayGain
                                   </label>
@@ -1021,7 +1054,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                     aria-haspopup="listbox"
                                     class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted relative flex w-full items-center justify-between rounded-md border-(length:--border-width) text-left transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary px-3 py-2 text-sm"
                                     data-headlessui-state=""
-                                    id="select-:r19:"
+                                    id="select-:r1a:"
                                     type="button"
                                   >
                                     <span
@@ -1057,7 +1090,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                   </button>
                                   <p
                                     class="text-foreground/60 text-sm select-none"
-                                    id="select-:r19:-description"
+                                    id="select-:r1a:-description"
                                   >
                                     Normalize loudness from track or album ReplayGain tags (MP3, FLAC, OGG, OPUS, MP4). Off by default.
                                   </p>
@@ -1073,7 +1106,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       aria-label="DSP bypass / external EQ"
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-headlessui-state=""
-                                      id="headlessui-switch-:r1g:"
+                                      id="headlessui-switch-:r1h:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1106,7 +1139,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       aria-label="Native audio engine (experimental)"
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-headlessui-state=""
-                                      id="headlessui-switch-:r1h:"
+                                      id="headlessui-switch-:r1i:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1139,8 +1172,8 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                     >
                                       <label
                                         class="text-foreground font-semibold"
-                                        for=":r1i:"
-                                        id=":r1i:-label"
+                                        for=":r1j:"
+                                        id=":r1j:-label"
                                       >
                                         Discovery variety
                                       </label>
@@ -1175,13 +1208,13 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                         </div>
                                       </div>
                                       <input
-                                        aria-labelledby=":r1i:-label"
+                                        aria-labelledby=":r1j:-label"
                                         aria-valuemax="1"
                                         aria-valuemin="0"
                                         aria-valuenow="0.5"
                                         aria-valuetext="0.5"
                                         class="absolute inset-0 z-[1] h-6 w-full appearance-none opacity-0 cursor-pointer"
-                                        id=":r1i:"
+                                        id=":r1j:"
                                         max="1"
                                         min="0"
                                         step="0.05"
@@ -1206,22 +1239,22 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                 >
                                   <label
                                     class="text-foreground text-sm font-semibold"
-                                    for="input-:r1j:"
-                                    id="input-:r1j:-label"
+                                    for="input-:r1k:"
+                                    id="input-:r1k:-label"
                                   >
                                     Skip duration
                                   </label>
                                   <input
                                     class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-10 rounded-md border-(length:--border-width)"
                                     data-headlessui-state=""
-                                    id="input-:r1j:"
+                                    id="input-:r1k:"
                                     inputmode="numeric"
                                     type="number"
                                     value="5"
                                   />
                                   <p
                                     class="text-foreground/60 text-sm select-none"
-                                    id="input-:r1j:-description"
+                                    id="input-:r1k:-description"
                                   >
                                     Number of seconds to skip forward/backward
                                   </p>
@@ -1231,22 +1264,22 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                 >
                                   <label
                                     class="text-foreground text-sm font-semibold"
-                                    for="input-:r1l:"
-                                    id="input-:r1l:-label"
+                                    for="input-:r1m:"
+                                    id="input-:r1m:-label"
                                   >
                                     Crossfade
                                   </label>
                                   <input
                                     class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-10 rounded-md border-(length:--border-width)"
                                     data-headlessui-state=""
-                                    id="input-:r1l:"
+                                    id="input-:r1m:"
                                     inputmode="numeric"
                                     type="number"
                                     value="0"
                                   />
                                   <p
                                     class="text-foreground/60 text-sm select-none"
-                                    id="input-:r1l:-description"
+                                    id="input-:r1m:-description"
                                   >
                                     Crossfade duration between tracks in milliseconds
                                   </p>
@@ -1256,22 +1289,22 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                 >
                                   <label
                                     class="text-foreground text-sm font-semibold"
-                                    for="input-:r1n:"
-                                    id="input-:r1n:-label"
+                                    for="input-:r1o:"
+                                    id="input-:r1o:-label"
                                   >
                                     Stream expiry time
                                   </label>
                                   <input
                                     class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-10 rounded-md border-(length:--border-width)"
                                     data-headlessui-state=""
-                                    id="input-:r1n:"
+                                    id="input-:r1o:"
                                     inputmode="numeric"
                                     type="number"
                                     value="3600000"
                                   />
                                   <p
                                     class="text-foreground/60 text-sm select-none"
-                                    id="input-:r1n:-description"
+                                    id="input-:r1o:-description"
                                   >
                                     How long before a resolved stream URL is considered expired and needs re-resolution
                                   </p>
@@ -1281,22 +1314,22 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                 >
                                   <label
                                     class="text-foreground text-sm font-semibold"
-                                    for="input-:r1p:"
-                                    id="input-:r1p:-label"
+                                    for="input-:r1q:"
+                                    id="input-:r1q:-label"
                                   >
                                     Stream resolution retries
                                   </label>
                                   <input
                                     class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-10 rounded-md border-(length:--border-width)"
                                     data-headlessui-state=""
-                                    id="input-:r1p:"
+                                    id="input-:r1q:"
                                     inputmode="numeric"
                                     type="number"
                                     value="3"
                                   />
                                   <p
                                     class="text-foreground/60 text-sm select-none"
-                                    id="input-:r1p:-description"
+                                    id="input-:r1q:-description"
                                   >
                                     Number of times to retry resolving a stream URL before moving to the next candidate
                                   </p>
@@ -1313,7 +1346,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-checked=""
                                       data-headlessui-state="checked"
-                                      id="headlessui-switch-:r1r:"
+                                      id="headlessui-switch-:r1s:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1347,7 +1380,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-checked=""
                                       data-headlessui-state="checked"
-                                      id="headlessui-switch-:r1s:"
+                                      id="headlessui-switch-:r1t:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1380,7 +1413,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       aria-label="Auto-download played songs"
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-headlessui-state=""
-                                      id="headlessui-switch-:r1t:"
+                                      id="headlessui-switch-:r1u:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1413,7 +1446,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       aria-label="Export downloads to Downloads folder"
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-headlessui-state=""
-                                      id="headlessui-switch-:r1u:"
+                                      id="headlessui-switch-:r1v:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1471,7 +1504,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-checked=""
                                       data-headlessui-state="checked"
-                                      id="headlessui-switch-:r1v:"
+                                      id="headlessui-switch-:r20:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1491,6 +1524,62 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                     class="text-foreground/60 text-sm select-none"
                                   >
                                     Keep a local record of the music you play.
+                                  </p>
+                                </div>
+                                <div
+                                  class="relative flex w-full flex-col gap-2"
+                                >
+                                  <label
+                                    class="text-foreground text-sm font-semibold"
+                                    for="select-:r21:"
+                                    id="select-:r21:-label"
+                                  >
+                                    History retention
+                                  </label>
+                                  <button
+                                    aria-expanded="false"
+                                    aria-haspopup="listbox"
+                                    class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted relative flex w-full items-center justify-between rounded-md border-(length:--border-width) text-left transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary px-3 py-2 text-sm"
+                                    data-headlessui-state=""
+                                    id="select-:r21:"
+                                    type="button"
+                                  >
+                                    <span
+                                      class="flex min-w-0 items-center gap-2"
+                                    >
+                                      <span
+                                        class="truncate"
+                                      >
+                                        Keep forever
+                                      </span>
+                                    </span>
+                                    <span
+                                      class="flex items-center"
+                                    >
+                                      <svg
+                                        aria-hidden="true"
+                                        class="lucide lucide-chevron-down text-foreground transition-transform"
+                                        fill="none"
+                                        height="16"
+                                        stroke="currentColor"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="2"
+                                        viewBox="0 0 24 24"
+                                        width="16"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                      >
+                                        <path
+                                          d="m6 9 6 6 6-6"
+                                        />
+                                      </svg>
+                                    </span>
+                                  </button>
+                                  <p
+                                    class="text-foreground/60 text-sm select-none"
+                                    id="select-:r21:-description"
+                                  >
+                                    Delete plays older than the chosen period at startup and when this changes. Keep forever by default.
                                   </p>
                                 </div>
                               </div>
@@ -1522,21 +1611,21 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                 >
                                   <label
                                     class="text-foreground text-sm font-semibold"
-                                    for="input-:r20:"
-                                    id="input-:r20:-label"
+                                    for="input-:r28:"
+                                    id="input-:r28:-label"
                                   >
                                     Backend API
                                   </label>
                                   <input
                                     class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-10 rounded-md border-(length:--border-width)"
                                     data-headlessui-state=""
-                                    id="input-:r20:"
+                                    id="input-:r28:"
                                     type="text"
                                     value=""
                                   />
                                   <p
                                     class="text-foreground/60 text-sm select-none"
-                                    id="input-:r20:-description"
+                                    id="input-:r28:-description"
                                   >
                                     Base URL of the Sonarium device sync, catalog and registry backend. Leave empty to use http://127.0.0.1:8080.
                                   </p>
@@ -1552,7 +1641,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       aria-label="Sonarium Jam"
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-headlessui-state=""
-                                      id="headlessui-switch-:r22:"
+                                      id="headlessui-switch-:r2a:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1693,7 +1782,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       aria-label="Enable MPD Server"
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-headlessui-state=""
-                                      id="headlessui-switch-:r23:"
+                                      id="headlessui-switch-:r2b:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1782,7 +1871,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       aria-label="Discord Rich Presence"
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-headlessui-state=""
-                                      id="headlessui-switch-:r24:"
+                                      id="headlessui-switch-:r2c:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1840,7 +1929,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-checked=""
                                       data-headlessui-state="checked"
-                                      id="headlessui-switch-:r25:"
+                                      id="headlessui-switch-:r2d:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1898,7 +1987,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-checked=""
                                       data-headlessui-state="checked"
-                                      id="headlessui-switch-:r26:"
+                                      id="headlessui-switch-:r2e:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1931,7 +2020,7 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                                       aria-label="Auto-install updates"
                                       class="border-border focus:ring-ring focus:ring-offset-muted relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-(length:--border-width) transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none data-checked:surface-primary surface-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
                                       data-headlessui-state=""
-                                      id="headlessui-switch-:r27:"
+                                      id="headlessui-switch-:r2f:"
                                       role="switch"
                                       tabindex="0"
                                       type="button"
@@ -1956,6 +2045,126 @@ exports[`Settings view > (Snapshot) renders the settings view 1`] = `
                               </div>
                             </div>
                           </section>
+                        </div>
+                        <div
+                          class="border-border bg-muted/40 mt-6 rounded-lg border px-4 py-4 text-sm"
+                          data-testid="storage-panel"
+                        >
+                          <div
+                            class="mb-1 font-bold"
+                          >
+                            Storage
+                          </div>
+                          <p
+                            class="text-foreground/60 mb-4 text-xs"
+                          >
+                            Cached data can be rebuilt. Downloads, local files, history and plugins are your data and stay put.
+                          </p>
+                          <div
+                            class="flex flex-wrap items-center justify-between gap-3"
+                          >
+                            <div>
+                              <div
+                                class="font-semibold"
+                              >
+                                Cache
+                              </div>
+                              <div
+                                class="text-foreground/60 text-xs"
+                              >
+                                App cache and temporary files. Safe to delete; rebuilt when needed.
+                              </div>
+                            </div>
+                            <div
+                              class="flex items-center gap-3"
+                            >
+                              <span
+                                class="font-mono text-xs"
+                              >
+                                0 B
+                              </span>
+                              <button
+                                class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-background border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none h-9 px-3 max-md:h-11"
+                                data-headlessui-state=""
+                                type="button"
+                              >
+                                Clear cache
+                              </button>
+                            </div>
+                          </div>
+                          <hr
+                            class="border-border my-4"
+                          />
+                          <div
+                            class="font-semibold"
+                          >
+                            Your data
+                          </div>
+                          <p
+                            class="text-foreground/60 mt-1 text-xs"
+                          >
+                            Not removed by Clear cache.
+                          </p>
+                          <ul
+                            class="mt-3 flex flex-col gap-1.5"
+                          >
+                            <li
+                              class="flex items-center justify-between gap-2 text-xs"
+                            >
+                              <span
+                                class="font-medium"
+                              >
+                                Downloads
+                              </span>
+                              <span
+                                class="text-foreground/60 font-mono"
+                              >
+                                0 B
+                              </span>
+                            </li>
+                            <li
+                              class="flex items-center justify-between gap-2 text-xs"
+                            >
+                              <span
+                                class="font-medium"
+                              >
+                                Local files
+                              </span>
+                              <span
+                                class="text-foreground/60 font-mono"
+                              >
+                                Not available
+                              </span>
+                            </li>
+                            <li
+                              class="flex items-center justify-between gap-2 text-xs"
+                            >
+                              <span
+                                class="font-medium"
+                              >
+                                History
+                              </span>
+                              <span
+                                class="text-foreground/60 font-mono"
+                              >
+                                0 B
+                              </span>
+                            </li>
+                            <li
+                              class="flex items-center justify-between gap-2 text-xs"
+                            >
+                              <span
+                                class="font-medium"
+                              >
+                                Plugins
+                              </span>
+                              <span
+                                class="text-foreground/60 font-mono"
+                              >
+                                0 B
+                              </span>
+                            </li>
+                          </ul>
                         </div>
                       </div>
                     </div>

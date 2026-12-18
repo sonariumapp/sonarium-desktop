@@ -15,6 +15,7 @@ export type QueueStore = Pick<Queue, 'items' | 'currentIndex'> & {
   addToQueue: (tracks: Track[]) => void;
   addNext: (tracks: Track[]) => void;
   addAt: (tracks: Track[], index: number) => void;
+  addSmartRecommendations: (tracks: Track[]) => void;
   removeByIds: (ids: string[]) => void;
   removeByIndices: (indices: number[]) => void;
   clearQueue: () => void;

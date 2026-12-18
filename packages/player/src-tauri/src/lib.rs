@@ -6,6 +6,7 @@ pub mod discord;
 pub mod history;
 pub mod http;
 pub mod http_api;
+pub mod local_library;
 pub mod logging;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod media_controls;
@@ -15,6 +16,7 @@ pub mod pagination;
 pub mod profile;
 pub mod registry_sign;
 mod setup;
+pub mod storage;
 pub mod stream_server;
 #[cfg(windows)]
 mod win_mixer;
@@ -51,6 +53,7 @@ macro_rules! specta_commands {
             commands::extract_zip,
             commands::download_file,
             commands::cancel_download,
+            commands::free_space,
             commands::self_update_appimage,
             commands::relaunch_appimage,
             commands::get_runtime_platform,
@@ -85,7 +88,23 @@ macro_rules! specta_commands {
             history::commands::history_top_artists,
             history::commands::history_top_albums,
             history::commands::history_top_tracks,
-            history::commands::history_take_recovery_notice
+            history::commands::history_prune_before,
+            history::commands::history_take_recovery_notice,
+            local_library::commands::library_import_start,
+            local_library::commands::library_import_resume,
+            local_library::commands::library_import_cancel,
+            local_library::commands::library_import_status,
+            local_library::commands::library_import_jobs,
+            local_library::commands::library_page,
+            local_library::commands::library_stats,
+            local_library::commands::library_roots,
+            local_library::commands::library_remove_root,
+            local_library::commands::library_relink,
+            local_library::commands::library_artwork_get,
+            local_library::commands::library_version,
+            local_library::commands::library_take_recovery_notice,
+            storage::storage_breakdown,
+            storage::storage_clear_cache
             $(, $module::$command)*
         ]
     };
@@ -174,6 +193,7 @@ pub fn run() {
 
     builder
         .setup(move |app| {
+            use tauri::Manager;
             // The main window is created by us (`create: false` in the config) so
             // the child-window handlers for the window API are attached to it.
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -184,6 +204,16 @@ pub fn run() {
             if let Some(name) = &profile {
                 log::info!("Using profile {name}");
             }
+            if let Ok(root) = app.path().app_data_dir() {
+                let swept = storage::sweep_stale_temp_files(&root);
+                if swept.removed_files > 0 {
+                    log::info!(
+                        "[storage] Swept {} stale temp files ({} bytes)",
+                        swept.removed_files,
+                        swept.removed_bytes
+                    );
+                }
+            }
             logging::mark_startup_complete();
             bridge::init_bridge(app.handle().clone());
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -193,6 +223,7 @@ pub fn run() {
             stream_server::init_stream_server(app.handle().clone());
             discord::init_discord(app.handle().clone());
             history::init_history(app.handle().clone());
+            local_library::init_library(app.handle().clone());
 
             #[cfg(windows)]
             win_mixer::init_win_mixer(app.handle().clone());

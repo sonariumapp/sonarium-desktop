@@ -90,6 +90,26 @@ describe('useLogStream', () => {
     });
   });
 
+  it('redacts URLs and tokens before storing log entries', async () => {
+    const { result } = renderHook(() => useLogStream());
+
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    act(() => {
+      logCallback({
+        level: 5,
+        message:
+          '[ERROR][webview] [streaming] Failed https://cdn.example.com/a?token=secret',
+      });
+    });
+
+    await act(() => vi.advanceTimersByTimeAsync(100));
+
+    expect(result.current.logs[0]?.message).toBe(
+      'Failed https://cdn.example.com/a?[REDACTED]',
+    );
+  });
+
   it('identifies plugin logs from plugin: prefix', async () => {
     const { result } = renderHook(() => useLogStream());
 

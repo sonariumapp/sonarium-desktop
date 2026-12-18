@@ -17,6 +17,19 @@ from it. this is a working brief, not a claim that any row is done.
 | release | dual-abi universal apk, sha256, manifest, provenance, signed tags | signed linux/windows artifacts, checksums and manifest, no unsigned release |
 | ui | flat mobile shell, settings tiles, no slop, 44 px targets | native-feeling desktop layout, keyboard and pointer first, same visual language |
 
+## lyrics
+
+desktop's `packages/player/src/services/mobileLyrics` mirrors mobile's engine
+and the `sonarium-lyrics` contract: installed lyrics plugin first, then LRCLIB,
+NetEase, Kugou and lyrics.ovh; same metadata cleanup and strict title/artist/
+duration matching; NetEase `/api/search/get` + `/api/song/lyric` headers and
+`pureMusic`/`nolyric`; lyrics.ovh title cleanup and response prefix stripping;
+no lyrics/search URLs logged. downloads keep the same 8 second budget and
+versioned `<key>.lyrics.json` payload, read before any network lookup. desktop
+uses its own `SonariumDesktop/<version>` user agent to match the app build.
+Genius is not in the automatic lookup chain; if ever added it is an explicit
+open-in-browser action, not a background provider.
+
 ## non-goals
 
 - copying android services, kotlin audio, or mobile-only navigation into the

@@ -9,7 +9,10 @@ import { toast } from 'sonner';
 import { useTranslation } from '@nuclearplayer/i18n';
 import type { LogEntryData } from '@nuclearplayer/ui';
 
+import { formatDiagnosticsForExport } from '../services/diagnostics';
 import { Logger } from '../services/logger';
+import { redactSensitiveText } from '../services/privacyRedaction';
+import { shareTextContent } from '../services/shareService';
 
 const formatLogForExport = (log: LogEntryData): string => {
   const timestamp = log.timestamp.toISOString();
@@ -18,9 +21,9 @@ const formatLogForExport = (log: LogEntryData): string => {
     log.source.type === 'plugin'
       ? `plugin:${log.source.scope}`
       : log.source.scope;
-  const scopePart = scope ? ` [${scope}]` : '';
-  const targetPart = log.target ? ` [${log.target}]` : '';
-  return `[${timestamp}] [${level}]${targetPart}${scopePart} ${log.message}`;
+  const scopePart = scope ? ` [${redactSensitiveText(scope)}]` : '';
+  const targetPart = log.target ? ` [${redactSensitiveText(log.target)}]` : '';
+  return `[${timestamp}] [${level}]${targetPart}${scopePart} ${redactSensitiveText(log.message)}`;
 };
 
 export const generateExportContent = async (
@@ -29,11 +32,13 @@ export const generateExportContent = async (
   const appVersion = await getVersion();
 
   const header = [
-    '# Sonarium - Log Export',
+    '# Sonarium - Redacted Log Export',
     `# Version: ${appVersion}`,
     `# Platform: ${navigator.platform}`,
     `# Exported: ${new Date().toISOString()}`,
     `# Entries: ${logs.length}`,
+    '# URLs, query strings, tokens and authorization headers are redacted.',
+    ...formatDiagnosticsForExport(),
     '#',
     '',
   ].join('\n');
@@ -107,6 +112,15 @@ export const useLogExport = (
     toast.success(t('exportSuccess'));
   }, [t]);
 
+  const shareLogs = useCallback(async () => {
+    const content = await generateExportContent(logsRef.current);
+    await shareTextContent({
+      title: t('shareTitle'),
+      text: content,
+      successLabel: t('shareSuccess'),
+    });
+  }, [t]);
+
   const openLogFolder = useCallback(async () => {
     const android = window.NuclearAndroid;
     if (android?.openPublicLogsFolder) {
@@ -134,5 +148,11 @@ export const useLogExport = (
     await revealItemInDir(logDir);
   }, [publicLogsEnabled, savePublicLogs, t]);
 
-  return { exportLogs, openLogFolder, savePublicLogs, removePublicLogs };
+  return {
+    exportLogs,
+    shareLogs,
+    openLogFolder,
+    savePublicLogs,
+    removePublicLogs,
+  };
 };

@@ -8,23 +8,31 @@ import { stripResolutionState } from '@nuclearplayer/model';
 
 import { Logger } from '../../../services/logger';
 import { playbackSettings } from '../../../services/playbackSettings';
-import { shufflePickForItems } from '../../../services/shufflePlayCounts';
+import {
+  cachedRecentTrackKeys,
+  shufflePickForItems,
+} from '../../../services/shufflePlayCounts';
+import { fillSmartShuffleQueue } from '../../../services/smartShuffle';
 import {
   clearAllOfflineBypass,
   clearOfflineBypass,
 } from '../../../services/streamResolution/offlineBypass';
 import { revokeRemovedQueueItemBlobUrls } from '../../../utils/blobUrls';
-import { deleteOrphanedLocalFiles } from '../../../utils/localFiles';
 import { useSoundStore } from '../../soundStore';
 import { withPersistence } from '../persistence';
-import { PlayOrder } from '../playOrder';
+import { orderQueueItems, PlayOrder } from '../playOrder';
+import { sequenceShuffle, trackIdentityKey } from '../shuffleSequencing';
 import type { QueueStore } from '../types';
 
-const createQueueItem = (track: Track): QueueItem => ({
+const createQueueItem = (
+  track: Track,
+  origin?: QueueItem['origin'],
+): QueueItem => ({
   id: uuidv4(),
   track: stripResolutionState(track),
   status: 'idle',
   addedAtIso: new Date().toISOString(),
+  ...(origin ? { origin } : {}),
 });
 
 const updatePlayOrder = (
@@ -48,7 +56,7 @@ const updatePlayOrder = (
 };
 
 const insertTracks = (state: QueueStore, tracks: Track[], index: number) => {
-  const newItems = tracks.map(createQueueItem);
+  const newItems = tracks.map((track) => createQueueItem(track));
   state.items.splice(index, 0, ...newItems);
 
   if (index <= state.currentIndex) {
@@ -67,6 +75,7 @@ export const createEditingSlice: StateCreator<
     | 'addToQueue'
     | 'addNext'
     | 'addAt'
+    | 'addSmartRecommendations'
     | 'removeByIds'
     | 'removeByIndices'
     | 'clearQueue'
@@ -78,11 +87,16 @@ export const createEditingSlice: StateCreator<
   addToQueue: withPersistence(get, (tracks: Track[]) => {
     set(
       produce((state: QueueStore) => {
-        const newItems = tracks.map(createQueueItem);
+        const newItems = tracks.map((track) => createQueueItem(track));
         state.items.push(...newItems);
         const newItemIds = newItems.map((item) => item.id);
+        const previousItemId =
+          state.playNextTailId ?? state.items[state.currentIndex]?.id ?? null;
         updatePlayOrder(state, (playOrder) =>
-          playOrder.shuffleIn(newItemIds, shufflePickForItems(state.items)),
+          playOrder.shuffleIn(
+            newItemIds,
+            shufflePickForItems(state.items, previousItemId),
+          ),
         );
       }),
     );
@@ -102,8 +116,55 @@ export const createEditingSlice: StateCreator<
     set(
       produce((state: QueueStore) => {
         const newItemIds = insertTracks(state, tracks, index);
+        const previousItemId =
+          state.playNextTailId ?? state.items[state.currentIndex]?.id ?? null;
         updatePlayOrder(state, (playOrder) =>
-          playOrder.shuffleIn(newItemIds, shufflePickForItems(state.items)),
+          playOrder.shuffleIn(
+            newItemIds,
+            shufflePickForItems(state.items, previousItemId),
+          ),
+        );
+      }),
+    );
+  }),
+
+  addSmartRecommendations: withPersistence(get, (tracks: Track[]) => {
+    set(
+      produce((state: QueueStore) => {
+        const existingKeys = new Set(
+          state.items.map((item) => trackIdentityKey(item.track)),
+        );
+        const ownCount = state.items.filter(
+          (item) => item.origin !== 'smart',
+        ).length;
+        const smartCount = state.items.length - ownCount;
+        const capacity = Math.max(0, Math.floor(ownCount / 2) - smartCount);
+        if (capacity <= 0) {
+          return;
+        }
+        const newItems: QueueItem[] = [];
+        for (const track of tracks) {
+          if (newItems.length >= capacity) {
+            break;
+          }
+          const key = trackIdentityKey(track);
+          if (existingKeys.has(key)) {
+            continue;
+          }
+          existingKeys.add(key);
+          newItems.push(createQueueItem(track, 'smart'));
+        }
+        if (newItems.length === 0) {
+          return;
+        }
+        const previousItemId =
+          state.playNextTailId ?? state.items[state.currentIndex]?.id ?? null;
+        state.items.push(...newItems);
+        updatePlayOrder(state, (playOrder) =>
+          playOrder.shuffleIn(
+            newItems.map((item) => item.id),
+            shufflePickForItems(state.items, previousItemId),
+          ),
         );
       }),
     );
@@ -139,7 +200,8 @@ export const createEditingSlice: StateCreator<
       useSoundStore.getState().stop();
     }
     revokeRemovedQueueItemBlobUrls(removedItems, get().items);
-    void deleteOrphanedLocalFiles(removedItems, get().items);
+    // Imported local files are user files, not cache: removing a queue row
+    // never deletes them. Storage cleanup is an explicit action.
     for (const id of ids) {
       clearOfflineBypass(id);
     }
@@ -169,7 +231,6 @@ export const createEditingSlice: StateCreator<
     // tracks (blob URLs included), so revoke only what stays unqueued.
     window.setTimeout(() => {
       revokeRemovedQueueItemBlobUrls(items, get().items);
-      void deleteOrphanedLocalFiles(items, get().items);
     }, 2000);
     Logger.queue.info(`Cleared queue (${itemCount} items removed)`);
   }),
@@ -182,7 +243,10 @@ export const createEditingSlice: StateCreator<
 
     if (playbackSettings.shuffleEnabled) {
       const baseOrder = PlayOrder.fromQueue(items, currentIndex);
-      const pick = shufflePickForItems(items);
+      const pick = shufflePickForItems(
+        items,
+        shuffleAll ? undefined : items[currentIndex]?.id,
+      );
       const nextOrder = shuffleAll
         ? baseOrder.shuffleAll(pick)
         : baseOrder.shuffle(pick);
@@ -195,17 +259,31 @@ export const createEditingSlice: StateCreator<
         playCursor: nextOrder.cursor,
         playNextTailId: nextOrder.playNextTailId,
       });
+      if (playbackSettings.shuffleMode === 'smart') {
+        void fillSmartShuffleQueue();
+      }
       return;
     }
 
     const copy = [...items];
-    const head = shuffleAll ? [] : copy.splice(currentIndex, 1);
-    for (let i = copy.length - 1; i > 0; i--) {
+    const currentId = items[currentIndex]?.id;
+    const rest = shuffleAll
+      ? copy
+      : copy.filter((item) => item.id !== currentId);
+    for (let i = rest.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [copy[i], copy[j]] = [copy[j], copy[i]];
+      [rest[i], rest[j]] = [rest[j], rest[i]];
     }
+    const pickedIds = [
+      ...(shuffleAll ? [] : [currentId!]),
+      ...rest.map((item) => item.id),
+    ];
+    const orderedIds = sequenceShuffle(pickedIds, items, {
+      recentKeys: cachedRecentTrackKeys(),
+    });
+    const orderedItems = orderQueueItems(items, orderedIds);
     set({
-      items: [...head, ...copy],
+      items: orderedItems,
       currentIndex: 0,
     });
   }),

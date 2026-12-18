@@ -32,6 +32,9 @@ export const useHistoryRecoveryNotice = () => {
       if (!active || !path) {
         return;
       }
+      if (typeof toast.warning !== 'function') {
+        return;
+      }
       toast.warning(i18n.t('history:recovery.title'), {
         id: 'history-recovery-notice',
         description: i18n.t('history:recovery.description', { path }),

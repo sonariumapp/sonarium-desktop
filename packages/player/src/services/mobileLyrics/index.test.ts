@@ -56,8 +56,8 @@ const neteaseRoutes = (title: string) => ({
         {
           id: 42,
           name: title,
-          dt: 180000,
-          ar: [{ name: 'Test Artist' }],
+          duration: 180000,
+          artists: [{ name: 'Test Artist' }],
         },
       ],
     },
@@ -97,10 +97,7 @@ describe('mobileLyrics engine', () => {
       if (urlHost(url) === 'lrclib.net') {
         return json([]);
       }
-      if (
-        urlHost(url) === 'music.163.com' &&
-        url.includes('/api/cloudsearch')
-      ) {
+      if (urlHost(url) === 'music.163.com' && url.includes('/api/search/get')) {
         return neteaseRoutes('Fallback Song').search;
       }
       if (urlHost(url) === 'music.163.com' && url.includes('/api/song/lyric')) {
@@ -192,10 +189,7 @@ describe('mobileLyrics engine', () => {
         lrclibCalls++;
         return { status: 429, headers: {}, body: '' };
       }
-      if (
-        urlHost(url) === 'music.163.com' &&
-        url.includes('/api/cloudsearch')
-      ) {
+      if (urlHost(url) === 'music.163.com' && url.includes('/api/search/get')) {
         return neteaseRoutes('Cooldown Song').search;
       }
       if (urlHost(url) === 'music.163.com' && url.includes('/api/song/lyric')) {

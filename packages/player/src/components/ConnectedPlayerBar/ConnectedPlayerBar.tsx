@@ -21,6 +21,7 @@ import {
   useDownloadStore,
 } from '../../stores/downloadStore';
 import { LiveLyricTicker } from '../LiveLyricTicker';
+import { RemoveDownloadDialog } from '../RemoveDownloadDialog';
 import { ConnectedControls } from './ConnectedControls';
 import { ConnectedNowPlaying } from './ConnectedNowPlaying';
 import { ConnectedSeekBar } from './ConnectedSeekBar';
@@ -66,6 +67,7 @@ export const ConnectedPlayerBar: FC = () => {
   );
 
   const [sleepMin, setSleepMin] = useState<number | null>(null);
+  const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
 
   useEffect(() => {
     if (!sleepEndAt) {
@@ -98,7 +100,7 @@ export const ConnectedPlayerBar: FC = () => {
                     return;
                   }
                   if (isTrackDownloaded) {
-                    void removeDownload(track);
+                    setRemoveDialogOpen(true);
                   } else {
                     void downloadTrack(track);
                   }
@@ -205,6 +207,17 @@ export const ConnectedPlayerBar: FC = () => {
             <ConnectedVolume />
           </div>
         }
+      />
+      <RemoveDownloadDialog
+        isOpen={removeDialogOpen}
+        trackTitle={track?.title}
+        onClose={() => setRemoveDialogOpen(false)}
+        onConfirm={async () => {
+          setRemoveDialogOpen(false);
+          if (track) {
+            await removeDownload(track);
+          }
+        }}
       />
     </>
   );

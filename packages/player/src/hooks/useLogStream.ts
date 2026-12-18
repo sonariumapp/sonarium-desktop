@@ -3,6 +3,7 @@ import { attachLogger } from '@tauri-apps/plugin-log';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { v4 as uuid } from 'uuid';
 
+import { redactSensitiveText } from '../services/privacyRedaction';
 import { RingBuffer } from '../utils/RingBuffer';
 
 const FLUSH_INTERVAL_MS = 100;
@@ -67,7 +68,7 @@ const createLogEntry = (
       type: isPlugin ? 'plugin' : 'core',
       scope: isPlugin ? scopeRaw.slice(7) : scopeRaw,
     },
-    message: content,
+    message: redactSensitiveText(content),
   };
 };
 

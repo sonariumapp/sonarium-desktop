@@ -113,6 +113,7 @@ describe('Listening history', () => {
 
     vi.setSystemTime(Date.parse('2026-07-11T12:00:30Z'));
     await QueueWrapper.clearButton.click();
+    await QueueWrapper.clearDialog.confirm();
 
     await waitFor(() => {
       expect(Wrapper.events).toHaveLength(2);

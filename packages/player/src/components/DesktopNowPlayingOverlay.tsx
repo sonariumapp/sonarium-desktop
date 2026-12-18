@@ -50,7 +50,9 @@ import { useQueueStore } from '../stores/queue/queueStore';
 import { useSoundStore } from '../stores/soundStore';
 import { AudioDspPanel } from './AudioDspPanel';
 import { BeatVisualizer } from './BeatVisualizer';
+import { ClearQueueDialog } from './ClearQueueDialog';
 import { ConnectedStreamVerification } from './ConnectedStreamVerification';
+import { RemoveDownloadDialog } from './RemoveDownloadDialog';
 
 const formatSeconds = (sec: number): string => {
   if (!Number.isFinite(sec) || sec < 0) {
@@ -116,6 +118,8 @@ export const DesktopNowPlayingOverlay: FC = () => {
   } = useMobileEnhancementsStore();
 
   const [searchingAllStreams, setSearchingAllStreams] = useState(false);
+  const [clearQueueDialogOpen, setClearQueueDialogOpen] = useState(false);
+  const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
   const [vinylMode, setVinylMode] = useState(false);
   const [heartBurstKey, setHeartBurstKey] = useState(0);
   const [scrubTime, setScrubTime] = useState<number | null>(null);
@@ -551,7 +555,7 @@ export const DesktopNowPlayingOverlay: FC = () => {
                               return;
                             }
                             if (isTrackDownloaded) {
-                              void removeDownload(track);
+                              setRemoveDialogOpen(true);
                             } else {
                               void downloadTrack(track);
                             }
@@ -906,7 +910,7 @@ export const DesktopNowPlayingOverlay: FC = () => {
                   <button
                     type="button"
                     className="flex items-center gap-1 rounded-lg bg-black/25 px-3 py-1.5 text-xs font-bold hover:bg-black/40"
-                    onClick={clearQueue}
+                    onClick={() => setClearQueueDialogOpen(true)}
                     aria-label="Clear Queue"
                   >
                     <Trash2 size={13} />
@@ -1092,6 +1096,26 @@ export const DesktopNowPlayingOverlay: FC = () => {
           </div>
         </div>
       )}
+      <ClearQueueDialog
+        isOpen={clearQueueDialogOpen}
+        itemCount={queueItems.length}
+        onClose={() => setClearQueueDialogOpen(false)}
+        onConfirm={() => {
+          setClearQueueDialogOpen(false);
+          clearQueue();
+        }}
+      />
+      <RemoveDownloadDialog
+        isOpen={removeDialogOpen}
+        trackTitle={track?.title}
+        onClose={() => setRemoveDialogOpen(false)}
+        onConfirm={async () => {
+          setRemoveDialogOpen(false);
+          if (track) {
+            await removeDownload(track);
+          }
+        }}
+      />
     </>
   );
 };

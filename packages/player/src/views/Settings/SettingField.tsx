@@ -111,7 +111,10 @@ export const SettingField: FC<SettingFieldProps> = ({
                     o.value === 'system' ||
                     (supportedModes as readonly string[]).includes(o.value),
                 )
-                .map((o) => ({ id: o.value, label: o.label }))
+                .map((o) => ({
+                  id: o.value,
+                  label: translateField(o.label) ?? o.label,
+                }))
             : []
         }
       />

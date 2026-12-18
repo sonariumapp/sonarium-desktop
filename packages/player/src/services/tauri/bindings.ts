@@ -13,6 +13,7 @@ export const commands = {
     __TAURI_INVOKE<null>('download_file', { url, destPath, downloadId }),
   cancelDownload: (downloadId: string) =>
     __TAURI_INVOKE<boolean>('cancel_download', { downloadId }),
+  freeSpace: () => __TAURI_INVOKE<number>('free_space'),
   selfUpdateAppimage: (url: string) =>
     __TAURI_INVOKE<boolean>('self_update_appimage', { url }),
   relaunchAppimage: () => __TAURI_INVOKE<boolean>('relaunch_appimage'),
@@ -104,8 +105,35 @@ export const commands = {
       range,
       limit,
     }),
+  historyPruneBefore: (cutoff: number) =>
+    __TAURI_INVOKE<number>('history_prune_before', { cutoff }),
   historyTakeRecoveryNotice: () =>
     __TAURI_INVOKE<string | null>('history_take_recovery_notice'),
+  libraryImportStart: (path: string) =>
+    __TAURI_INVOKE<ImportJob>('library_import_start', { path }),
+  libraryImportResume: (jobId: string) =>
+    __TAURI_INVOKE<ImportJob>('library_import_resume', { jobId }),
+  libraryImportCancel: (jobId: string) =>
+    __TAURI_INVOKE<boolean>('library_import_cancel', { jobId }),
+  libraryImportStatus: (jobId: string) =>
+    __TAURI_INVOKE<ImportJob>('library_import_status', { jobId }),
+  libraryImportJobs: () => __TAURI_INVOKE<ImportJob[]>('library_import_jobs'),
+  libraryPage: (request: LibraryPageRequest) =>
+    __TAURI_INVOKE<LibraryPage>('library_page', { request }),
+  libraryStats: () => __TAURI_INVOKE<LibraryStats>('library_stats'),
+  libraryRoots: () => __TAURI_INVOKE<LibraryRoot[]>('library_roots'),
+  libraryRemoveRoot: (rootId: number) =>
+    __TAURI_INVOKE<boolean>('library_remove_root', { rootId }),
+  libraryRelink: (trackId: number, path: string) =>
+    __TAURI_INVOKE<LibraryTrack>('library_relink', { trackId, path }),
+  libraryArtworkGet: (hash: string) =>
+    __TAURI_INVOKE<ArtworkPayload | null>('library_artwork_get', { hash }),
+  libraryVersion: () => __TAURI_INVOKE<number>('library_version'),
+  libraryTakeRecoveryNotice: () =>
+    __TAURI_INVOKE<string | null>('library_take_recovery_notice'),
+  storageBreakdown: () => __TAURI_INVOKE<StorageBreakdown>('storage_breakdown'),
+  storageClearCache: () =>
+    __TAURI_INVOKE<StorageClearResult>('storage_clear_cache'),
   windowsPrepare: (label: string, options: Record<string, unknown>) =>
     __TAURI_INVOKE<null>('windows_prepare', { label, options }),
   windowsClose: (label: string) =>
@@ -113,6 +141,12 @@ export const commands = {
 };
 
 /* Types */
+export type ArtworkPayload = {
+  hash: string;
+  mimeType: string;
+  data: string;
+};
+
 export type BridgeNotification = {
   subsystem: string;
 };
@@ -206,6 +240,85 @@ export type HttpResponse = {
   body: string;
 };
 
+export type ImportJob = {
+  id: string;
+  rootId: number;
+  rootPath: string;
+  status: ImportJobStatus;
+  createdAt: number;
+  updatedAt: number;
+  total: number;
+  processed: number;
+  imported: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  failed: number;
+  currentPath: string | null;
+  error: string | null;
+};
+
+export type ImportJobStatus =
+  'pending' | 'running' | 'completed' | 'cancelled' | 'interrupted' | 'failed';
+
+export type LibraryPage = {
+  items: LibraryTrack[];
+  total: number;
+  version: number;
+};
+
+export type LibraryPageRequest = {
+  limit: number;
+  offset: number;
+  search?: string | null;
+  sort?: LibrarySortColumn | null;
+  direction?: LibrarySortDirection | null;
+  rootId?: number | null;
+  available?: boolean | null;
+  artist?: string | null;
+  album?: string | null;
+};
+
+export type LibraryRoot = {
+  id: number;
+  path: string;
+  addedAt: number;
+  lastScanAt: number | null;
+};
+
+export type LibrarySortColumn =
+  'title' | 'artist' | 'album' | 'duration' | 'added' | 'track' | 'fileName';
+
+export type LibrarySortDirection = 'asc' | 'desc';
+
+export type LibraryStats = {
+  totalTracks: number;
+  availableTracks: number;
+  missingTracks: number;
+  roots: number;
+  version: number;
+};
+
+export type LibraryTrack = {
+  id: number;
+  rootId: number;
+  path: string;
+  fileName: string;
+  title: string;
+  artist: string | null;
+  album: string | null;
+  durationMs: number | null;
+  trackNo: number | null;
+  format: string;
+  fileSize: number;
+  modifiedMs: number;
+  artworkHash: string | null;
+  available: boolean;
+  unavailableSince: number | null;
+  indexedAt: number;
+  updatedAt: number;
+};
+
 export type Page<T> = {
   items: T[];
   total: number;
@@ -257,6 +370,18 @@ export type StartupLogEntry = {
   timestamp: string;
   level: string;
   message: string;
+};
+
+export type StorageBreakdown = {
+  cacheBytes: number;
+  downloadsBytes: number;
+  historyBytes: number;
+  pluginsBytes: number;
+};
+
+export type StorageClearResult = {
+  removedBytes: number;
+  removedFiles: number;
 };
 
 export type TimeRange = {

@@ -9,12 +9,22 @@ import { useCoreSetting } from '../../hooks/useCoreSetting';
 import { useProviders } from '../../hooks/useProviders';
 import { playbackManager } from '../../services/playback';
 import { useQueueStore } from '../../stores/queue/queueStore';
+import type { ShuffleMode } from '../../stores/queue/shuffleMode';
 import { useSoundStore } from '../../stores/soundStore';
+
+const SHUFFLE_MODE_LABEL_KEY: Record<ShuffleMode, string> = {
+  random: 'options.random',
+  explore: 'options.explore',
+  balanced: 'options.balanced',
+  smart: 'options.smartShuffle',
+};
 
 export const ConnectedControls: FC = () => {
   const { t } = useTranslation('playerBar');
+  const { t: tPreferences } = useTranslation('preferences');
   const [shuffleEnabled, setShuffleEnabled] =
     useCoreSetting<boolean>('playback.shuffle');
+  const [shuffleMode] = useCoreSetting<ShuffleMode>('playback.shuffleMode');
   const [repeatMode, setRepeatMode] =
     useCoreSetting<RepeatMode>('playback.repeat');
   const [discoveryEnabled, setDiscoveryEnabled] =
@@ -60,7 +70,13 @@ export const ConnectedControls: FC = () => {
       }
       showDiscovery={hasDiscoveryProviders}
       labels={{
-        shuffleOn: t('shuffleOn'),
+        shuffleOn: shuffleEnabled
+          ? t('shuffleOnWithMode', {
+              mode: tPreferences(
+                SHUFFLE_MODE_LABEL_KEY[shuffleMode ?? 'random'],
+              ),
+            })
+          : t('shuffleOff'),
         shuffleOff: t('shuffleOff'),
         repeatOff: t('repeatOff'),
         repeatAll: t('repeatAll'),

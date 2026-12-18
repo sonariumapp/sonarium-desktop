@@ -28,6 +28,7 @@ const defaultTrack: Track = {
 };
 
 export const ConnectedTrackContextMenuWrapper = {
+  defaultTrack,
   createPlaylists(...builders: PlaylistIndexBuilder[]) {
     const playlists = builders.flatMap((builder) => builder.buildPlaylists());
     usePlaylistStore.setState({

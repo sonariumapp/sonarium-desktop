@@ -14,12 +14,25 @@ export const defaultInvokeResult = async (cmd: string): Promise<unknown> => {
       return 9100;
     case 'is_flatpak':
       return false;
+    case 'free_space':
+      return null;
     case 'ytdlp_ensure_installed':
       return true;
     case 'history_first_play_at':
       return null;
+    case 'history_prune_before':
+      return 0;
     case 'history_take_recovery_notice':
       return null;
+    case 'storage_breakdown':
+      return {
+        cacheBytes: 0,
+        downloadsBytes: 0,
+        historyBytes: 0,
+        pluginsBytes: 0,
+      };
+    case 'storage_clear_cache':
+      return { removedBytes: 0, removedFiles: 0 };
     case 'history_fetch':
       return { items: [], total: 0 };
     case 'history_hourly_listening_time':

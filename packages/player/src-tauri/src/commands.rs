@@ -119,6 +119,58 @@ pub fn sha256_file(path: PathBuf) -> Result<String, String> {
     })
 }
 
+#[command]
+#[specta::specta]
+pub fn free_space(app: AppHandle) -> Result<u64, String> {
+    let root = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Failed to resolve app data directory: {error}"))?;
+    fs::create_dir_all(&root)
+        .map_err(|error| format!("Failed to create app data directory: {error}"))?;
+    free_space_for_path(&root)
+}
+
+#[cfg(unix)]
+fn free_space_for_path(path: &Path) -> Result<u64, String> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    let path_c = CString::new(path.as_os_str().as_bytes())
+        .map_err(|error| format!("Invalid app data path: {error}"))?;
+    // SAFETY: statvfs only writes into the zeroed struct and reads path_c.
+    let mut stats: libc::statvfs = unsafe { std::mem::zeroed() };
+    let result = unsafe { libc::statvfs(path_c.as_ptr(), &mut stats) };
+    if result != 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    Ok((stats.f_bavail as u64).saturating_mul(stats.f_frsize as u64))
+}
+
+#[cfg(not(unix))]
+fn free_space_for_path(_path: &Path) -> Result<u64, String> {
+    Err("Free space checks are not available on this platform".to_string())
+}
+
+#[cfg(all(test, unix))]
+mod free_space_tests {
+    use super::free_space_for_path;
+
+    #[test]
+    fn reports_space_for_existing_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let free = free_space_for_path(temp.path()).unwrap();
+        assert!(free > 0);
+    }
+
+    #[test]
+    fn errors_for_missing_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let missing = temp.path().join("missing");
+        assert!(free_space_for_path(&missing).is_err());
+    }
+}
+
 
 /// Verify that `target` resolves strictly inside `base_dir` without `..`
 /// traversal or symlink escapes.

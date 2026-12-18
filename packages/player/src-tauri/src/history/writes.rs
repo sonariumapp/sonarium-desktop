@@ -72,6 +72,48 @@ impl HistoryDb {
         Ok(())
     }
 
+    pub async fn prune_before(&self, cutoff: i64) -> Result<u32, String> {
+        let pool = self.pool();
+        let mut tx = pool
+            .begin()
+            .await
+            .map_err(|err| format!("Failed to start prune transaction: {err}"))?;
+
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM play_events WHERE kind = 'started' AND at < ?",
+        )
+        .bind(cutoff)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|err| format!("Failed to count expired plays: {err}"))?;
+
+        if count > 0 {
+            sqlx::query(
+                "DELETE FROM play_events WHERE play_id IN ( \
+                 SELECT play_id FROM ( \
+                 SELECT play_id FROM play_events \
+                 WHERE kind = 'started' AND at < ?))",
+            )
+            .bind(cutoff)
+            .execute(&mut *tx)
+            .await
+            .map_err(|err| format!("Failed to prune plays: {err}"))?;
+
+            sqlx::query(
+                "DELETE FROM tracks WHERE NOT EXISTS ( \
+                 SELECT 1 FROM play_events WHERE track_id = tracks.id)",
+            )
+            .execute(&mut *tx)
+            .await
+            .map_err(|err| format!("Failed to delete orphaned tracks: {err}"))?;
+        }
+
+        tx.commit()
+            .await
+            .map_err(|err| format!("Failed to commit prune transaction: {err}"))?;
+        Ok(count as u32)
+    }
+
     pub async fn delete_range(&self, from: i64, to: i64) -> Result<(), String> {
         let mut tx = self
             .pool()
@@ -290,6 +332,24 @@ mod tests {
             .unwrap()
             .get("c");
         assert_eq!(count, 0);
+    }
+
+    #[tokio::test]
+    async fn prune_before_removes_old_plays_and_keeps_recent_ones() {
+        let db = db().await;
+        fixtures::seed_finished_play(&db, "old-1", "Old One", 1000).await;
+        fixtures::seed_finished_play(&db, "old-2", "Old Two", 2000).await;
+        fixtures::seed_finished_play(&db, "recent", "Recent", 9000).await;
+
+        let pruned = db.prune_before(5000).await.unwrap();
+        assert_eq!(pruned, 2);
+        assert_eq!(db.count_plays().await.unwrap(), 1);
+        let entries = db.entries(10, 0).await.unwrap();
+        assert_eq!(entries[0].title, "Recent");
+
+        // Pruning again drops nothing and never removes recent rows.
+        assert_eq!(db.prune_before(5000).await.unwrap(), 0);
+        assert_eq!(db.count_plays().await.unwrap(), 1);
     }
 
     #[tokio::test]

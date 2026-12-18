@@ -5,6 +5,7 @@ import { Button, LogViewer, ViewShell } from '@nuclearplayer/ui';
 
 import { useLogExport } from '../../hooks/useLogExport';
 import { useLogStream } from '../../hooks/useLogStream';
+import { LocalDiagnosticsPanel } from './LocalDiagnosticsPanel';
 
 const PUBLIC_LOGS_KEY = 'nuclear.logs.publicFolder';
 
@@ -21,8 +22,13 @@ export const Logs = () => {
   const { logs, scopes, targets, clearLogs } = useLogStream();
   void targets;
   const [publicLogs, setPublicLogs] = useState(readPublicLogsFlag);
-  const { exportLogs, openLogFolder, savePublicLogs, removePublicLogs } =
-    useLogExport(logs, publicLogs);
+  const {
+    exportLogs,
+    shareLogs,
+    openLogFolder,
+    savePublicLogs,
+    removePublicLogs,
+  } = useLogExport(logs, publicLogs);
 
   useEffect(() => {
     if (!publicLogs) {
@@ -75,6 +81,7 @@ export const Logs = () => {
           </Button>
         </div>
       </div>
+      <LocalDiagnosticsPanel onShare={shareLogs} />
       <LogViewer
         logs={logs}
         scopes={scopes}

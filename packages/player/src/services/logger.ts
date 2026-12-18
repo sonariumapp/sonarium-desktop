@@ -1,5 +1,7 @@
 import * as tauriLog from '@tauri-apps/plugin-log';
 
+import { redactSensitiveText } from './privacyRedaction';
+
 const MAX_LOG_LENGTH = 4000;
 const PREVIEW_MAX_ENTRIES = 3;
 const PREVIEW_MAX_VALUE_LENGTH = 20;
@@ -39,7 +41,7 @@ export type LogScope = (typeof LOG_SCOPES)[number];
 
 const createScopedLogger = (scope: string): ScopedLogger => {
   const logWithScope = (level: LogLevel, message: string): Promise<void> => {
-    const formattedMessage = `[${scope}] ${message}`;
+    const formattedMessage = `[${scope}] ${redactSensitiveText(message)}`;
     return tauriLog[level](formattedMessage);
   };
 

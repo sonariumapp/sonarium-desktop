@@ -7,21 +7,43 @@ import { httpHost } from '../httpHost';
 import { Logger } from '../logger';
 import { lyricsHost } from '../lyricsHost';
 import { parseLrc, stripLrcTimestamps } from './lrc';
-import { pickBestMatch } from './metadata';
+import { cleanTitleForOvh, pickBestMatch } from './metadata';
 import type { MobileLyricsProviderResult, MobileLyricsTarget } from './types';
 
 const safe = (value: unknown): string => String(value ?? '').trim();
 
+export const LYRICS_USER_AGENT = 'SonariumDesktop/1.0.0-beta.1';
+
+/** lyrics.ovh sometimes prefixes responses with "Paroles de la chanson ...". */
+export const cleanOvhLyrics = (value: unknown): string => {
+  const text = String(value ?? '').replace(/\r\n?/g, '\n');
+  return text
+    .replace(/^\uFEFF/, '')
+    .replace(/^\s*Paroles de la chanson[^\n]*(?:\n|$)/i, '')
+    .replace(/^\n+/, '')
+    .trim();
+};
+
+type FetchJsonOptions = {
+  signal?: AbortSignal;
+  headers?: Record<string, string>;
+  label?: string;
+};
+
 const fetchJson = async <T>(
   url: string,
-  signal?: AbortSignal,
+  options: FetchJsonOptions = {},
 ): Promise<T | null> => {
+  const { signal, headers, label = 'Lyrics' } = options;
   if (signal?.aborted) {
     throw new DOMException('Aborted', 'AbortError');
   }
 
   try {
-    const response = await httpHost.fetch(url);
+    const response = await httpHost.fetch(
+      url,
+      headers ? { headers } : undefined,
+    );
     if (signal?.aborted) {
       throw new DOMException('Aborted', 'AbortError');
     }
@@ -35,7 +57,7 @@ const fetchJson = async <T>(
         ? error
         : new DOMException('Aborted', 'AbortError');
     }
-    Logger.lyrics?.debug?.(`Lyrics provider request failed: ${url}`);
+    Logger.lyrics?.debug?.(`${label} request failed`);
     return null;
   }
 };
@@ -109,7 +131,7 @@ const pickAttributedResult = (
 
     if (lyr.type === 'instrumental') {
       return {
-        source: entry.providerName || 'Nuclear',
+        source: entry.providerName || 'Sonarium',
         synced: '',
         plain: '',
         instrumental: true,
@@ -120,7 +142,7 @@ const pickAttributedResult = (
       const lrc = attributedLyricsToLrc(lyr);
       if (lrc && hasSyncedLines(lrc)) {
         return {
-          source: entry.providerName || 'Nuclear',
+          source: entry.providerName || 'Sonarium',
           synced: lrc,
           plain: stripLrcTimestamps(lrc),
         };
@@ -136,7 +158,7 @@ const pickAttributedResult = (
       const plain = attributedLyricsToPlain(lyr);
       if (plain) {
         firstPlain = {
-          source: entry.providerName || 'Nuclear',
+          source: entry.providerName || 'Sonarium',
           synced: '',
           plain,
         };
@@ -210,7 +232,7 @@ export const fetchLrclibLyrics = async (
     const url = `https://lrclib.net/api/search?${new URLSearchParams(query).toString()}`;
     try {
       const response = await httpHost.fetch(url, {
-        headers: { 'User-Agent': 'SonariumDesktop/1.0.0-beta.1' },
+        headers: { 'User-Agent': LYRICS_USER_AGENT },
       });
       if (signal?.aborted) {
         throw new DOMException('Aborted', 'AbortError');
@@ -245,7 +267,7 @@ export const fetchLrclibLyrics = async (
           ? error
           : new DOMException('Aborted', 'AbortError');
       }
-      Logger.lyrics?.debug?.(`LRCLIB request failed: ${url}`);
+      Logger.lyrics?.debug?.('LRCLIB request failed');
     }
 
     best = pickBestMatch(items, target);
@@ -276,15 +298,25 @@ export const fetchLrclibLyrics = async (
   };
 };
 
+type NeteaseSong = {
+  id?: number;
+  name?: string;
+  duration?: number;
+  dt?: number;
+  artists?: Array<{ name?: string }>;
+  ar?: Array<{ name?: string }>;
+};
+
 type NeteaseSearch = {
   result?: {
-    songs?: Array<{
-      id?: number;
-      name?: string;
-      dt?: number;
-      ar?: Array<{ name?: string }>;
-    }>;
+    songs?: NeteaseSong[];
   };
+};
+
+type NeteaseLyricResponse = {
+  lrc?: { lyric?: string };
+  pureMusic?: boolean;
+  nolyric?: boolean;
 };
 
 export const fetchNeteaseLyrics = async (
@@ -294,20 +326,26 @@ export const fetchNeteaseLyrics = async (
   const params = new URLSearchParams({
     s: `${target.artist} ${target.title}`.trim(),
     type: '1',
-    limit: '10',
+    limit: '8',
   });
+  const headers = {
+    'User-Agent': LYRICS_USER_AGENT,
+    Referer: 'https://music.163.com/',
+  };
 
   const search = await fetchJson<NeteaseSearch>(
-    `https://music.163.com/api/cloudsearch/pc?${params.toString()}`,
-    signal,
+    `https://music.163.com/api/search/get?${params.toString()}`,
+    { signal, headers, label: 'NetEase' },
   );
   const songs = Array.isArray(search?.result?.songs) ? search.result.songs : [];
 
   const best = pickBestMatch(
     songs.map((song) => ({
       title: safe(song.name),
-      artist: (song.ar || []).map((entry) => safe(entry?.name)).join(' '),
-      durationSec: (Number(song.dt) || 0) / 1000,
+      artist: (song.artists ?? song.ar ?? [])
+        .map((entry) => safe(entry?.name))
+        .join(' '),
+      durationSec: (Number(song.duration ?? song.dt) || 0) / 1000,
       hasSynced: true,
       value: song,
     })),
@@ -318,10 +356,18 @@ export const fetchNeteaseLyrics = async (
     return null;
   }
 
-  const data = await fetchJson<{ lrc?: { lyric?: string } }>(
-    `https://music.163.com/api/song/lyric?id=${best.item.value.id}&lv=-1&kv=-1&tv=-1`,
-    signal,
+  const data = await fetchJson<NeteaseLyricResponse>(
+    `https://music.163.com/api/song/lyric?id=${best.item.value.id}&lv=1&kv=1&tv=-1`,
+    { signal, headers, label: 'NetEase' },
   );
+
+  if (data?.pureMusic) {
+    return { source: 'Netease', synced: '', plain: '', instrumental: true };
+  }
+
+  if (data?.nolyric) {
+    return null;
+  }
 
   const lyric = safe(data?.lrc?.lyric);
   if (!lyric) {
@@ -360,7 +406,7 @@ export const fetchKugouLyrics = async (
 
   const search = await fetchJson<KugouSearch>(
     `https://krcs.kugou.com/search?${params.toString()}`,
-    signal,
+    { signal, label: 'Kugou' },
   );
   const candidates = Array.isArray(search?.candidates) ? search.candidates : [];
 
@@ -390,7 +436,7 @@ export const fetchKugouLyrics = async (
 
   const data = await fetchJson<{ content?: string }>(
     `https://lyrics.kugou.com/download?${download.toString()}`,
-    signal,
+    { signal, label: 'Kugou' },
   );
 
   const lyric = data?.content ? decodeBase64Utf8(data.content) : '';
@@ -405,33 +451,25 @@ export const fetchKugouLyrics = async (
   };
 };
 
-export const fetchGeniusLyrics = async (
-  target: MobileLyricsTarget,
-  signal?: AbortSignal,
-): Promise<MobileLyricsProviderResult | null> => {
-  const data = await fetchJson<{ lyrics?: string }>(
-    `https://lyrist.vercel.app/api/${encodeURIComponent(target.artist)}/${encodeURIComponent(target.title)}`,
-    signal,
-  );
-
-  const lyric = safe(data?.lyrics);
-  if (!lyric) {
-    return null;
-  }
-
-  return { source: 'Genius', synced: '', plain: lyric };
-};
-
 export const fetchOvhLyrics = async (
   target: MobileLyricsTarget,
   signal?: AbortSignal,
 ): Promise<MobileLyricsProviderResult | null> => {
+  const title = cleanTitleForOvh(target.title);
+  if (!target.artist || !title) {
+    return null;
+  }
+
   const data = await fetchJson<{ lyrics?: string }>(
-    `https://api.lyrics.ovh/v1/${encodeURIComponent(target.artist)}/${encodeURIComponent(target.title)}`,
-    signal,
+    `https://api.lyrics.ovh/v1/${encodeURIComponent(target.artist)}/${encodeURIComponent(title)}`,
+    {
+      signal,
+      headers: { 'User-Agent': LYRICS_USER_AGENT },
+      label: 'lyrics.ovh',
+    },
   );
 
-  const lyric = safe(data?.lyrics);
+  const lyric = cleanOvhLyrics(data?.lyrics);
   if (!lyric) {
     return null;
   }
@@ -444,7 +482,6 @@ export const MOBILE_LYRICS_PROVIDERS = [
   'lrclib',
   'netease',
   'kugou',
-  'genius',
   'ovh',
 ] as const;
 
@@ -463,8 +500,6 @@ export const fetchMobileLyricsProvider = async (
       return fetchNeteaseLyrics(target, signal);
     case 'kugou':
       return fetchKugouLyrics(target, signal);
-    case 'genius':
-      return fetchGeniusLyrics(target, signal);
     case 'ovh':
       return fetchOvhLyrics(target, signal);
     default:

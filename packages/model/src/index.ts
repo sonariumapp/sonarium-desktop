@@ -115,7 +115,7 @@ export type ArtistSocialStats = {
   source: ProviderRef;
 };
 
-export { pickArtwork } from './artwork';
+export { artworkVariantUrl, pickArtwork } from './artwork';
 export type {
   InstrumentalLyrics,
   LineAnnotation,

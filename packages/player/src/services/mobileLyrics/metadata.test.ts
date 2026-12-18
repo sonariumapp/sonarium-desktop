@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { createTrack } from '../../test/fixtures/queue';
 import {
+  artistMatches,
   buildLyricsTarget,
   cleanArtistForLookup,
   cleanMetadataForLookup,
+  cleanTitleForOvh,
+  pickBestMatch,
+  titleMatches,
 } from './metadata';
 
 describe('cleanMetadataForLookup', () => {
@@ -46,5 +50,83 @@ describe('buildLyricsTarget', () => {
       artist: 'Test Artist',
       title: 'Just A Song',
     });
+  });
+});
+
+describe('matching edge cases', () => {
+  const target = {
+    title: 'Song',
+    fullTitle: 'Song',
+    artistHint: 'A Perfect Circle',
+    durationSec: 200,
+  };
+
+  it('does not match an artist on a filler word alone', () => {
+    expect(artistMatches('A Somebody', target)).toBe(false);
+    expect(artistMatches('Perfect Circle', target)).toBe(true);
+  });
+
+  it('keeps synced lyrics inside 15s and drops them beyond it', () => {
+    expect(
+      pickBestMatch(
+        [
+          {
+            title: 'Song',
+            artist: 'A Perfect Circle',
+            durationSec: 215,
+            hasSynced: true,
+            value: 'fits',
+          },
+        ],
+        target,
+      )?.syncFits,
+    ).toBe(true);
+
+    const beyond = pickBestMatch(
+      [
+        {
+          title: 'Song',
+          artist: 'A Perfect Circle',
+          durationSec: 216,
+          hasSynced: true,
+          value: 'plain only',
+        },
+      ],
+      target,
+    );
+    expect(beyond?.syncFits).toBe(false);
+  });
+
+  it('rejects a different artist with a different duration', () => {
+    expect(
+      pickBestMatch(
+        [
+          {
+            title: 'Song',
+            artist: 'Someone Else',
+            durationSec: 230,
+            hasSynced: true,
+            value: 'wrong',
+          },
+        ],
+        target,
+      ),
+    ).toBeNull();
+  });
+
+  it('matches accented and decorated titles, rejects unrelated ones', () => {
+    expect(
+      titleMatches('Beyoncé (Live)', {
+        title: 'Beyonce',
+        fullTitle: 'Beyonce',
+      }),
+    ).toBe(true);
+    expect(titleMatches('Completely Different', target)).toBe(false);
+  });
+
+  it('cleans parenthetical suffixes for ovh lookups', () => {
+    expect(cleanTitleForOvh('Song (Live at Wembley)')).toBe('Song');
+    expect(cleanTitleForOvh('Song (2019 Remaster) (Remix)')).toBe('Song');
+    expect(cleanTitleForOvh('Song')).toBe('Song');
   });
 });

@@ -1,12 +1,13 @@
 import { type FC } from 'react';
 
 import { useTranslation } from '@nuclearplayer/i18n';
-import { Button, Dialog } from '@nuclearplayer/ui';
+
+import { ConfirmActionDialog } from '../../../components/ConfirmActionDialog';
 
 type DeleteFolderDialogProps = {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
 };
 
 export const DeleteFolderDialog: FC<DeleteFolderDialogProps> = ({
@@ -17,15 +18,14 @@ export const DeleteFolderDialog: FC<DeleteFolderDialogProps> = ({
   const { t } = useTranslation('playlists');
 
   return (
-    <Dialog.Root isOpen={isOpen} onClose={onClose}>
-      <Dialog.Title>{t('folders.delete')}</Dialog.Title>
-      <Dialog.Description>{t('folders.deleteConfirm')}</Dialog.Description>
-      <Dialog.Actions>
-        <Dialog.Close>{t('common:actions.cancel')}</Dialog.Close>
-        <Button intent="danger" onClick={onConfirm}>
-          {t('common:actions.delete')}
-        </Button>
-      </Dialog.Actions>
-    </Dialog.Root>
+    <ConfirmActionDialog
+      isOpen={isOpen}
+      title={t('folders.delete')}
+      description={t('folders.deleteConfirm')}
+      confirmLabel={t('common:actions.delete')}
+      confirmTestId="confirm-delete-folder"
+      onClose={onClose}
+      onConfirm={onConfirm}
+    />
   );
 };

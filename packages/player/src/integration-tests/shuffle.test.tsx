@@ -133,9 +133,9 @@ describe('Shuffle', () => {
     await AlbumWrapper.addTrackToQueueByTitle('Countdown');
 
     await PlayerBarWrapper.nextButton.click();
-    expect(PlayerBarWrapper.nowPlayingTitle).toBe('D');
-    await PlayerBarWrapper.nextButton.click();
     expect(PlayerBarWrapper.nowPlayingTitle).toBe('Countdown');
+    await PlayerBarWrapper.nextButton.click();
+    expect(PlayerBarWrapper.nowPlayingTitle).toBe('D');
     await PlayerBarWrapper.nextButton.click();
     expect(PlayerBarWrapper.nowPlayingTitle).toBe('B');
     await PlayerBarWrapper.nextButton.click();
@@ -193,9 +193,9 @@ describe('Shuffle', () => {
     await PlayerBarWrapper.nextButton.click();
     expect(PlayerBarWrapper.nowPlayingTitle).toBe('Countdown');
     await PlayerBarWrapper.nextButton.click();
-    expect(PlayerBarWrapper.nowPlayingTitle).toBe('Giant Steps');
-    await PlayerBarWrapper.nextButton.click();
     expect(PlayerBarWrapper.nowPlayingTitle).toBe('D');
+    await PlayerBarWrapper.nextButton.click();
+    expect(PlayerBarWrapper.nowPlayingTitle).toBe('Giant Steps');
     await PlayerBarWrapper.nextButton.click();
     expect(PlayerBarWrapper.nowPlayingTitle).toBe('E');
     await PlayerBarWrapper.nextButton.click();
@@ -204,6 +204,7 @@ describe('Shuffle', () => {
 
   it('makes the first track added to an empty queue the current item', async () => {
     await QueueWrapper.clearButton.click();
+    await QueueWrapper.clearDialog.confirm();
     await PlayerBarWrapper.shuffleButton.click();
 
     mockUuid.willReturn('Countdown', 'Giant Steps', 'Spiral');
@@ -295,6 +296,7 @@ describe('Shuffle', () => {
   it('makes the next added track the current item after the user clears the queue', async () => {
     await PlayerBarWrapper.shuffleButton.click();
     await QueueWrapper.clearButton.click();
+    await QueueWrapper.clearDialog.confirm();
 
     mockUuid.willReturn('Countdown', 'Giant Steps', 'Spiral');
     shuffleWillReturn('Spiral', 'Giant Steps');
@@ -386,21 +388,21 @@ describe('Shuffle', () => {
     shuffleWillReturn('E', 'A', 'C', 'Countdown', 'B');
     await PlayerBarWrapper.nextButton.click();
 
-    shuffleWillReturn('Spiral', 'D', 'A', 'Countdown', 'B', 'C');
+    shuffleWillReturn('Spiral', 'E', 'A', 'C', 'B', 'D');
     await AlbumWrapper.addTrackToQueueByTitle('Spiral');
 
     await PlayerBarWrapper.nextButton.click();
-    expect(PlayerBarWrapper.nowPlayingTitle).toBe('Spiral');
+    expect(PlayerBarWrapper.nowPlayingTitle).toBe('E');
     await PlayerBarWrapper.nextButton.click();
-    expect(PlayerBarWrapper.nowPlayingTitle).toBe('D');
+    expect(PlayerBarWrapper.nowPlayingTitle).toBe('Spiral');
     await PlayerBarWrapper.nextButton.click();
     expect(PlayerBarWrapper.nowPlayingTitle).toBe('A');
     await PlayerBarWrapper.nextButton.click();
-    expect(PlayerBarWrapper.nowPlayingTitle).toBe('Countdown');
+    expect(PlayerBarWrapper.nowPlayingTitle).toBe('C');
     await PlayerBarWrapper.nextButton.click();
     expect(PlayerBarWrapper.nowPlayingTitle).toBe('B');
     await PlayerBarWrapper.nextButton.click();
-    expect(PlayerBarWrapper.nowPlayingTitle).toBe('C');
+    expect(PlayerBarWrapper.nowPlayingTitle).toBe('D');
   });
 
   it('visibly reorders the queue panel when shuffle is toggled on and restores original order when toggled off', async () => {

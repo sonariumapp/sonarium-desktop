@@ -30,6 +30,18 @@ export const cancelDownload = async (downloadId: string): Promise<boolean> => {
   return invoke<boolean>('cancel_download', { downloadId });
 };
 
+export const getFreeSpace = async (): Promise<number | null> => {
+  try {
+    const value = await invoke<number | null>('free_space');
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+      return value;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
 export const sha256File = async (path: string): Promise<string> => {
   return invoke<string>('sha256_file', { path });
 };

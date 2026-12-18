@@ -6,6 +6,7 @@ import { stripResolutionState } from '@nuclearplayer/model';
 import { useDownloadStore } from '../../stores/downloadStore';
 import { useQueueStore } from '../../stores/queue/queueStore';
 import { useSoundStore } from '../../stores/soundStore';
+import { recordDiagnosticFailure } from '../diagnostics';
 import { playbackManager } from '../playback';
 import { hasActiveStreamingProvider, streamingHost } from '../streamingHost';
 import { AudioSourceFactory } from './audioSource';
@@ -291,6 +292,13 @@ export class StreamResolution {
   }
 
   private failItem(itemId: string, errorKey: string): void {
+    const title =
+      useQueueStore.getState().getItemById(itemId)?.track.title ?? '';
+    recordDiagnosticFailure({
+      kind: 'stream',
+      code: errorKey,
+      message: title ? `Stream resolution failed for "${title}"` : errorKey,
+    });
     playbackManager.clearPendingPlayback(itemId);
     useQueueStore.getState().updateItemState(itemId, {
       status: 'error',

@@ -27,7 +27,13 @@ import { candidatesForTrack } from '../services/streamResolution/candidateSource
 import {
   cancelDownload as cancelDownloadCommand,
   downloadFile,
+  getFreeSpace,
 } from '../services/tauri/commands';
+import {
+  estimateBatchRequiredBytes,
+  estimateRequiredDownloadBytes,
+  notEnoughSpaceMessage,
+} from '../utils/downloadSpace';
 import { getSetting } from './settingsStore';
 
 let appDataDirPromise: Promise<string> | null = null;
@@ -277,7 +283,23 @@ const describeIntegrityFailure = (verdict: DownloadIntegrity): string =>
     ? 'The offline file is incomplete'
     : 'The offline file is missing';
 
+// The downloads directory also holds imported user files named "local-*".
+// Deletion from download metadata must never escape the folder or touch them.
+const isManagedDownloadFileName = (fileName: string): boolean => {
+  const lower = fileName.toLowerCase();
+  return (
+    Boolean(fileName) &&
+    !fileName.includes('/') &&
+    !fileName.includes('\\') &&
+    !fileName.includes('..') &&
+    !lower.startsWith('local-')
+  );
+};
+
 const removeFileIfPresent = async (fileName: string): Promise<void> => {
+  if (!isManagedDownloadFileName(fileName)) {
+    return;
+  }
   try {
     await remove(`${DOWNLOADS_DIR_NAME}/${fileName}`, {
       baseDir: BaseDirectory.AppData,
@@ -285,6 +307,28 @@ const removeFileIfPresent = async (fileName: string): Promise<void> => {
   } catch {
     // The file may already be gone; the metadata is what matters here.
   }
+};
+
+class NotEnoughSpaceError extends Error {
+  constructor(
+    readonly requiredBytes: number,
+    readonly availableBytes: number,
+    trackTitle?: string,
+  ) {
+    super(notEnoughSpaceMessage(requiredBytes, availableBytes, trackTitle));
+    this.name = 'NotEnoughSpaceError';
+  }
+}
+
+const assertDownloadSpace = async (
+  requiredBytes: number,
+  trackTitle?: string,
+): Promise<void> => {
+  const availableBytes = await getFreeSpace();
+  if (availableBytes === null || availableBytes >= requiredBytes) {
+    return;
+  }
+  throw new NotEnoughSpaceError(requiredBytes, availableBytes, trackTitle);
 };
 
 const removeStalePartialFiles = async (
@@ -687,11 +731,21 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
 
     try {
       throwIfCancelled();
+      await assertDownloadSpace(
+        estimateRequiredDownloadBytes(track.streamCandidates, track.durationMs),
+        track.title,
+      );
+      throwIfCancelled();
       const resolvedCandidates = await resolveDownloadCandidates(track);
       throwIfCancelled();
       if (resolvedCandidates.length === 0) {
         throw new Error('Could not resolve audio stream for track');
       }
+      await assertDownloadSpace(
+        estimateRequiredDownloadBytes(resolvedCandidates, track.durationMs),
+        track.title,
+      );
+      throwIfCancelled();
 
       const artistName =
         track.artists?.map((a) => a.name).join(', ') || 'Unknown Artist';
@@ -922,9 +976,14 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
       });
       await persistFailures(get().downloadStates);
       if (!silent) {
-        toast.error(`Failed to download "${track.title}": ${msg}`, {
-          id: toastId,
-        });
+        toast.error(
+          error instanceof NotEnoughSpaceError
+            ? error.message
+            : `Failed to download "${track.title}": ${msg}`,
+          {
+            id: toastId,
+          },
+        );
       }
       return false;
     }
@@ -938,6 +997,20 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
     }
     if (get().isBatchDownloading) {
       toast.info('A batch download is already in progress');
+      return;
+    }
+
+    const requiredBytes = estimateBatchRequiredBytes(pending);
+    const availableBytes = await getFreeSpace();
+    // A second tap may have started a batch while the free-space check ran.
+    if (get().isBatchDownloading) {
+      toast.info('A batch download is already in progress');
+      return;
+    }
+    if (availableBytes !== null && availableBytes < requiredBytes) {
+      toast.error(notEnoughSpaceMessage(requiredBytes, availableBytes), {
+        id: 'batch-download-toast',
+      });
       return;
     }
 
@@ -1163,7 +1236,7 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
     await persistFailures(nextStates);
 
     for (const fileName of [existing.fileName, existing.lyricsFileName]) {
-      if (!fileName) {
+      if (!fileName || !isManagedDownloadFileName(fileName)) {
         continue;
       }
       try {
@@ -1195,7 +1268,7 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
 
     for (const entry of entries) {
       for (const fileName of [entry.fileName, entry.lyricsFileName]) {
-        if (!fileName) {
+        if (!fileName || !isManagedDownloadFileName(fileName)) {
           continue;
         }
         try {

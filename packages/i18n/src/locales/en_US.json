@@ -21,6 +21,25 @@
       "retry": "Retry",
       "moreActions": "More actions"
     },
+    "confirm": {
+      "removeDownload": {
+        "title": "Remove download?",
+        "description": "Removes the offline copy of \"{{title}}\" from this device. Local files and playlists are kept. You can download it again later.",
+        "thisSong": "this song",
+        "action": "Remove download"
+      },
+      "clearQueue": {
+        "title": "Clear the queue?",
+        "description_one": "Remove {{count}} track from the queue? Downloads and local files are kept.",
+        "description_other": "Remove all {{count}} tracks from the queue? Downloads and local files are kept.",
+        "action": "Clear queue"
+      },
+      "clearDownloads": {
+        "title": "Clear all downloads?",
+        "description": "Every downloaded song is removed from this device. Local files and playlists are kept. You can download them again later.",
+        "action": "Clear downloads"
+      }
+    },
     "errors": {
       "network": "Network error. Please check your connection.",
       "notFound": "Not found"
@@ -154,7 +173,7 @@
       "close": "Hide"
     },
     "delete": "Delete playlist",
-    "deleteConfirm": "Are you sure you want to delete this playlist?",
+    "deleteConfirm": "Delete this playlist? Downloaded songs and local files are kept.",
     "play": "Play",
     "addToQueue": "Add to queue",
     "saveLocally": "Save locally",
@@ -389,6 +408,12 @@
       "app": "App",
       "pluginSettings": "Plugin settings"
     },
+    "options": {
+      "random": "Random",
+      "explore": "Explore",
+      "balanced": "Balanced",
+      "smartShuffle": "Smart Shuffle"
+    },
     "general": {
       "title": "General",
       "language": {
@@ -469,6 +494,10 @@
     },
     "playback": {
       "title": "Playback",
+      "shuffle": {
+        "title": "Shuffle",
+        "description": "Play the queue in shuffled order and keep the current track."
+      },
       "skipSeconds": {
         "title": "Skip duration",
         "description": "Number of seconds to skip forward/backward"
@@ -509,7 +538,7 @@
       },
       "shuffleMode": {
         "title": "Shuffle mode",
-        "description": "How shuffled queues are ordered. Explore favors tracks you listen to less, balanced sits between the two."
+        "description": "How shuffled queues are ordered. Random ignores play counts. Balanced mixes them in, explore favors less-played tracks, and Smart Shuffle adds related recommendations while keeping your own tracks first. Recently played tracks move back in every mode."
       },
       "replayGain": {
         "title": "ReplayGain",
@@ -529,7 +558,36 @@
       "enabled": {
         "title": "Record listening history",
         "description": "Keep a local record of the music you play."
+      },
+      "retentionDays": {
+        "title": "History retention",
+        "description": "Delete plays older than the chosen period at startup and when this changes. Keep forever by default.",
+        "keepForever": "Keep forever",
+        "keep30": "30 days",
+        "keep90": "90 days",
+        "keep180": "180 days",
+        "keep365": "1 year"
       }
+    },
+    "storage": {
+      "title": "Storage",
+      "description": "Cached data can be rebuilt. Downloads, local files, history and plugins are your data and stay put.",
+      "cache": "Cache",
+      "cacheHint": "App cache and temporary files. Safe to delete; rebuilt when needed.",
+      "clearCache": "Clear cache",
+      "clearing": "Clearing…",
+      "userFilesTitle": "Your data",
+      "userFilesHint": "Not removed by Clear cache.",
+      "downloads": "Downloads",
+      "localFiles": "Local files",
+      "localFilesUnavailable": "Not available",
+      "history": "History",
+      "plugins": "Plugins",
+      "loading": "Calculating…",
+      "error": "Could not read storage usage.",
+      "retry": "Retry",
+      "cleared": "Cache cleared",
+      "clearedDetail": "The app will download artwork and provider data again when needed."
     },
     "layout": {
       "title": "Layout"
@@ -694,6 +752,7 @@
   "playerBar": {
     "noTrackPlaying": "No track playing",
     "shuffleOn": "Shuffle: on",
+    "shuffleOnWithMode": "Shuffle: on ({{mode}})",
     "shuffleOff": "Shuffle: off",
     "repeatOff": "Repeat: off",
     "repeatAll": "Repeat: all",
@@ -747,7 +806,21 @@
     "saveNowButton": "Save now",
     "publicLogsSaved": "Logs copied to Documents/sonarium-logs",
     "publicLogsRemoved": "Public logs removed",
-    "publicLogsEnableHint": "Enable \"Save logs to Documents/sonarium-logs\" first to create the folder"
+    "publicLogsEnableHint": "Enable \"Save logs to Documents/sonarium-logs\" first to create the folder",
+    "shareButton": "Share redacted logs",
+    "shareTitle": "Sonarium logs",
+    "shareSuccess": "Logs copied to clipboard",
+    "diagnostics": {
+      "title": "Local diagnostics",
+      "localOnly": "Kept on this device only. Nothing is sent automatically; sharing happens only when you choose it.",
+      "failuresTitle": "Recent playback and stream failures",
+      "clearFailures": "Clear failures",
+      "kind": {
+        "playback": "playback",
+        "stream": "stream",
+        "service": "service"
+      }
+    }
   },
   "remote": {
     "connecting": {

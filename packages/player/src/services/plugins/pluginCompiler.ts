@@ -86,6 +86,10 @@ type CompileCacheEntry = {
 
 const cache = new Map<string, CompileCacheEntry>();
 
+export const clearPluginCompileCache = (): void => {
+  cache.clear();
+};
+
 const isTs = (p: string) => p.endsWith('.ts') || p.endsWith('.tsx');
 
 const tryRead = async (path: string): Promise<string | null> => {

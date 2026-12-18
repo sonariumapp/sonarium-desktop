@@ -6,6 +6,9 @@ export type QueueItem = {
   status: 'idle' | 'loading' | 'success' | 'error';
   error?: string;
   addedAtIso: string;
+  // Smart Shuffle recommendations are mixed into the queue at a capped ratio;
+  // user-added items have no origin for backwards compatibility.
+  origin?: 'user' | 'smart';
 };
 
 export type RepeatMode = 'off' | 'all' | 'one';

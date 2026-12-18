@@ -13,7 +13,7 @@ const REPEAT = 'core.playback.repeat';
 const VOLUME = 'core.playback.volume';
 const MUTED = 'core.playback.muted';
 
-const SHUFFLE_MODES: ShuffleMode[] = ['random', 'explore', 'balanced'];
+const SHUFFLE_MODES: ShuffleMode[] = ['random', 'explore', 'balanced', 'smart'];
 
 class PlaybackSettings {
   get shuffleEnabled() {
@@ -57,6 +57,10 @@ class PlaybackSettings {
 
   onShuffleChange(listener: (shuffleEnabled: boolean) => void) {
     this.onChange(() => this.shuffleEnabled, listener);
+  }
+
+  onShuffleModeChange(listener: (shuffleMode: ShuffleMode) => void) {
+    this.onChange(() => this.shuffleMode, listener);
   }
 
   onRepeatModeChange(listener: (repeatMode: RepeatMode) => void) {

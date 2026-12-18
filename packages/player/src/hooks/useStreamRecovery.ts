@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import { recordDiagnosticFailure } from '../services/diagnostics';
 import { eventBus } from '../services/eventBus';
 import { Logger } from '../services/logger';
 import { playbackManager } from '../services/playback';
@@ -29,6 +30,11 @@ export const useStreamRecovery = (maxAttemptsPerItem = 2): void => {
         useSoundStore.getState().stop();
         useSoundStore.getState().setSrc(null);
         playbackManager.clearPendingPlayback(item.id);
+        recordDiagnosticFailure({
+          kind: 'playback',
+          code: 'stream-recovery-failed',
+          message: `Stream recovery gave up for "${item.track.title}"`,
+        });
         useQueueStore.getState().updateItemState(item.id, {
           status: 'error',
           error: 'streaming:errors.streamRecoveryFailed',

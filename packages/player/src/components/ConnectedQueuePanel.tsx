@@ -11,6 +11,7 @@ import { useQueueActions } from '../hooks/useQueueActions';
 import { haptic } from '../services/androidMediaBridge';
 import { useDownloadStore } from '../stores/downloadStore';
 import { usePlaylistStore } from '../stores/playlistStore';
+import { ClearQueueDialog } from './ClearQueueDialog';
 
 type ConnectedQueuePanelProps = {
   isCollapsed?: boolean;
@@ -68,6 +69,7 @@ export const QueueHeaderActions: FC = () => {
   const downloadTracks = useDownloadStore((state) => state.downloadTracks);
 
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const [playlistName, setPlaylistName] = useState('');
 
   const handleSaveAsPlaylist = async () => {
@@ -96,7 +98,12 @@ export const QueueHeaderActions: FC = () => {
       >
         <DownloadIcon />
       </Button>
-      <Button size="icon" data-testid="clear-queue-button" onClick={clearQueue}>
+      <Button
+        size="icon"
+        data-testid="clear-queue-button"
+        aria-label={t('actions.clear')}
+        onClick={() => setClearDialogOpen(true)}
+      >
         <Trash2Icon />
       </Button>
       <Popover
@@ -125,6 +132,15 @@ export const QueueHeaderActions: FC = () => {
           </Popover.Item>
         </Popover.Menu>
       </Popover>
+      <ClearQueueDialog
+        isOpen={clearDialogOpen}
+        itemCount={queue.items.length}
+        onClose={() => setClearDialogOpen(false)}
+        onConfirm={() => {
+          setClearDialogOpen(false);
+          clearQueue();
+        }}
+      />
       <Dialog.Root
         isOpen={saveDialogOpen}
         onClose={() => setSaveDialogOpen(false)}

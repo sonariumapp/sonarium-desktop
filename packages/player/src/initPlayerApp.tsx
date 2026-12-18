@@ -10,6 +10,7 @@ import { initDiscordHandler } from './services/discordHandler';
 import { initDiscoveryService } from './services/discoveryService';
 import { installDynamicStyleAdoption } from './services/dynamicStyles';
 import { initHistoryService } from './services/history';
+import { initHistoryRetention } from './services/historyRetention';
 import { initHttpApiHandler } from './services/httpApi';
 import {
   applyLanguageFromSettings,
@@ -165,6 +166,7 @@ export const initPlayerApp = async (
     initRemoteControl(),
     initPlaybackEventBridge(),
     initHistoryService(),
+    initHistoryRetention(),
     initLanguage(),
     initThemes(marketplaceThemes),
     ...(isAndroidRuntime() ? [] : [initDiscordHandler()]),

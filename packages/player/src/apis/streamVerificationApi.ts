@@ -31,6 +31,8 @@ type MappingRequest = {
   stream_id?: string;
 };
 
+const MAX_TOP_STREAM_CACHE_ENTRIES = 64;
+
 class StreamVerificationApi {
   private topStreamCache = new Map<
     string,
@@ -88,7 +90,15 @@ class StreamVerificationApi {
     cacheKey: string,
     topStream: TopStream | undefined,
   ): TopStream | undefined {
+    this.topStreamCache.delete(cacheKey);
     this.topStreamCache.set(cacheKey, { topStream, timestamp: Date.now() });
+    while (this.topStreamCache.size > MAX_TOP_STREAM_CACHE_ENTRIES) {
+      const oldestKey = this.topStreamCache.keys().next().value;
+      if (oldestKey === undefined) {
+        break;
+      }
+      this.topStreamCache.delete(oldestKey);
+    }
     return topStream;
   }
 

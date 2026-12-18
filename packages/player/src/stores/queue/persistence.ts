@@ -6,6 +6,7 @@ import { stripResolutionState } from '@nuclearplayer/model';
 
 import { Logger } from '../../services/logger';
 import { playbackSettings } from '../../services/playbackSettings';
+import { shufflePickForItems } from '../../services/shufflePlayCounts';
 import { errorMessage } from '../../utils/errorMessage';
 import { PlayOrder } from './playOrder';
 import type { QueueStore } from './types';
@@ -17,25 +18,35 @@ const loadPlayOrder = async (
   state: Pick<QueueStore, 'items' | 'currentIndex'>,
 ) => {
   if (!playbackSettings.shuffleEnabled) {
-    return { playOrder: [], playCursor: 0 };
+    return { playOrder: [], playCursor: 0, playNextTailId: null };
   }
 
   const playOrder = (await store.get<string[]>('queue.playOrder')) ?? [];
   const itemIdSet = new Set(state.items.map((item) => item.id));
   const isValidPlayOrder =
     playOrder.length === state.items.length &&
+    new Set(playOrder).size === playOrder.length &&
     playOrder.every((id) => itemIdSet.has(id));
   if (!isValidPlayOrder) {
+    const currentItemId = state.items[state.currentIndex]?.id;
     const shuffled = PlayOrder.fromQueue(
       state.items,
       state.currentIndex,
-    ).shuffle();
-    return { playOrder: shuffled.itemIds, playCursor: shuffled.cursor };
+    ).shuffle(shufflePickForItems(state.items, currentItemId));
+    return {
+      playOrder: shuffled.itemIds,
+      playCursor: shuffled.cursor,
+      playNextTailId: shuffled.playNextTailId,
+    };
   }
   const rawCursor = (await store.get<number>('queue.playCursor')) ?? 0;
   const playCursor =
     rawCursor >= 0 && rawCursor < playOrder.length ? rawCursor : 0;
-  return { playOrder, playCursor };
+  const rawTail =
+    (await store.get<string | null>('queue.playNextTailId')) ?? null;
+  const playNextTailId =
+    rawTail && playOrder.includes(rawTail) ? rawTail : null;
+  return { playOrder, playCursor, playNextTailId };
 };
 
 // Blob URLs die with the WebView that created them. Keeping one in a queue
@@ -62,6 +73,7 @@ const saveToDisk = async (get: () => QueueStore): Promise<void> => {
     await store.set('queue.currentIndex', state.currentIndex);
     await store.set('queue.playOrder', state.playOrder);
     await store.set('queue.playCursor', state.playCursor);
+    await store.set('queue.playNextTailId', state.playNextTailId);
     await store.save();
   } catch (error) {
     Logger.queue.error(`Failed to save queue: ${errorMessage(error)}`);
@@ -72,13 +84,17 @@ let latestSave = Promise.resolve();
 
 export const queueSaved = () => latestSave;
 
+export const persistQueue = (get: () => QueueStore): void => {
+  latestSave = latestSave.then(() => saveToDisk(get));
+};
+
 export const withPersistence = <T extends unknown[]>(
   get: () => QueueStore,
   fn: (...args: T) => void,
 ): ((...args: T) => void) => {
   return (...args: T) => {
     fn(...args);
-    latestSave = latestSave.then(() => saveToDisk(get));
+    persistQueue(get);
   };
 };
 

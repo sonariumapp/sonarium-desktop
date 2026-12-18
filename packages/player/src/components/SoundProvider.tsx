@@ -6,6 +6,7 @@ import type { TFunction } from '@nuclearplayer/i18n';
 import { useTranslation } from '@nuclearplayer/i18n';
 
 import { useCoreSetting } from '../hooks/useCoreSetting';
+import { recordDiagnosticFailure } from '../services/diagnostics';
 import { eventBus } from '../services/eventBus';
 import { Logger } from '../services/logger';
 import {
@@ -104,6 +105,11 @@ export const SoundProvider: FC<PropsWithChildren> = ({ children }) => {
     (error: Error) => {
       const message = describePlaybackError(error, t);
       Logger.streaming.error(`Playback error: ${message}`);
+      recordDiagnosticFailure({
+        kind: 'playback',
+        code: error instanceof SoundError ? error.code : error.name,
+        message,
+      });
       playbackManager.sourceFailed(message);
     },
     [t],

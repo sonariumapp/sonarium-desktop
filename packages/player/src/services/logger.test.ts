@@ -23,6 +23,16 @@ describe('Logger', () => {
     expect(tauriLog.warn).toHaveBeenCalledWith('[fs] Retry');
     expect(tauriLog.error).toHaveBeenCalledWith('[plugins] Crashed');
   });
+
+  it('redacts URLs and tokens before writing log lines', async () => {
+    await Logger.playback.info(
+      'Set source: https://cdn.example.com/a.flac?token=secret',
+    );
+
+    expect(tauriLog.info).toHaveBeenCalledWith(
+      '[playback] Set source: https://cdn.example.com/a.flac?[REDACTED]',
+    );
+  });
 });
 
 describe('createPluginLogger', () => {

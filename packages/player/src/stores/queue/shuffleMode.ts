@@ -1,4 +1,4 @@
-export type ShuffleMode = 'random' | 'explore' | 'balanced';
+export type ShuffleMode = 'random' | 'explore' | 'balanced' | 'smart';
 
 export type ShufflePick = (itemIds: string[]) => string[];
 
@@ -11,6 +11,7 @@ const MODE_DECAY: Record<ShuffleMode, number> = {
   random: 0,
   balanced: 0.5,
   explore: 1,
+  smart: 0.5,
 };
 
 export const shuffleWeight = (plays: number, mode: ShuffleMode): number => {

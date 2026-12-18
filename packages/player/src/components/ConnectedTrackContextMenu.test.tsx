@@ -1,3 +1,7 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { getTrackDownloadKey, useDownloadStore } from '../stores/downloadStore';
 import { usePlaylistStore } from '../stores/playlistStore';
 import { PlaylistBuilder } from '../test/builders/PlaylistBuilder';
 import { PlaylistFolderBuilder } from '../test/builders/PlaylistFolderBuilder';
@@ -15,6 +19,50 @@ describe('ConnectedTrackContextMenu', () => {
       index: [],
       playlists: new Map(),
       loaded: true,
+    });
+  });
+
+  describe('download removal safety', () => {
+    it('keeps the file until removal is confirmed and lets cancel keep it', async () => {
+      const user = userEvent.setup();
+      const track = Wrapper.defaultTrack;
+      const key = getTrackDownloadKey(track);
+      const originalRemove = useDownloadStore.getState().removeDownload;
+      const removeSpy = vi.fn().mockResolvedValue(undefined);
+      useDownloadStore.setState({
+        items: {
+          [key]: {
+            key,
+            fileName: `${key}.m4a`,
+            title: track.title,
+            artist: track.artists[0].name,
+            downloadedAtIso: new Date().toISOString(),
+          },
+        },
+        removeDownload: removeSpy,
+      });
+
+      try {
+        Wrapper.mount(track);
+        await Wrapper.open();
+        await user.click(screen.getByText('Downloaded ✓ (Tap to remove)'));
+
+        expect(screen.getByText('Remove download?')).toBeInTheDocument();
+        expect(removeSpy).not.toHaveBeenCalled();
+
+        await user.click(screen.getByTestId('dialog-close'));
+        expect(removeSpy).not.toHaveBeenCalled();
+
+        await Wrapper.open();
+        await user.click(screen.getByText('Downloaded ✓ (Tap to remove)'));
+        await user.click(screen.getByTestId('confirm-remove-download'));
+        expect(removeSpy).toHaveBeenCalledWith(track);
+      } finally {
+        useDownloadStore.setState({
+          items: {},
+          removeDownload: originalRemove,
+        });
+      }
     });
   });
 

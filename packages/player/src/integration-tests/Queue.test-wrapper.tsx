@@ -192,6 +192,24 @@ export const QueueWrapper = {
     },
   },
 
+  clearDialog: {
+    isOpen: () => DialogWrapper.isOpen(),
+    confirmButton: {
+      get element() {
+        return screen.getByTestId('confirm-clear-queue');
+      },
+      async click() {
+        await user.click(this.element);
+      },
+    },
+    async confirm() {
+      await user.click(this.confirmButton.element);
+    },
+    async cancel() {
+      await DialogWrapper.cancelButton.click();
+    },
+  },
+
   moreButton: {
     get element() {
       return screen.getByTestId('queue-more-button');

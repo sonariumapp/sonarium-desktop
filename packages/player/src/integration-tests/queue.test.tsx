@@ -159,7 +159,25 @@ describe('Queue panel actions', () => {
     expect(QueueWrapper.moreButton.element).toBeInTheDocument();
   });
 
-  it('clears queue when clear button is clicked', async () => {
+  it('asks before clearing the queue and keeps it on cancel', async () => {
+    QueueWrapper.initQueue([
+      createQueueItem('First Song'),
+      createQueueItem('Second Song'),
+    ]);
+
+    await QueueWrapper.mount();
+    await QueueWrapper.clearButton.click();
+
+    expect(QueueWrapper.clearDialog.isOpen()).toBe(true);
+    expect(QueueWrapper.items).toHaveLength(2);
+
+    await QueueWrapper.clearDialog.cancel();
+
+    expect(QueueWrapper.clearDialog.isOpen()).toBe(false);
+    expect(QueueWrapper.items).toHaveLength(2);
+  });
+
+  it('clears queue when clear is confirmed', async () => {
     QueueWrapper.initQueue([
       createQueueItem('First Song'),
       createQueueItem('Second Song'),
@@ -168,6 +186,7 @@ describe('Queue panel actions', () => {
 
     await QueueWrapper.mount();
     await QueueWrapper.clearButton.click();
+    await QueueWrapper.clearDialog.confirm();
 
     expect(QueueWrapper.items).toHaveLength(0);
     expect(QueueWrapper.emptyState).toBeInTheDocument();
