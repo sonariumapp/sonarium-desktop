@@ -106,9 +106,11 @@ export const PlaylistAddSongsPanel: FC<PlaylistAddSongsPanelProps> = ({
   const downloadedItems = useDownloadStore((state) => state.items);
   const queueItems = useQueueStore((state) => state.items);
   const activeMetadataProvider = useActiveProvider('metadata') as
-    MetadataProvider | undefined;
+    | MetadataProvider
+    | undefined;
   const activeStreamingProvider = useActiveProvider('streaming') as
-    StreamingProvider | undefined;
+    | StreamingProvider
+    | undefined;
 
   const [sourceTab, setSourceTab] = useState<SourceTab>('search');
   const [query, setQuery] = useState('');
@@ -165,7 +167,8 @@ export const PlaylistAddSongsPanel: FC<PlaylistAddSongsPanelProps> = ({
         const streamingProvider =
           activeStreamingProvider ??
           (providersHost.get<StreamingProvider>('youtube', 'streaming') as
-            StreamingProvider | undefined) ??
+            | StreamingProvider
+            | undefined) ??
           (providersHost.list('streaming')[0] as StreamingProvider | undefined);
 
         if (streamingProvider) {

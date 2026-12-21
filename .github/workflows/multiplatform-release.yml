@@ -6,14 +6,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to upload assets to (e.g. v0.1.0-beta.1). Leave empty to only upload workflow artifacts."
+        description: 'Release tag to upload assets to (e.g. v0.1.0-beta.1). Leave empty to only upload workflow artifacts.'
         required: false
-        default: ""
+        default: ''
         type: string
       targets:
-        description: "Which platform(s) to build"
+        description: 'Which platform(s) to build'
         required: false
-        default: "all"
+        default: 'all'
         type: choice
         options:
           - all
@@ -43,15 +43,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: "Linux x86_64 (Ubuntu 22.04 / glibc 2.35)"
-            runner: "ubuntu-22.04"
-            kind: "linux-x64"
-          - name: "Linux ARM64 (Ubuntu 22.04 / glibc 2.35)"
-            runner: "ubuntu-22.04-arm"
-            kind: "linux-arm64"
-          - name: "Windows x64"
-            runner: "windows-latest"
-            kind: "windows-x64"
+          - name: 'Linux x86_64 (Ubuntu 22.04 / glibc 2.35)'
+            runner: 'ubuntu-22.04'
+            kind: 'linux-x64'
+          - name: 'Linux ARM64 (Ubuntu 22.04 / glibc 2.35)'
+            runner: 'ubuntu-22.04-arm'
+            kind: 'linux-arm64'
+          - name: 'Windows x64'
+            runner: 'windows-latest'
+            kind: 'windows-x64'
 
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
@@ -110,8 +110,8 @@ jobs:
         if: steps.select.outputs.run == 'true'
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: "24"
-          cache: "pnpm"
+          node-version: '24'
+          cache: 'pnpm'
 
       - name: Install JS dependencies
         if: steps.select.outputs.run == 'true'
@@ -138,7 +138,7 @@ jobs:
         uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: packages/player/src-tauri -> target
-          shared-key: "release-v2-${{ matrix.kind }}"
+          shared-key: 'release-v2-${{ matrix.kind }}'
 
       - name: Build workspace packages
         if: steps.select.outputs.run == 'true'
@@ -148,9 +148,9 @@ jobs:
       - name: Build Linux x86_64 (.deb, .rpm, .AppImage)
         if: steps.select.outputs.run == 'true' && matrix.kind == 'linux-x64'
         env:
-          APPIMAGE_EXTRACT_AND_RUN: "1"
+          APPIMAGE_EXTRACT_AND_RUN: '1'
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: clang
-          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: '-C link-arg=-fuse-ld=lld'
         run: |
           pnpm --filter @nuclearplayer/player tauri build --bundles deb,rpm,appimage
           mkdir -p dist-assets
@@ -161,10 +161,10 @@ jobs:
       - name: Build Linux ARM64 (.deb, .rpm, .AppImage)
         if: steps.select.outputs.run == 'true' && matrix.kind == 'linux-arm64'
         env:
-          APPIMAGE_EXTRACT_AND_RUN: "1"
-          ARCH: "aarch64"
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          ARCH: 'aarch64'
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: clang
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS: '-C link-arg=-fuse-ld=lld'
         run: |
           pnpm --filter @nuclearplayer/player tauri build --bundles deb,rpm
           mkdir -p dist-assets
@@ -215,14 +215,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: "macOS Apple Silicon (arm64)"
-            kind: "macos-arm64"
-            target: "aarch64-apple-darwin"
-            asset: "Sonarium-macOS-arm64.dmg"
-          - name: "macOS Intel (x64)"
-            kind: "macos-x64"
-            target: "x86_64-apple-darwin"
-            asset: "Sonarium-macOS-x64.dmg"
+          - name: 'macOS Apple Silicon (arm64)'
+            kind: 'macos-arm64'
+            target: 'aarch64-apple-darwin'
+            asset: 'Sonarium-macOS-arm64.dmg'
+          - name: 'macOS Intel (x64)'
+            kind: 'macos-x64'
+            target: 'x86_64-apple-darwin'
+            asset: 'Sonarium-macOS-x64.dmg'
 
     name: ${{ matrix.name }}
     runs-on: macos-latest
@@ -261,8 +261,8 @@ jobs:
         if: steps.select.outputs.run == 'true'
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: "24"
-          cache: "pnpm"
+          node-version: '24'
+          cache: 'pnpm'
 
       - name: Install JS dependencies
         if: steps.select.outputs.run == 'true'
@@ -289,7 +289,7 @@ jobs:
         uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: packages/player/src-tauri -> target
-          shared-key: "release-v2-${{ matrix.target }}"
+          shared-key: 'release-v2-${{ matrix.target }}'
 
       - name: Build workspace packages
         if: steps.select.outputs.run == 'true'

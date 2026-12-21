@@ -1,5 +1,4 @@
 import '../test/mocks/plugin-fs';
-
 import { remove } from '@tauri-apps/plugin-fs';
 import { vi } from 'vitest';
 

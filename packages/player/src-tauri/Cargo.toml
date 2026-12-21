@@ -2,7 +2,11 @@
 name = "player"
 version = "1.20.0"
 description = "Sonarium Desktop Music Player"
-authors = ["nukeop <12746779+nukeop@users.noreply.github.com>", "visadaking", "ivan"]
+authors = [
+  "nukeop <12746779+nukeop@users.noreply.github.com>",
+  "visadaking",
+  "ivan",
+]
 license = "AGPL-3.0-only"
 repository = "https://github.com/sonariumapp/sonarium-desktop"
 edition = "2021"
@@ -29,7 +33,12 @@ tauri-plugin-store = "2"
 tauri-plugin-upload = "2"
 zip = "8.0"
 reqwest = { version = "0.13", features = ["json", "cookies", "stream"] }
-rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws-lc-rs", "prefer-post-quantum"] }
+rustls = { version = "0.23", default-features = false, features = [
+  "std",
+  "tls12",
+  "aws-lc-rs",
+  "prefer-post-quantum",
+] }
 webpki-roots = "1.0"
 futures = "0.3"
 tokio = { version = "1", features = ["full"] }
@@ -42,7 +51,12 @@ tauri-plugin-opener = "2"
 fix-path-env = { git = "https://github.com/tauri-apps/fix-path-env-rs" }
 schemars = "1.0"
 async-stream = "0.3"
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query"] }
+axum = { version = "0.8", default-features = false, features = [
+  "http1",
+  "tokio",
+  "json",
+  "query",
+] }
 rust-embed = "8"
 mime_guess = "2"
 tokio-util = { version = "0.7", features = ["rt", "io"] }
@@ -65,10 +79,18 @@ tauri-plugin-process = "2"
 
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-window-state = "2.4.1"
-souvlaki = { git = "https://github.com/Sinono3/souvlaki", rev = "76b345b1e4cbd0b32de954a955f5b90c2af2f590", default-features = false, features = ["mpris_zbus"] }
+souvlaki = { git = "https://github.com/Sinono3/souvlaki", rev = "76b345b1e4cbd0b32de954a955f5b90c2af2f590", default-features = false, features = [
+  "mpris_zbus",
+] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Media_Audio", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_Diagnostics_ToolHelp"] }
+windows = { version = "0.62", features = [
+  "Win32_Media_Audio",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Variant",
+  "Win32_System_Diagnostics_ToolHelp",
+] }
 windows-core = "0.62"
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -81,4 +103,3 @@ tower = { version = "0.5", features = ["util"] }
 
 [features]
 default = []
-

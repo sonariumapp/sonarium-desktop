@@ -210,7 +210,7 @@ jobs:
         if: steps.merge.outputs.status == 'clean'
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: "24"
+          node-version: '24'
 
       - name: Run fast fork integrity guard
         id: integrity
@@ -269,7 +269,7 @@ jobs:
         uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: packages/player/src-tauri -> target
-          shared-key: "verify-v2-linux-android"
+          shared-key: 'verify-v2-linux-android'
 
       - name: Verify Linux Rust binary, Rust unit tests, and Android Rust cross-compile
         id: rust
@@ -277,7 +277,7 @@ jobs:
         continue-on-error: true
         env:
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: clang
-          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: '-C link-arg=-fuse-ld=lld'
         shell: bash
         run: |
           set -euo pipefail

@@ -164,7 +164,8 @@ describe('queue shuffle modes', () => {
 
   it('keeps a valid order while explore play counts load and preserves edits made meanwhile', async () => {
     let resolveHistory:
-      ((entries: Array<Record<string, unknown>>) => void) | undefined;
+      | ((entries: Array<Record<string, unknown>>) => void)
+      | undefined;
     commandMocks.command('historyTopTracks').mockImplementation(
       () =>
         new Promise((resolve) => {

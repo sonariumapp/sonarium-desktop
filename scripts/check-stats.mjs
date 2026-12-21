@@ -277,7 +277,9 @@ const main = async () => {
     return;
   }
 
-  console.log('\n=== Nuclear Mobile Fork — Downloads & Anonymous Usage Stats ===');
+  console.log(
+    '\n=== Nuclear Mobile Fork — Downloads & Anonymous Usage Stats ===',
+  );
   console.log(`UTC Time: ${summary.generatedAtUtc}\n`);
 
   console.log('📦 GitHub Releases Downloads:');
@@ -310,9 +312,9 @@ const main = async () => {
   const fmt = (v) => (v === null || v === undefined ? '?' : String(v));
   console.log(
     `  Installs: total=${fmt(summary.telemetry.installs.total)} | ` +
-      OS_LIST.map((os) => `${os}=${fmt(summary.telemetry.installs.byOs[os])}`).join(
-        ', ',
-      ),
+      OS_LIST.map(
+        (os) => `${os}=${fmt(summary.telemetry.installs.byOs[os])}`,
+      ).join(', '),
   );
   console.log(
     `  Monthly Active (MAU): ${currentMonthUtc}=${fmt(summary.telemetry.mau[currentMonthUtc])}, ${prevMonthUtc}=${fmt(summary.telemetry.mau[prevMonthUtc])}`,

@@ -514,6 +514,10 @@
         "title": "Stream resolution retries",
         "description": "Number of times to retry resolving a stream URL before moving to the next candidate"
       },
+      "streamPrefetchCount": {
+        "title": "Stream prefetch count",
+        "description": "How many upcoming tracks to fetch streams for"
+      },
       "streamVerification": {
         "title": "Stream verification",
         "description": "Nuclear plays the streams that you verified and shows the verification bar. When this setting is off, Nuclear ignores all verifications."

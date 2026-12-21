@@ -42,7 +42,7 @@ fn maximize_for_gamescope(app: &tauri::App) {
 }
 
 fn typescript_export_config() -> specta_typescript::Typescript {
-    specta_typescript::Typescript::default().header("/* eslint-disable */")
+    specta_typescript::Typescript::default()
 }
 
 macro_rules! specta_commands {

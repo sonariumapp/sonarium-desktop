@@ -27,8 +27,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: "24"
-          cache: "pnpm"
+          node-version: '24'
+          cache: 'pnpm'
 
       - name: Run fast fork integrity guard
         run: node scripts/verify-fork-integrity.mjs
@@ -67,12 +67,12 @@ jobs:
         uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: packages/player/src-tauri -> target
-          shared-key: "verify-v2-linux-android"
+          shared-key: 'verify-v2-linux-android'
 
       - name: Check Linux Rust binary & run Rust unit tests
         env:
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: clang
-          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: '-C link-arg=-fuse-ld=lld'
         run: |
           cargo check --manifest-path packages/player/src-tauri/Cargo.toml --bins
           cargo test --manifest-path packages/player/src-tauri/Cargo.toml --lib

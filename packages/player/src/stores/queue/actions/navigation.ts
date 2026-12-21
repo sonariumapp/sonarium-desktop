@@ -68,6 +68,7 @@ export const createNavigationSlice: StateCreator<
     | 'isCurrentItemLastToPlay'
     | 'getQueue'
     | 'getItemById'
+    | 'getUpcomingItems'
   >
 > = (set, get) => ({
   goToNext: withPersistence(get, () => {
@@ -166,5 +167,14 @@ export const createNavigationSlice: StateCreator<
 
   getItemById: (id: string) => {
     return get().items.find((item) => item.id === id);
+  },
+
+  getUpcomingItems: (count: number) => {
+    const { getQueue, getItemById } = get();
+    const { playOrder } = getQueue();
+    const firstUpcomingSlot = playOrder.currentIndex + 1;
+    return playOrder.itemIds
+      .slice(firstUpcomingSlot, firstUpcomingSlot + count)
+      .map((itemId) => getItemById(itemId)!);
   },
 });

@@ -1,5 +1,5 @@
 packages:
-  - "packages/*"
+  - 'packages/*'
 pmOnFail: ignore
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
@@ -9,8 +9,8 @@ allowBuilds:
   sharp: true
 
 overrides:
-  shell-quote: ">=1.11.0"
-  ws: ">=8.23.0"
-  launch-editor: ">=2.14.2"
-  source-map-js: ">=1.2.2"
-  terser: ">=5.51.3"
+  shell-quote: '>=1.11.0'
+  ws: '>=8.23.0'
+  launch-editor: '>=2.14.2'
+  source-map-js: '>=1.2.2'
+  terser: '>=5.51.3'

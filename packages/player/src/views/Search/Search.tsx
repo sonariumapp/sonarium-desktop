@@ -126,7 +126,8 @@ export const Search: FC = () => {
   const query = q ?? '';
 
   const provider = useActiveProvider('metadata') as
-    MetadataProvider | undefined;
+    | MetadataProvider
+    | undefined;
 
   useEffect(() => {
     if (query.trim()) {

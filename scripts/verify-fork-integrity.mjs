@@ -53,7 +53,9 @@ const checkNotContains = (rel, needle, label) => {
   const hit =
     needle instanceof RegExp ? needle.test(content) : content.includes(needle);
   if (hit) {
-    failures.push(`${label}: forbidden pattern ${String(needle)} found in ${rel}`);
+    failures.push(
+      `${label}: forbidden pattern ${String(needle)} found in ${rel}`,
+    );
   }
 };
 
@@ -92,7 +94,9 @@ for (const rel of REQUIRED_FORK_FILES) {
 
 // 2. Identity & Version Sync Lock (prevents update loops or upstream hijack)
 try {
-  const tauriConf = JSON.parse(read('packages/player/src-tauri/tauri.conf.json'));
+  const tauriConf = JSON.parse(
+    read('packages/player/src-tauri/tauri.conf.json'),
+  );
   check(
     'Bundle identifier',
     tauriConf.identifier === 'com.sonarium.desktop',
@@ -129,7 +133,9 @@ try {
     `Expected SonariumDesktop/${tauriConf.version} in mobileLyrics/providers.ts`,
   );
 } catch (err) {
-  failures.push(`Failed to validate tauri.conf.json / updaterStore.ts: ${err.message}`);
+  failures.push(
+    `Failed to validate tauri.conf.json / updaterStore.ts: ${err.message}`,
+  );
 }
 
 // 3. Rust, Android, macOS, and Linux AppImage safeguards
@@ -291,7 +297,11 @@ for (const banned of [
   '.github/workflows/close-external-prs.yml',
   '.github/workflows/close-external-issues.yml',
 ]) {
-  check(`Banned workflow absent (${banned})`, !exists(banned), 'must not exist');
+  check(
+    `Banned workflow absent (${banned})`,
+    !exists(banned),
+    'must not exist',
+  );
 }
 
 for (const upstreamWf of [

@@ -20,15 +20,12 @@
     "test": "vitest --run",
     "test:watch": "vitest",
     "test:coverage": "vitest --run --coverage",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@nuclearplayer/eslint-config": "workspace:*",
     "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^5.9.2",
     "vite": "^8.4.0",

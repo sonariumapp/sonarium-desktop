@@ -60,4 +60,8 @@ export const stripResolutionState = (track: Track): Track => {
 };
 
 export type StreamVerificationStatus =
-  'loading' | 'unverified' | 'weaklyVerified' | 'verified' | 'verifiedByUser';
+  | 'loading'
+  | 'unverified'
+  | 'weaklyVerified'
+  | 'verified'
+  | 'verifiedByUser';
