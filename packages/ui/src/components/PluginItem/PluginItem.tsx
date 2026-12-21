@@ -240,7 +240,7 @@ export const PluginItem: FC<PluginItemProps> = ({
       )}
 
       {isLoading && (
-        <div className="bg-stripes-diagonal absolute right-0 bottom-0 left-0 h-1" />
+        <div className="bg-stripes-diagonal absolute start-0 end-0 bottom-0 h-1" />
       )}
     </Box>
   );

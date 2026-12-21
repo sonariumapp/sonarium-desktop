@@ -44,7 +44,7 @@ export const PlaylistDetailHeader: FC<PlaylistDetailHeaderProps> = ({
         <Button
           variant="tertiary"
           size="icon-sm"
-          className="absolute top-2 right-2 z-10 md:top-4 md:right-4"
+          className="absolute end-2 top-2 z-10 md:end-4 md:top-4"
           onClick={startEditing}
           data-testid="edit-playlist-button"
         >
@@ -52,7 +52,7 @@ export const PlaylistDetailHeader: FC<PlaylistDetailHeaderProps> = ({
         </Button>
       )}
       {playlist.isReadOnly && playlist.origin && (
-        <div className="absolute top-2 right-2 z-10 md:top-4 md:right-4">
+        <div className="absolute end-2 top-2 z-10 md:end-4 md:top-4">
           <Tooltip
             content={t('readOnlyTooltip', { source: playlist.origin.provider })}
             side="bottom"
@@ -103,7 +103,7 @@ export const PlaylistDetailHeader: FC<PlaylistDetailHeaderProps> = ({
         ) : (
           <div className="flex flex-col gap-1 md:gap-2">
             <h1
-              className="font-heading pr-10 text-2xl leading-tight font-extrabold tracking-tight break-words md:pr-0 md:text-5xl"
+              className="font-heading pe-10 text-2xl leading-tight font-extrabold tracking-tight break-words md:pe-0 md:text-5xl"
               data-testid="playlist-detail-title"
             >
               {playlist.name}

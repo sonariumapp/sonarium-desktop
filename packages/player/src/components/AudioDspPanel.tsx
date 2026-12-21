@@ -847,7 +847,7 @@ export const AudioDspPanel: FC<AudioDspPanelProps> = ({
                   />
                 </label>
                 {shakeToSkipEnabled && (
-                  <div className="flex items-center justify-between pl-2 text-[11px]">
+                  <div className="flex items-center justify-between ps-2 text-[11px]">
                     <span className="opacity-75">Shake sensitivity:</span>
                     <div className="flex gap-1">
                       {(['low', 'medium', 'high'] as const).map((level) => (

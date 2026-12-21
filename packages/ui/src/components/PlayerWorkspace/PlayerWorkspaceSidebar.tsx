@@ -69,17 +69,17 @@ export const PlayerWorkspaceSidebar: FC<PlayerWorkspaceSidebarProps> = ({
       className={cn(
         'border-border relative flex flex-col overflow-hidden',
         {
-          'surface-sidebar-left border-r-(length:--border-width)':
+          'surface-sidebar-left border-e-(length:--border-width)':
             side === 'left',
-          'surface-sidebar-right border-l-(length:--border-width)':
+          'surface-sidebar-right border-s-(length:--border-width)':
             side === 'right',
           'w-0 border-0': isMobile && isCollapsed,
           // No soft shadow on the mobile drawers: the 2px hard border plus the
           // dim overlay already separate them, and a full-height blurred
           // shadow re-rasterizes while the drawer animates (Android WebView).
-          'absolute inset-y-0 left-0 z-40':
+          'absolute inset-y-0 start-0 z-40':
             isMobile && side === 'left' && !isCollapsed,
-          'absolute inset-y-0 right-0 z-40':
+          'absolute inset-y-0 end-0 z-40':
             isMobile && side === 'right' && !isCollapsed,
         },
         className,
@@ -106,8 +106,8 @@ export const PlayerWorkspaceSidebar: FC<PlayerWorkspaceSidebarProps> = ({
         <Button
           data-testid={`sidebar-toggle-${side}`}
           className={cn('top-2 px-2', {
-            'right-1': side === 'left',
-            'left-1': side === 'right',
+            'end-1': side === 'left',
+            'start-1': side === 'right',
             'mx-1 mt-2': side === 'right' && isCollapsed,
           })}
           size="icon"
@@ -141,7 +141,7 @@ export const PlayerWorkspaceSidebar: FC<PlayerWorkspaceSidebarProps> = ({
         <div
           className={cn(
             'absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors',
-            side === 'left' ? 'right-0' : 'left-0',
+            side === 'left' ? 'end-0' : 'start-0',
           )}
           onMouseDown={handleMouseDown}
         />

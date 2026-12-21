@@ -19,7 +19,7 @@ exports[`PlayerShell > matches snapshot with complete layout 1`] = `
     >
       <div
         animate="[object Object]"
-        class="border-border relative flex flex-col overflow-hidden surface-sidebar-left border-r-(length:--border-width) col-start-1 row-start-1 p-2"
+        class="border-border relative flex flex-col overflow-hidden surface-sidebar-left border-e-(length:--border-width) col-start-1 row-start-1 p-2"
         data-testid="sidebar-left"
         transition="[object Object]"
       >
@@ -27,7 +27,7 @@ exports[`PlayerShell > matches snapshot with complete layout 1`] = `
           class="mb-4 flex flex-row items-center justify-end px-2 pt-2"
         >
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 right-1"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 end-1"
             data-headlessui-state=""
             data-testid="sidebar-toggle-left"
             type="button"
@@ -62,7 +62,7 @@ exports[`PlayerShell > matches snapshot with complete layout 1`] = `
           class="flex flex-1 flex-col overflow-hidden px-2 pb-2"
         />
         <div
-          class="absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors right-0"
+          class="absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors end-0"
         />
       </div>
       <main
@@ -71,7 +71,7 @@ exports[`PlayerShell > matches snapshot with complete layout 1`] = `
       />
       <div
         animate="[object Object]"
-        class="border-border relative flex flex-col overflow-hidden surface-sidebar-right border-l-(length:--border-width) col-start-3 row-start-1"
+        class="border-border relative flex flex-col overflow-hidden surface-sidebar-right border-s-(length:--border-width) col-start-3 row-start-1"
         data-testid="sidebar-right"
         transition="[object Object]"
       >
@@ -79,7 +79,7 @@ exports[`PlayerShell > matches snapshot with complete layout 1`] = `
           class="mb-4 flex flex-row items-center justify-start px-2 pt-2"
         >
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 left-1"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 start-1"
             data-headlessui-state=""
             data-testid="sidebar-toggle-right"
             type="button"
@@ -114,7 +114,7 @@ exports[`PlayerShell > matches snapshot with complete layout 1`] = `
           class="flex flex-1 flex-col overflow-hidden px-2 pb-2"
         />
         <div
-          class="absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors left-0"
+          class="absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors start-0"
         />
       </div>
     </div>

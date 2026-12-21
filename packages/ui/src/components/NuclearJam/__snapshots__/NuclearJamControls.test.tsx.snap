@@ -163,7 +163,7 @@ exports[`NuclearJamControls > (Snapshot) renders the controls 1`] = `
         class="border-border surface-seekbar-track relative h-5 w-full overflow-hidden rounded-md border-(length:--border-width) cursor-pointer"
       >
         <div
-          class="absolute right-0 left-0 z-10 flex h-full items-center justify-between px-2 text-xs"
+          class="absolute start-0 end-0 z-10 flex h-full items-center justify-between px-2 text-xs"
         >
           <span
             class="tabular-nums"

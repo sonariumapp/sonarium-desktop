@@ -36,14 +36,14 @@ const levelBadgeVariants = cva(
   },
 );
 
-const levelBorderVariants = cva('border-l-[3px]', {
+const levelBorderVariants = cva('border-s-[3px]', {
   variants: {
     level: {
-      error: 'border-l-accent-red',
-      warn: 'border-l-accent-yellow',
-      info: 'border-l-accent-cyan',
-      debug: 'border-l-accent-purple',
-      trace: 'border-l-foreground/30',
+      error: 'border-s-accent-red',
+      warn: 'border-s-accent-yellow',
+      info: 'border-s-accent-cyan',
+      debug: 'border-s-accent-purple',
+      trace: 'border-s-foreground/30',
     },
   },
 });
@@ -167,7 +167,7 @@ const LogEntryImpl: FC<LogEntryProps> = ({
       </span>
       <div
         data-testid="log-action-panel"
-        className="absolute top-1 right-2 hidden group-hover:block"
+        className="absolute end-2 top-1 hidden group-hover:block"
       >
         <CopyButton data-testid="log-copy-button" text={entry.message} />
       </div>

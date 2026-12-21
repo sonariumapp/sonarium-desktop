@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { FC, useEffect, useState } from 'react';
 
+import { useTranslation } from '@nuclearplayer/i18n';
 import { PlayerBar } from '@nuclearplayer/ui';
 
 import { useCurrentQueueItem } from '../../hooks/useCurrentQueueItem';
@@ -28,6 +29,7 @@ import { ConnectedSeekBar } from './ConnectedSeekBar';
 import { ConnectedVolume } from './ConnectedVolume';
 
 export const ConnectedPlayerBar: FC = () => {
+  const { t: tLyrics } = useTranslation('lyrics');
   const currentItem = useCurrentQueueItem();
   const track = currentItem?.track;
   const dlKey = track ? getTrackDownloadKey(track) : '';
@@ -150,10 +152,10 @@ export const ConnectedPlayerBar: FC = () => {
               onClick={toggleFloatingLyrics}
               title={
                 floatingLyricsEnabled
-                  ? 'Hide Live Floating Lyrics'
-                  : 'Show Live Floating Lyrics'
+                  ? tLyrics('floating.hide')
+                  : tLyrics('floating.show')
               }
-              aria-label="Toggle live floating lyrics"
+              aria-label={tLyrics('floating.toggle')}
               data-testid="player-bar-live-lyrics-toggle"
               className={`hover:bg-muted flex size-8 items-center justify-center rounded-md transition ${
                 floatingLyricsEnabled

@@ -8,7 +8,7 @@ type TopBarLogoProps = {
 };
 
 export const TopBarLogo: FC<TopBarLogoProps> = ({ className }) => (
-  <span className="ml-0.5">
+  <span className="ms-0.5">
     <Logo className={cn('h-6 w-6', className)} />
   </span>
 );

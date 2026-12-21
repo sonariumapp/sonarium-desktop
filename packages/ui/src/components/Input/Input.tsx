@@ -18,7 +18,7 @@ const inputVariants = cva(
         number: '',
         password: '',
         borderless:
-          'border-b-border !rounded-none rounded-none !border-r-0 !border-l-0 border-t-transparent px-6 outline-none focus-visible:ring-0 focus-visible:ring-offset-0',
+          'border-b-border !rounded-none rounded-none !border-s-0 !border-e-0 border-t-transparent px-6 outline-none focus-visible:ring-0 focus-visible:ring-offset-0',
       },
       tone: {
         primary: 'surface-input placeholder:text-input-foreground/60',
@@ -36,7 +36,7 @@ const inputVariants = cva(
       },
       withAddon: {
         false: 'rounded-md border-(length:--border-width)',
-        true: 'rounded-l border-0 focus-visible:ring-0 focus-visible:ring-offset-0',
+        true: 'rounded-s border-0 focus-visible:ring-0 focus-visible:ring-offset-0',
       },
     },
     defaultVariants: {
@@ -125,7 +125,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             )}
             {...rest}
           />
-          <div className="surface-primary border-border flex items-center gap-2 border-l-(length:--border-width) px-3 text-sm">
+          <div className="surface-primary border-border flex items-center gap-2 border-s-(length:--border-width) px-3 text-sm">
             {endAddon}
           </div>
         </div>

@@ -91,7 +91,7 @@ export const PlaylistCoverDialog: FC<PlaylistCoverDialogProps> = ({
             type="button"
             onClick={reset}
             data-testid="reset-playlist-cover"
-            className="text-foreground/70 mr-auto text-sm font-semibold underline-offset-4 hover:underline"
+            className="text-foreground/70 me-auto text-sm font-semibold underline-offset-4 hover:underline"
           >
             {t('cover.reset')}
           </button>

@@ -56,7 +56,7 @@ export const DashboardQuietAction: FC<DashboardQuietActionProps> = ({
     variant="text"
     size="flexible"
     data-testid={dataTestId}
-    className="text-foreground/70 hover:text-foreground active:bg-foreground/5 -mr-2 min-h-[44px] px-2 text-[13px] leading-none font-bold transition-colors"
+    className="text-foreground/70 hover:text-foreground active:bg-foreground/5 -me-2 min-h-[44px] px-2 text-[13px] leading-none font-bold transition-colors"
     onClick={onClick}
   >
     {children}

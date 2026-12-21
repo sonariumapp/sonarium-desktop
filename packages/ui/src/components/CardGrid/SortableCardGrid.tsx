@@ -71,7 +71,7 @@ export const SortableCardGrid: FC<SortableCardGridProps> = ({
         disabled={disabled}
       >
         <DropTargetContext.Provider value={dropTargetId}>
-          <CardGridBase className={cn('gap-x-7 pt-3 pl-3.5', className)}>
+          <CardGridBase className={cn('gap-x-7 ps-3.5 pt-3', className)}>
             {children}
           </CardGridBase>
         </DropTargetContext.Provider>

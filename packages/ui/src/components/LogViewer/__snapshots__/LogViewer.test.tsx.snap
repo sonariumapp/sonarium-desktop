@@ -18,7 +18,7 @@ exports[`LogViewer > (Snapshot) renders empty state 1`] = `
         >
           <input
             aria-label="Search logs"
-            class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-10 rounded-l border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-10 rounded-s border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             data-headlessui-state=""
             id="input-:r2:"
             placeholder="Search logs..."
@@ -27,7 +27,7 @@ exports[`LogViewer > (Snapshot) renders empty state 1`] = `
             value=""
           />
           <div
-            class="surface-primary border-border flex items-center gap-2 border-l-(length:--border-width) px-3 text-sm"
+            class="surface-primary border-border flex items-center gap-2 border-s-(length:--border-width) px-3 text-sm"
           >
             <svg
               aria-hidden="true"
@@ -65,7 +65,7 @@ exports[`LogViewer > (Snapshot) renders empty state 1`] = `
       >
         <svg
           aria-hidden="true"
-          class="lucide lucide-trash2 lucide-trash-2 mr-1 size-4"
+          class="lucide lucide-trash2 lucide-trash-2 me-1 size-4"
           fill="none"
           height="24"
           stroke="currentColor"
@@ -101,7 +101,7 @@ exports[`LogViewer > (Snapshot) renders empty state 1`] = `
       >
         <svg
           aria-hidden="true"
-          class="lucide lucide-upload mr-1 size-4"
+          class="lucide lucide-upload me-1 size-4"
           fill="none"
           height="24"
           stroke="currentColor"
@@ -131,7 +131,7 @@ exports[`LogViewer > (Snapshot) renders empty state 1`] = `
       >
         <svg
           aria-hidden="true"
-          class="lucide lucide-folder-open mr-1 size-4"
+          class="lucide lucide-folder-open me-1 size-4"
           fill="none"
           height="24"
           stroke="currentColor"
@@ -210,7 +210,7 @@ exports[`LogViewer > (Snapshot) renders empty state 1`] = `
       </div>
     </div>
     <span
-      class="text-foreground/60 ml-auto text-sm"
+      class="text-foreground/60 ms-auto text-sm"
     >
       0 entries
     </span>
@@ -248,7 +248,7 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
         >
           <input
             aria-label="Search logs"
-            class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-10 rounded-l border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-10 rounded-s border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             data-headlessui-state=""
             id="input-:r0:"
             placeholder="Search logs..."
@@ -257,7 +257,7 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
             value=""
           />
           <div
-            class="surface-primary border-border flex items-center gap-2 border-l-(length:--border-width) px-3 text-sm"
+            class="surface-primary border-border flex items-center gap-2 border-s-(length:--border-width) px-3 text-sm"
           >
             <svg
               aria-hidden="true"
@@ -295,7 +295,7 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
       >
         <svg
           aria-hidden="true"
-          class="lucide lucide-trash2 lucide-trash-2 mr-1 size-4"
+          class="lucide lucide-trash2 lucide-trash-2 me-1 size-4"
           fill="none"
           height="24"
           stroke="currentColor"
@@ -331,7 +331,7 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
       >
         <svg
           aria-hidden="true"
-          class="lucide lucide-upload mr-1 size-4"
+          class="lucide lucide-upload me-1 size-4"
           fill="none"
           height="24"
           stroke="currentColor"
@@ -361,7 +361,7 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
       >
         <svg
           aria-hidden="true"
-          class="lucide lucide-folder-open mr-1 size-4"
+          class="lucide lucide-folder-open me-1 size-4"
           fill="none"
           height="24"
           stroke="currentColor"
@@ -504,7 +504,7 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
       </div>
     </div>
     <span
-      class="text-foreground/60 ml-auto text-sm"
+      class="text-foreground/60 ms-auto text-sm"
     >
       6 entries
     </span>
@@ -519,12 +519,12 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
       style="height: 192px;"
     >
       <div
-        class="absolute top-0 left-0 w-full"
+        class="absolute start-0 top-0 w-full"
         data-index="0"
         style="transform: translateY(0px);"
       >
         <div
-          class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-l-[3px] border-l-accent-red"
+          class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-s-[3px] border-s-accent-red"
         >
           <div
             class="flex items-center gap-2 md:contents"
@@ -564,7 +564,7 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
             Plugin failed to load
           </span>
           <div
-            class="absolute top-1 right-2 hidden group-hover:block"
+            class="absolute end-2 top-1 hidden group-hover:block"
             data-testid="log-action-panel"
           >
             <button
@@ -603,12 +603,12 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
         </div>
       </div>
       <div
-        class="absolute top-0 left-0 w-full"
+        class="absolute start-0 top-0 w-full"
         data-index="1"
         style="transform: translateY(32px);"
       >
         <div
-          class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-l-[3px] border-l-accent-yellow bg-foreground/[0.03]"
+          class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-s-[3px] border-s-accent-yellow bg-foreground/[0.03]"
         >
           <div
             class="flex items-center gap-2 md:contents"
@@ -648,7 +648,7 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
             Rate limited
           </span>
           <div
-            class="absolute top-1 right-2 hidden group-hover:block"
+            class="absolute end-2 top-1 hidden group-hover:block"
             data-testid="log-action-panel"
           >
             <button
@@ -687,12 +687,12 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
         </div>
       </div>
       <div
-        class="absolute top-0 left-0 w-full"
+        class="absolute start-0 top-0 w-full"
         data-index="2"
         style="transform: translateY(64px);"
       >
         <div
-          class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-l-[3px] border-l-accent-cyan"
+          class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-s-[3px] border-s-accent-cyan"
         >
           <div
             class="flex items-center gap-2 md:contents"
@@ -732,7 +732,7 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
             Application started
           </span>
           <div
-            class="absolute top-1 right-2 hidden group-hover:block"
+            class="absolute end-2 top-1 hidden group-hover:block"
             data-testid="log-action-panel"
           >
             <button
@@ -771,12 +771,12 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
         </div>
       </div>
       <div
-        class="absolute top-0 left-0 w-full"
+        class="absolute start-0 top-0 w-full"
         data-index="3"
         style="transform: translateY(96px);"
       >
         <div
-          class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-l-[3px] border-l-accent-purple bg-foreground/[0.03]"
+          class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-s-[3px] border-s-accent-purple bg-foreground/[0.03]"
         >
           <div
             class="flex items-center gap-2 md:contents"
@@ -816,7 +816,7 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
             Resolving stream
           </span>
           <div
-            class="absolute top-1 right-2 hidden group-hover:block"
+            class="absolute end-2 top-1 hidden group-hover:block"
             data-testid="log-action-panel"
           >
             <button
@@ -855,12 +855,12 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
         </div>
       </div>
       <div
-        class="absolute top-0 left-0 w-full"
+        class="absolute start-0 top-0 w-full"
         data-index="4"
         style="transform: translateY(128px);"
       >
         <div
-          class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-l-[3px] border-l-foreground/30"
+          class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-s-[3px] border-s-foreground/30"
         >
           <div
             class="flex items-center gap-2 md:contents"
@@ -900,7 +900,7 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
             Buffer status
           </span>
           <div
-            class="absolute top-1 right-2 hidden group-hover:block"
+            class="absolute end-2 top-1 hidden group-hover:block"
             data-testid="log-action-panel"
           >
             <button
@@ -939,12 +939,12 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
         </div>
       </div>
       <div
-        class="absolute top-0 left-0 w-full"
+        class="absolute start-0 top-0 w-full"
         data-index="5"
         style="transform: translateY(160px);"
       >
         <div
-          class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-l-[3px] border-l-accent-cyan bg-foreground/[0.03]"
+          class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-s-[3px] border-s-accent-cyan bg-foreground/[0.03]"
         >
           <div
             class="flex items-center gap-2 md:contents"
@@ -984,7 +984,7 @@ exports[`LogViewer > (Snapshot) renders with logs 1`] = `
             Searching...
           </span>
           <div
-            class="absolute top-1 right-2 hidden group-hover:block"
+            class="absolute end-2 top-1 hidden group-hover:block"
             data-testid="log-action-panel"
           >
             <button

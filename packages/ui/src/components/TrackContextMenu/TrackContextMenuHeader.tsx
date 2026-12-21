@@ -23,8 +23,8 @@ export const TrackContextMenuHeader: FC<TrackContextMenuHeaderProps> = ({
         />
       )}
       <div
-        className={cn('min-w-0 flex-1 py-3 pr-3', {
-          'pl-3': !coverUrl,
+        className={cn('min-w-0 flex-1 py-3 pe-3', {
+          'ps-3': !coverUrl,
         })}
       >
         <div className="text-popover-foreground truncate text-sm font-bold">

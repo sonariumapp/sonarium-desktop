@@ -32,15 +32,15 @@ export const LogToolbar: FC<LogToolbarProps> = ({
   return (
     <div className="flex flex-wrap gap-2">
       <Button size="sm" onClick={onClear}>
-        <Trash2 className="mr-1 size-4" />
+        <Trash2 className="me-1 size-4" />
         {labels.clearButton}
       </Button>
       <Button size="sm" onClick={handleExport} disabled={isExporting}>
-        <Upload className="mr-1 size-4" />
+        <Upload className="me-1 size-4" />
         {isExporting ? '...' : labels.exportButton}
       </Button>
       <Button size="sm" onClick={onOpenLogFolder}>
-        <FolderOpen className="mr-1 size-4" />
+        <FolderOpen className="me-1 size-4" />
         {labels.openLogFolderButton}
       </Button>
     </div>

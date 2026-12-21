@@ -93,6 +93,8 @@ The `variety` value tells the provider how adventurous to be, from 0.0 to 1.0.
 
 How you interpret this is up to your implementation, but the contract is: lower values produce more similar results, higher values produce more diverse ones.
 
+Nuclear currently always passes a fixed `variety` value of `0.5` for automatic discovery recommendations (including Smart Shuffle).
+
 ### The limit parameter
 
 Providers can return fewer tracks than the limit. If your source only has 3 good recommendations and the limit is 5, return 3.
@@ -173,4 +175,3 @@ The optional `providerId` targets a specific discovery provider. If omitted, Nuc
 | Setting | Type | Description |
 |---------|------|-------------|
 | `core.playback.discovery` | `boolean` | Whether discovery is enabled. Controlled by the BoomBox button in the player bar (not visible in Settings) |
-| `core.playback.discoveryVariety` | `number` | The variety value (0-1) passed to providers. Configured via the variety slider in Settings > Playback |

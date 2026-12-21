@@ -31,7 +31,7 @@ export const SettingsPanelNavigationSection: FC<
           'pb-1 md:flex md:flex-col md:flex-wrap md:gap-1 md:overflow-visible md:pb-0',
           isAppSection
             ? 'grid grid-cols-5 gap-1'
-            : 'flex gap-2 overflow-x-auto max-md:pr-1',
+            : 'flex gap-2 overflow-x-auto max-md:pe-1',
         )}
         style={{ scrollbarWidth: 'none' }}
       >

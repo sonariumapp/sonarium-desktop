@@ -1,8 +1,7 @@
 import type { QueueItem, Track } from '@nuclearplayer/model';
 
 import { trackIdentityKey } from '../stores/queue/shuffleSequencing';
-import { useSettingsStore } from '../stores/settingsStore';
-import { discoveryHost } from './discoveryHost';
+import { DISCOVERY_VARIETY, discoveryHost } from './discoveryHost';
 import { Logger } from './logger';
 import { playbackSettings } from './playbackSettings';
 import { providersHost } from './providersHost';
@@ -61,13 +60,9 @@ export const collectSmartRecommendations = async (
   const activeDiscoveryId = providersHost.getActive('discovery');
   if (activeDiscoveryId && providersHost.get(activeDiscoveryId, 'discovery')) {
     try {
-      const variety =
-        (useSettingsStore
-          .getState()
-          .getValue('core.playback.discoveryVariety') as number) ?? 0.5;
       const recommendations = await discoveryHost.getRecommendations(
         contextTracks,
-        { variety, limit: Math.max(limit * 2, 5) },
+        { variety: DISCOVERY_VARIETY, limit: Math.max(limit * 2, 5) },
         activeDiscoveryId,
       );
       if (recommendations.length > 0) {

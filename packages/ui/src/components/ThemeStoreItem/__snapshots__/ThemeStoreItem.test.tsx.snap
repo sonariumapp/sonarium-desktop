@@ -13,19 +13,19 @@ exports[`ThemeStoreItem > (Snapshot) renders installed state 1`] = `
         class="absolute inset-0 flex"
       >
         <div
-          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ml-8 last:-mr-8"
+          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ms-8 last:-me-8"
           style="background-color: oklch(0.96 0.055 96);"
         />
         <div
-          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ml-8 last:-mr-8"
+          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ms-8 last:-me-8"
           style="background-color: oklch(0.28 0 263);"
         />
         <div
-          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ml-8 last:-mr-8"
+          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ms-8 last:-me-8"
           style="background-color: oklch(0.62 0.171 46);"
         />
         <div
-          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ml-8 last:-mr-8"
+          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ms-8 last:-me-8"
           style="background-color: oklch(0.34 0.007 48);"
         />
       </div>
@@ -96,7 +96,7 @@ exports[`ThemeStoreItem > (Snapshot) renders installed state 1`] = `
               />
             </svg>
             <span
-              class="ml-2"
+              class="ms-2"
             >
               Installed
             </span>
@@ -189,19 +189,19 @@ exports[`ThemeStoreItem > (Snapshot) renders with all props 1`] = `
         class="absolute inset-0 flex"
       >
         <div
-          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ml-8 last:-mr-8"
+          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ms-8 last:-me-8"
           style="background-color: oklch(0.96 0.055 96);"
         />
         <div
-          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ml-8 last:-mr-8"
+          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ms-8 last:-me-8"
           style="background-color: oklch(0.28 0 263);"
         />
         <div
-          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ml-8 last:-mr-8"
+          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ms-8 last:-me-8"
           style="background-color: oklch(0.62 0.171 46);"
         />
         <div
-          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ml-8 last:-mr-8"
+          class="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ms-8 last:-me-8"
           style="background-color: oklch(0.34 0.007 48);"
         />
       </div>
@@ -277,7 +277,7 @@ exports[`ThemeStoreItem > (Snapshot) renders with all props 1`] = `
               />
             </svg>
             <span
-              class="ml-2"
+              class="ms-2"
             >
               Install
             </span>

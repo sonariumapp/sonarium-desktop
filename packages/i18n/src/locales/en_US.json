@@ -514,12 +514,6 @@
         "title": "Stream resolution retries",
         "description": "Number of times to retry resolving a stream URL before moving to the next candidate"
       },
-      "discoveryVariety": {
-        "title": "Discovery variety",
-        "description": "How far recommendations deviate from your current listening. Lower is closer.",
-        "startLabel": "Less crazy",
-        "endLabel": "More crazy"
-      },
       "streamVerification": {
         "title": "Stream verification",
         "description": "Nuclear plays the streams that you verified and shows the verification bar. When this setting is off, Nuclear ignores all verifications."
@@ -784,6 +778,24 @@
       "wordSynced": "Word synced",
       "lineSynced": "Line synced",
       "plain": "Plain"
+    },
+    "live": {
+      "openFull": "Click to open full synced lyrics",
+      "hideBar": "Hide live lyric bar"
+    },
+    "floating": {
+      "show": "Show Live Floating Lyrics",
+      "hide": "Hide Live Floating Lyrics",
+      "toggle": "Toggle live floating lyrics"
+    },
+    "tapLineToSeek": "Click any line to seek",
+    "fetchingSynced": "Fetching synced lyrics from LRCLIB...",
+    "noSyncedLyrics": "No synced lyrics found for this track",
+    "karaoke": {
+      "mode": "Karaoke Mode",
+      "on": "Karaoke ON",
+      "onToast": "🎤 Karaoke Vocal Remover ON",
+      "offToast": "🎤 Karaoke OFF"
     },
     "offsetValue": "{{offset, number(minimumFractionDigits: 1; maximumFractionDigits: 1; signDisplay: exceptZero)}} s"
   },

@@ -79,7 +79,7 @@ const PluginStoreItemBase: FC<PluginStoreItemProps> = ({
               {name}
             </span>
             <p className="text-muted-foreground min-w-0 text-sm font-normal break-words select-none">
-              <span className="mr-1 opacity-60">{by}</span>
+              <span className="me-1 opacity-60">{by}</span>
               <span data-testid="plugin-store-item-author">{author}</span>
             </p>
           </h3>
@@ -113,17 +113,17 @@ const PluginStoreItemBase: FC<PluginStoreItemProps> = ({
         {isInstalling ? (
           <Button disabled className="w-28">
             <Loader size="sm" />
-            <span className="ml-2">{installing}</span>
+            <span className="ms-2">{installing}</span>
           </Button>
         ) : isInstalled ? (
           <Button disabled className="w-28">
             <Check size={16} />
-            <span className="ml-2">{installed}</span>
+            <span className="ms-2">{installed}</span>
           </Button>
         ) : (
           <Button onClick={onInstall} className="w-28">
             <Download size={16} />
-            <span className="ml-2">{install}</span>
+            <span className="ms-2">{install}</span>
           </Button>
         )}
       </div>

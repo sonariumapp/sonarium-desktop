@@ -84,7 +84,7 @@ exports[`SyncedLyrics > (Snapshot) renders word synced lyrics 1`] = `
         class="block"
       >
         <span
-          class="before:bg-primary relative isolate before:absolute before:bottom-0 before:-left-px before:-z-10 before:h-2/5 before:w-(--fill-width)"
+          class="before:bg-primary relative isolate before:absolute before:-start-px before:bottom-0 before:-z-10 before:h-2/5 before:w-(--fill-width)"
           data-active="true"
           data-testid="lyrics-word"
           style="--fill-width: calc((100% + 1px) * 1);"
@@ -92,7 +92,7 @@ exports[`SyncedLyrics > (Snapshot) renders word synced lyrics 1`] = `
           Lorem 
         </span>
         <span
-          class="before:bg-primary relative isolate before:absolute before:bottom-0 before:-left-px before:-z-10 before:h-2/5 before:w-(--fill-width)"
+          class="before:bg-primary relative isolate before:absolute before:-start-px before:bottom-0 before:-z-10 before:h-2/5 before:w-(--fill-width)"
           data-active="true"
           data-testid="lyrics-word"
           style="--fill-width: calc((100% + 1px) * 0.5);"
@@ -100,7 +100,7 @@ exports[`SyncedLyrics > (Snapshot) renders word synced lyrics 1`] = `
           ipsum 
         </span>
         <span
-          class="before:bg-primary relative isolate before:absolute before:bottom-0 before:-left-px before:-z-10 before:h-2/5 before:w-(--fill-width)"
+          class="before:bg-primary relative isolate before:absolute before:-start-px before:bottom-0 before:-z-10 before:h-2/5 before:w-(--fill-width)"
           data-active="false"
           data-testid="lyrics-word"
           style="--fill-width: calc((100% + 1px) * 0);"

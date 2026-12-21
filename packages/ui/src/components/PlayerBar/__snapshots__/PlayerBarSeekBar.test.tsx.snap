@@ -14,7 +14,7 @@ exports[`PlayerBarSeekBar > (Snapshot) default render 1`] = `
         class="border-border surface-seekbar-track absolute inset-0 border-t-(length:--border-width)"
       >
         <div
-          class="absolute right-0 left-0 z-10 flex h-full flex-row items-center justify-between px-2 pt-0.5 text-xs leading-none"
+          class="absolute start-0 end-0 z-10 flex h-full flex-row items-center justify-between px-2 pt-0.5 text-xs leading-none"
         >
           <span
             class="tabular-nums"

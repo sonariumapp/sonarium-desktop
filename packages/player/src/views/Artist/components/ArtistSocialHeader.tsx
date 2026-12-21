@@ -109,7 +109,7 @@ export const ArtistSocialHeader: FC<ArtistSocialHeaderProps> = ({
         type="artist"
         source={{ provider: providerId, id: artistId }}
         data={{ name: stats.name, artwork: stats.artwork }}
-        className="bg-background border-border absolute top-4 right-4 z-10 rounded-md border-(length:--border-width)"
+        className="bg-background border-border absolute end-4 top-4 z-10 rounded-md border-(length:--border-width)"
         data-testid="artist-favorite-button"
       />
       <div className="flex items-center gap-5">

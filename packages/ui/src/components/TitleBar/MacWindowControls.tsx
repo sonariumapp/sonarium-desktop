@@ -10,7 +10,7 @@ export const MacWindowControls: FC<WindowControlsProps> = ({
 }) => (
   <div
     data-testid="mac-window-controls"
-    className="group flex items-center gap-1.5 pl-3"
+    className="group flex items-center gap-1.5 ps-3"
   >
     <button
       onClick={onClose}

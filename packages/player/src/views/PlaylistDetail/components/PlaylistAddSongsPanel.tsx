@@ -417,7 +417,7 @@ export const PlaylistAddSongsPanel: FC<PlaylistAddSongsPanelProps> = ({
           }}
         >
           <div className="relative min-w-0 flex-1">
-            <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+            <SearchIcon className="text-muted-foreground pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2" />
             <Input
               size="sm"
               tone="secondary"
@@ -425,13 +425,13 @@ export const PlaylistAddSongsPanel: FC<PlaylistAddSongsPanelProps> = ({
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t('addSongs.searchPlaceholder')}
               data-testid="playlist-add-songs-input"
-              className="pr-8 pl-8"
+              className="ps-8 pe-8"
             />
             {query.length > 0 && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer"
+                className="text-muted-foreground hover:text-foreground absolute end-2 top-1/2 -translate-y-1/2 cursor-pointer"
                 aria-label="Clear search"
               >
                 <XIcon size={14} />

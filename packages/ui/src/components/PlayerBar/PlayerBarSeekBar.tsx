@@ -47,7 +47,7 @@ export const PlayerBarSeekBar: FC<PlayerSeekBarProps> = ({
             },
           )}
         >
-          <div className="absolute right-0 left-0 z-10 flex h-full flex-row items-center justify-between px-2 pt-0.5 text-xs leading-none">
+          <div className="absolute start-0 end-0 z-10 flex h-full flex-row items-center justify-between px-2 pt-0.5 text-xs leading-none">
             <span className="tabular-nums">
               {formatTimeSeconds(elapsedSeconds)}
             </span>

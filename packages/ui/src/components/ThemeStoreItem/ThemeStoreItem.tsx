@@ -77,7 +77,7 @@ const ThemeStoreItemBase: FC<ThemeStoreItemProps> = ({
           {palette.map((color, index) => (
             <div
               key={index}
-              className="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ml-8 last:-mr-8"
+              className="-mx-4 flex-1 scale-y-110 -skew-x-12 first:-ms-8 last:-me-8"
               style={{ backgroundColor: color }}
             />
           ))}
@@ -118,12 +118,12 @@ const ThemeStoreItemBase: FC<ThemeStoreItemProps> = ({
             {isInstalling ? (
               <Button disabled className="w-full sm:w-28">
                 <Loader size="sm" />
-                <span className="ml-2">{installing}</span>
+                <span className="ms-2">{installing}</span>
               </Button>
             ) : isInstalled ? (
               <Button disabled className="w-full sm:w-28">
                 <Check size={16} />
-                <span className="ml-2">{installed}</span>
+                <span className="ms-2">{installed}</span>
               </Button>
             ) : (
               <Button
@@ -132,7 +132,7 @@ const ThemeStoreItemBase: FC<ThemeStoreItemProps> = ({
                 data-testid="theme-store-item-install"
               >
                 <Download size={16} />
-                <span className="ml-2">{install}</span>
+                <span className="ms-2">{install}</span>
               </Button>
             )}
           </div>

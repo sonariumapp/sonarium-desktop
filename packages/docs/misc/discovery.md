@@ -29,9 +29,3 @@ If you don't see the boombox button, you don't have a plugin installed that prov
 1. Open the Sources view from the sidebar
 2. Find the Discovery section, which lists all available discovery providers from your installed plugins
 3. Select the provider you want to use
-
-## Variety slider
-
-The variety slider controls how far recommendations stray from your current listening.
-
-To adjust it, go to **Preferences -> General -> Playback** and move the **Discovery variety** slider.

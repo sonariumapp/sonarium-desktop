@@ -441,12 +441,6 @@
         "title": "ストリーム解決の再試行回数",
         "description": "次の候補に移る前にストリームURLの解決を再試行する回数"
       },
-      "discoveryVariety": {
-        "title": "ディスカバリーの多様性",
-        "description": "おすすめが現在の再生傾向からどれだけ逸脱するか。低いほど近くなります。",
-        "startLabel": "控えめ",
-        "endLabel": "大胆"
-      },
       "streamVerification": {
         "title": "ストリームの検証",
         "description": "Nuclearは、検証済みのストリームを再生し、検証バーを表示します。この設定がオフの場合、Nuclearはすべての検証を無視します。"
@@ -646,6 +640,24 @@
       "wordSynced": "単語同期",
       "lineSynced": "行同期",
       "plain": "プレーン"
+    },
+    "live": {
+      "openFull": "クリックして同期歌詞をすべて開く",
+      "hideBar": "ライブ歌詞バーを非表示"
+    },
+    "floating": {
+      "show": "フローティングのライブ歌詞を表示",
+      "hide": "フローティングのライブ歌詞を非表示",
+      "toggle": "フローティングのライブ歌詞を切り替え"
+    },
+    "tapLineToSeek": "行をクリックして移動",
+    "fetchingSynced": "LRCLIB から同期歌詞を取得中...",
+    "noSyncedLyrics": "このトラックには同期歌詞が見つかりませんでした",
+    "karaoke": {
+      "mode": "カラオケモード",
+      "on": "カラオケ ON",
+      "onToast": "🎤 カラオケボーカル除去 ON",
+      "offToast": "🎤 カラオケ OFF"
     },
     "offsetValue": "{{offset, number(minimumFractionDigits: 1; maximumFractionDigits: 1; signDisplay: exceptZero)}} 秒"
   },

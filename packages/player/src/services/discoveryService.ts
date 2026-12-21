@@ -4,7 +4,7 @@ import type { Track } from '@nuclearplayer/model';
 import { useQueueStore } from '../stores/queue/queueStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { reportError } from '../utils/logging';
-import { discoveryHost } from './discoveryHost';
+import { DISCOVERY_VARIETY, discoveryHost } from './discoveryHost';
 import { eventBus } from './eventBus';
 import { providersHost } from './providersHost';
 
@@ -33,11 +33,6 @@ export const initDiscoveryService = () => {
       return;
     }
 
-    const variety =
-      (useSettingsStore
-        .getState()
-        .getValue('core.playback.discoveryVariety') as number) ?? 0.5;
-
     const contextTracks: Track[] = items
       .slice(-CONTEXT_SIZE)
       .map((item) => item.track);
@@ -45,7 +40,7 @@ export const initDiscoveryService = () => {
     try {
       const recommendations = await discoveryHost.getRecommendations(
         contextTracks,
-        { variety, limit: RECOMMENDATION_LIMIT },
+        { variety: DISCOVERY_VARIETY, limit: RECOMMENDATION_LIMIT },
       );
 
       if (recommendations.length > 0) {

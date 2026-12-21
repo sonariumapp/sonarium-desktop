@@ -441,12 +441,6 @@
         "title": "音频流解析重试次数",
         "description": "在尝试下一个候选音频流之前，重新解析音频流地址的次数"
       },
-      "discoveryVariety": {
-        "title": "发现多样性",
-        "description": "推荐内容与你当前收听内容的差异程度。数值越低，越接近当前收听内容。",
-        "startLabel": "更稳妥",
-        "endLabel": "更大胆"
-      },
       "streamVerification": {
         "title": "音频流验证",
         "description": "Nuclear 会播放你验证过的音频流，并显示验证条。关闭此设置后，Nuclear 将忽略所有验证。"
@@ -646,6 +640,24 @@
       "wordSynced": "逐字同步",
       "lineSynced": "逐行同步",
       "plain": "纯文本"
+    },
+    "live": {
+      "openFull": "点击打开完整同步歌词",
+      "hideBar": "隐藏实时歌词栏"
+    },
+    "floating": {
+      "show": "显示悬浮实时歌词",
+      "hide": "隐藏悬浮实时歌词",
+      "toggle": "切换悬浮实时歌词"
+    },
+    "tapLineToSeek": "点击任意歌词行即可跳转",
+    "fetchingSynced": "正在从 LRCLIB 获取同步歌词...",
+    "noSyncedLyrics": "未找到此曲目的同步歌词",
+    "karaoke": {
+      "mode": "卡拉OK模式",
+      "on": "卡拉OK已开启",
+      "onToast": "🎤 卡拉OK人声消除已开启",
+      "offToast": "🎤 卡拉OK已关闭"
     },
     "offsetValue": "{{offset, number(minimumFractionDigits: 1; maximumFractionDigits: 1; signDisplay: exceptZero)}} 秒"
   },

@@ -7,6 +7,8 @@ import type {
 
 import { providersHost } from './providersHost';
 
+export const DISCOVERY_VARIETY = 0.5;
+
 export const createDiscoveryHost = (): DiscoveryHost => ({
   async getRecommendations(
     context: Track[],

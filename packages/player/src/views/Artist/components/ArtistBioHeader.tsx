@@ -65,7 +65,7 @@ export const ArtistBioHeader: FC<ArtistBioHeaderProps> = ({
         type="artist"
         source={{ provider: providerId, id: artistId }}
         data={{ name: artist.name, artwork: artist.artwork }}
-        className="bg-background border-border absolute top-3 right-3 z-10 rounded-md border-(length:--border-width) md:top-4 md:right-4"
+        className="bg-background border-border absolute end-3 top-3 z-10 rounded-md border-(length:--border-width) md:end-4 md:top-4"
         data-testid="artist-favorite-button"
       />
       <div className="relative flex min-w-0 flex-col gap-4">
@@ -77,7 +77,7 @@ export const ArtistBioHeader: FC<ArtistBioHeaderProps> = ({
               alt={`${artist.name} avatar`}
             />
           )}
-          <div className="min-w-0 flex-1 pr-10 md:pr-0">
+          <div className="min-w-0 flex-1 pe-10 md:pe-0">
             <h1 className="font-heading text-3xl font-extrabold tracking-tight break-words md:text-5xl">
               {artist.name}
             </h1>
