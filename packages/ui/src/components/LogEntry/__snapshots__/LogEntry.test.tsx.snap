@@ -2,7 +2,7 @@
 
 exports[`LogEntry > (Snapshot) renders core log entry 1`] = `
 <div
-  class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-l-[3px] border-l-accent-cyan"
+  class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-s-[3px] border-s-accent-cyan"
 >
   <div
     class="flex items-center gap-2 md:contents"
@@ -42,7 +42,7 @@ exports[`LogEntry > (Snapshot) renders core log entry 1`] = `
     Application started
   </span>
   <div
-    class="absolute top-1 right-2 hidden group-hover:block"
+    class="absolute end-2 top-1 hidden group-hover:block"
     data-testid="log-action-panel"
   >
     <button
@@ -83,7 +83,7 @@ exports[`LogEntry > (Snapshot) renders core log entry 1`] = `
 
 exports[`LogEntry > (Snapshot) renders plugin log entry 1`] = `
 <div
-  class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-l-[3px] border-l-accent-cyan"
+  class="group border-border/50 relative grid grid-cols-[auto_auto_auto_auto_1fr] items-start gap-2 border-b px-2 py-2 font-mono text-sm max-md:flex max-md:flex-col max-md:gap-1 border-s-[3px] border-s-accent-cyan"
 >
   <div
     class="flex items-center gap-2 md:contents"
@@ -123,7 +123,7 @@ exports[`LogEntry > (Snapshot) renders plugin log entry 1`] = `
     Application started
   </span>
   <div
-    class="absolute top-1 right-2 hidden group-hover:block"
+    class="absolute end-2 top-1 hidden group-hover:block"
     data-testid="log-action-panel"
   >
     <button

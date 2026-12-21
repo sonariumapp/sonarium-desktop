@@ -343,6 +343,9 @@ describe('queue shuffle modes', () => {
     expect(ownItems).toHaveLength(4);
     expect(smartItems).toHaveLength(2);
     expect(getRecommendations).toHaveBeenCalledTimes(1);
+    expect(getRecommendations.mock.calls[0]?.[1]).toMatchObject({
+      variety: 0.5,
+    });
     expect(state.getCurrentItem()?.track.title).toBe('Own 2');
     expect(new Set(state.playOrder)).toEqual(
       new Set(state.items.map((item) => item.id)),

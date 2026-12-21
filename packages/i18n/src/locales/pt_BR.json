@@ -444,12 +444,6 @@
         "title": "Novas tentativas de resolução da transmissão",
         "description": "Número de vezes que o aplicativo tenta resolver o endereço da transmissão antes de passar para a próxima candidata"
       },
-      "discoveryVariety": {
-        "title": "Variedade da descoberta",
-        "description": "O quanto as recomendações se afastam do que você ouve agora. Quanto menor, mais próximo.",
-        "startLabel": "Menos ousadas",
-        "endLabel": "Mais ousadas"
-      },
       "streamVerification": {
         "title": "Verificação de transmissões",
         "description": "O Nuclear reproduz as transmissões que você verificou e mostra a barra de verificação. Quando esta opção está desativada, o Nuclear ignora todas as verificações."
@@ -649,6 +643,24 @@
       "wordSynced": "Sincronizada por palavra",
       "lineSynced": "Sincronizada por linha",
       "plain": "Texto simples"
+    },
+    "live": {
+      "openFull": "Clique para abrir a letra sincronizada completa",
+      "hideBar": "Ocultar a barra de letras ao vivo"
+    },
+    "floating": {
+      "show": "Mostrar letras ao vivo flutuantes",
+      "hide": "Ocultar letras ao vivo flutuantes",
+      "toggle": "Alternar letras ao vivo flutuantes"
+    },
+    "tapLineToSeek": "Clique em qualquer linha para avançar até ela",
+    "fetchingSynced": "Buscando letras sincronizadas do LRCLIB...",
+    "noSyncedLyrics": "Nenhuma letra sincronizada encontrada para esta faixa",
+    "karaoke": {
+      "mode": "Modo karaokê",
+      "on": "Karaokê ATIVADO",
+      "onToast": "🎤 Remoção de vocais do karaokê ATIVADA",
+      "offToast": "🎤 Karaokê DESATIVADO"
     },
     "offsetValue": "{{offset, number(minimumFractionDigits: 1; maximumFractionDigits: 1; signDisplay: exceptZero)}} s"
   },

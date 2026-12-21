@@ -35,7 +35,7 @@ export const HistoryPaginationFooter: FC<HistoryPaginationFooterProps> = ({
       data-testid="history-pagination"
       className="flex w-full flex-col gap-2 pb-6"
     >
-      <div className="flex justify-end pr-1">
+      <div className="flex justify-end pe-1">
         <div data-testid="history-page-size" className="w-24">
           <Select
             options={sizes.map((size) => ({

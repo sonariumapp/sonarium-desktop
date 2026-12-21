@@ -12,7 +12,7 @@ exports[`WordSyncedLyricsLine > (Snapshot) renders a line halfway through its se
       class="block"
     >
       <span
-        class="before:bg-primary relative isolate before:absolute before:bottom-0 before:-left-px before:-z-10 before:h-2/5 before:w-(--fill-width)"
+        class="before:bg-primary relative isolate before:absolute before:-start-px before:bottom-0 before:-z-10 before:h-2/5 before:w-(--fill-width)"
         data-active="true"
         data-testid="lyrics-word"
         style="--fill-width: calc((100% + 1px) * 1);"
@@ -20,7 +20,7 @@ exports[`WordSyncedLyricsLine > (Snapshot) renders a line halfway through its se
         Lorem 
       </span>
       <span
-        class="before:bg-primary relative isolate before:absolute before:bottom-0 before:-left-px before:-z-10 before:h-2/5 before:w-(--fill-width)"
+        class="before:bg-primary relative isolate before:absolute before:-start-px before:bottom-0 before:-z-10 before:h-2/5 before:w-(--fill-width)"
         data-active="true"
         data-testid="lyrics-word"
         style="--fill-width: calc((100% + 1px) * 0.5);"
@@ -28,7 +28,7 @@ exports[`WordSyncedLyricsLine > (Snapshot) renders a line halfway through its se
         ipsum 
       </span>
       <span
-        class="before:bg-primary relative isolate before:absolute before:bottom-0 before:-left-px before:-z-10 before:h-2/5 before:w-(--fill-width)"
+        class="before:bg-primary relative isolate before:absolute before:-start-px before:bottom-0 before:-z-10 before:h-2/5 before:w-(--fill-width)"
         data-active="false"
         data-testid="lyrics-word"
         style="--fill-width: calc((100% + 1px) * 0);"
@@ -90,7 +90,7 @@ exports[`WordSyncedLyricsLine > (Snapshot) renders ruby, background vocals, and 
       class="block"
     >
       <span
-        class="before:bg-primary relative isolate before:absolute before:bottom-0 before:-left-px before:-z-10 before:h-2/5 before:w-(--fill-width)"
+        class="before:bg-primary relative isolate before:absolute before:-start-px before:bottom-0 before:-z-10 before:h-2/5 before:w-(--fill-width)"
         data-active="true"
         data-testid="lyrics-word"
         style="--fill-width: calc((100% + 1px) * 1);"
@@ -112,7 +112,7 @@ exports[`WordSyncedLyricsLine > (Snapshot) renders ruby, background vocals, and 
         </ruby>
       </span>
       <span
-        class="before:bg-primary relative isolate before:absolute before:bottom-0 before:-left-px before:-z-10 before:h-2/5 before:w-(--fill-width)"
+        class="before:bg-primary relative isolate before:absolute before:-start-px before:bottom-0 before:-z-10 before:h-2/5 before:w-(--fill-width)"
         data-active="true"
         data-testid="lyrics-word"
         style="--fill-width: calc((100% + 1px) * 0.5);"
@@ -120,7 +120,7 @@ exports[`WordSyncedLyricsLine > (Snapshot) renders ruby, background vocals, and 
         に
       </span>
       <span
-        class="before:bg-primary relative isolate before:absolute before:bottom-0 before:-left-px before:-z-10 before:h-2/5 before:w-(--fill-width)"
+        class="before:bg-primary relative isolate before:absolute before:-start-px before:bottom-0 before:-z-10 before:h-2/5 before:w-(--fill-width)"
         data-active="false"
         data-testid="lyrics-word"
         style="--fill-width: calc((100% + 1px) * 0);"
@@ -142,7 +142,7 @@ exports[`WordSyncedLyricsLine > (Snapshot) renders ruby, background vocals, and 
         </ruby>
       </span>
       <span
-        class="before:bg-primary relative isolate before:absolute before:bottom-0 before:-left-px before:-z-10 before:h-2/5 before:w-(--fill-width)"
+        class="before:bg-primary relative isolate before:absolute before:-start-px before:bottom-0 before:-z-10 before:h-2/5 before:w-(--fill-width)"
         data-active="false"
         data-testid="lyrics-word"
         style="--fill-width: calc((100% + 1px) * 0);"

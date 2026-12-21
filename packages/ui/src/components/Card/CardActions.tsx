@@ -33,7 +33,7 @@ export const CardActions: FC<CardActionsProps> = ({
           initial={false}
           animate={isLoading ? 'loading' : 'idle'}
           className={cn(
-            'surface-background border-border divide-border absolute right-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-t-(length:--border-width) border-l-(length:--border-width) bg-clip-padding',
+            'surface-background border-border divide-border absolute end-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-s-(length:--border-width) border-t-(length:--border-width) bg-clip-padding',
             { 'pointer-events-auto': !isLoading },
           )}
         >

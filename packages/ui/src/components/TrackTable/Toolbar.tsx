@@ -49,7 +49,7 @@ export function Toolbar({
         </Tooltip>
       )}
       {features.filterable && (
-        <div className="ml-auto inline-flex w-full max-w-sm items-stretch">
+        <div className="ms-auto inline-flex w-full max-w-sm items-stretch">
           <Input
             size="sm"
             value={filterValue}

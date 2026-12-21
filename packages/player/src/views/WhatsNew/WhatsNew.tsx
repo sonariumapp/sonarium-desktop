@@ -26,7 +26,7 @@ export const WhatsNew = () => {
 
   return (
     <ViewShell title={t('title')}>
-      <div className="flex w-full flex-col pr-4 pl-2">
+      <div className="flex w-full flex-col ps-2 pe-4">
         {visibleEntries.map((entry, index) => (
           <TimelineEntry
             key={`${entry.date}-${entry.description.slice(0, 24)}-${index}`}

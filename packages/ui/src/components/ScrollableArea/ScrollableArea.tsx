@@ -223,8 +223,8 @@ const Scrollbar: FC<BarProps> = ({
       className={cn(
         'absolute flex bg-transparent select-none',
         vertical
-          ? 'top-0 right-0 bottom-0 w-3 flex-col items-center'
-          : 'right-0 bottom-0 left-0 h-3 flex-row items-center',
+          ? 'end-0 top-0 bottom-0 w-3 flex-col items-center'
+          : 'start-0 end-0 bottom-0 h-3 flex-row items-center',
       )}
       onClick={onTrackClick}
     >
@@ -310,7 +310,7 @@ export const ScrollableArea: FC<ScrollableAreaProps> = ({
         isScrolling={isScrolling}
       />
       {needsCorner && (
-        <div className="absolute right-0 bottom-0 h-3 w-3 bg-transparent" />
+        <div className="absolute end-0 bottom-0 h-3 w-3 bg-transparent" />
       )}
     </div>
   );

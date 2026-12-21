@@ -25,7 +25,7 @@
 }
 
 .react-activity-calendar__scroll-container {
-  padding-right: 2em;
+  padding-inline-end: 2em;
 }
 
 .react-activity-calendar rect {

@@ -444,12 +444,6 @@
         "title": "Reintentos de resolución del flujo",
         "description": "Número de veces que se vuelve a intentar resolver la URL de un flujo antes de pasar al siguiente candidato"
       },
-      "discoveryVariety": {
-        "title": "Variedad del descubrimiento",
-        "description": "Cuánto se alejan las recomendaciones de lo que estás escuchando. Cuanto más bajo, más parecidas.",
-        "startLabel": "Menos arriesgado",
-        "endLabel": "Más arriesgado"
-      },
       "streamVerification": {
         "title": "Verificación de flujos",
         "description": "Nuclear reproduce los flujos que has verificado y muestra la barra de verificación. Cuando este ajuste está desactivado, Nuclear ignora todas las verificaciones."
@@ -649,6 +643,24 @@
       "wordSynced": "Sincronizada por palabra",
       "lineSynced": "Sincronizada por línea",
       "plain": "Sin sincronizar"
+    },
+    "live": {
+      "openFull": "Haz clic para abrir la letra sincronizada completa",
+      "hideBar": "Ocultar la barra de letra en vivo"
+    },
+    "floating": {
+      "show": "Mostrar letra en vivo flotante",
+      "hide": "Ocultar letra en vivo flotante",
+      "toggle": "Activar o desactivar letra en vivo flotante"
+    },
+    "tapLineToSeek": "Haz clic en cualquier línea para saltar a ella",
+    "fetchingSynced": "Cargando letras sincronizadas desde LRCLIB...",
+    "noSyncedLyrics": "No se encontraron letras sincronizadas para esta canción",
+    "karaoke": {
+      "mode": "Modo karaoke",
+      "on": "Karaoke ACTIVADO",
+      "onToast": "🎤 Eliminación de voz para karaoke ACTIVADA",
+      "offToast": "🎤 Karaoke DESACTIVADO"
     },
     "offsetValue": "{{offset, number(minimumFractionDigits: 1; maximumFractionDigits: 1; signDisplay: exceptZero)}} s"
   },

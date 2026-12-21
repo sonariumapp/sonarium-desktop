@@ -135,7 +135,7 @@ export const ConnectedTopBar: FC = () => {
         >
           <ListMusic size={16} />
           {queueCount > 0 && (
-            <span className="bg-primary text-primary-foreground border-border absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border px-0.5 text-[9px] font-bold">
+            <span className="bg-primary text-primary-foreground border-border absolute end-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border px-0.5 text-[9px] font-bold">
               {queueCount}
             </span>
           )}

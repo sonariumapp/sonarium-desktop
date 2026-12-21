@@ -39,7 +39,7 @@ export const QueueItemExpanded: FC<QueueItemProps> = ({
       role={onSelect ? 'button' : undefined}
     >
       {status === 'error' && (
-        <div className="surface-accent-red absolute top-0 right-0 bottom-0 left-0 w-2 border-0" />
+        <div className="surface-accent-red absolute start-0 end-0 top-0 bottom-0 w-2 border-0" />
       )}
       <div
         data-testid="queue-item-thumbnail"
@@ -90,7 +90,7 @@ export const QueueItemExpanded: FC<QueueItemProps> = ({
         {duration && (
           <div
             data-testid="queue-item-duration"
-            className={cn('mr-4 text-sm tabular-nums', classes?.duration)}
+            className={cn('me-4 text-sm tabular-nums', classes?.duration)}
           >
             {duration}
           </div>
@@ -112,7 +112,7 @@ export const QueueItemExpanded: FC<QueueItemProps> = ({
               // Always visible on touch: hover-only reveal leaves an invisible
               // dead-looking control on phones (R-26) and icon-sm grows to the
               // 44px tap minimum there (R-03).
-              'absolute right-4 opacity-0 group-hover:opacity-100 max-md:opacity-100',
+              'absolute end-4 opacity-0 group-hover:opacity-100 max-md:opacity-100',
               classes?.removeButton,
             )}
           >

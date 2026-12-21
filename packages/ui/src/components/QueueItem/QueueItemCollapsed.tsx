@@ -21,7 +21,7 @@ export const QueueItemCollapsed: FC<QueueItemProps> = ({
     <div className="relative" data-testid="queue-item">
       <div
         className={cn(
-          'pointer-events-none absolute -top-0.5 -left-0.5 h-10 w-10 rounded-md transition-all',
+          'pointer-events-none absolute -start-0.5 -top-0.5 h-10 w-10 rounded-md transition-all',
           isCurrent && 'surface-primary',
           status === 'error' && 'surface-accent-red',
         )}

@@ -10,7 +10,7 @@ import { SelectOptions } from './SelectOptions';
 import { SelectRoot } from './SelectRoot';
 
 export const selectVariants = cva(
-  'border-border focus-visible:ring-ring focus-visible:ring-offset-muted relative flex w-full items-center justify-between rounded-md border-(length:--border-width) px-3 pr-8 text-left transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+  'border-border focus-visible:ring-ring focus-visible:ring-offset-muted relative flex w-full items-center justify-between rounded-md border-(length:--border-width) px-3 pe-8 text-left transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       variant: {
@@ -19,7 +19,7 @@ export const selectVariants = cva(
       },
       size: {
         default: 'px-3 py-2 text-sm',
-        sm: 'h-8 pr-2 pl-1 text-sm font-bold',
+        sm: 'h-8 ps-1 pe-2 text-sm font-bold',
       },
       state: {
         normal: '',

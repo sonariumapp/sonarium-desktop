@@ -55,7 +55,7 @@ export const AlbumHeader: FC<AlbumHeaderProps> = ({ providerId, albumId }) => {
         type="album"
         source={{ provider: providerId, id: albumId }}
         data={{ title: album.title, artwork: album.artwork }}
-        className="bg-background border-border absolute top-3 right-3 z-10 rounded-md border-(length:--border-width) md:top-4 md:right-4"
+        className="bg-background border-border absolute end-3 top-3 z-10 rounded-md border-(length:--border-width) md:end-4 md:top-4"
         data-testid="album-favorite-button"
       />
       {cover && (
@@ -67,7 +67,7 @@ export const AlbumHeader: FC<AlbumHeaderProps> = ({ providerId, albumId }) => {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <div className="flex flex-col gap-2 pr-10 md:pr-0">
+        <div className="flex flex-col gap-2 pe-10 md:pe-0">
           <h1 className="font-heading text-3xl font-extrabold tracking-tight break-words md:text-5xl">
             {cleanTitle(album.title)}
           </h1>

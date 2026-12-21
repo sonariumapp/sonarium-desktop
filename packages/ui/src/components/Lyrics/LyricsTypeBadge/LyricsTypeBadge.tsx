@@ -17,7 +17,7 @@ const lyricsTypeBadgeVariants = cva(
   {
     variants: {
       variant: {
-        expanded: 'h-6 gap-1 rounded-full pr-2 pl-1.5 text-xs',
+        expanded: 'h-6 gap-1 rounded-full ps-1.5 pe-2 text-xs',
         icon: 'size-5.5 rounded-md',
       },
       type: {

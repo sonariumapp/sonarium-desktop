@@ -124,7 +124,7 @@ export const NuclearJamControls: FC<NuclearJamControlsProps> = ({
           )}
           onClick={handleClick}
         >
-          <div className="absolute right-0 left-0 z-10 flex h-full items-center justify-between px-2 text-xs">
+          <div className="absolute start-0 end-0 z-10 flex h-full items-center justify-between px-2 text-xs">
             <span className="tabular-nums">
               {formatTimeSeconds(elapsedSeconds)}
             </span>

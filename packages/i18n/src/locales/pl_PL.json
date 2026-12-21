@@ -447,12 +447,6 @@
         "title": "Ponowne próby rozpoznania strumienia",
         "description": "Ile razy ponowić rozpoznanie adresu strumienia, zanim przejdzie się do następnego kandydata"
       },
-      "discoveryVariety": {
-        "title": "Różnorodność odkrywania",
-        "description": "Jak bardzo rekomendacje odbiegają od tego, czego słuchasz. Niższa wartość oznacza bliższe dopasowanie.",
-        "startLabel": "Mniej szalone",
-        "endLabel": "Bardziej szalone"
-      },
       "streamVerification": {
         "title": "Weryfikacja strumieni",
         "description": "Nuclear odtwarza strumienie zweryfikowane przez ciebie i pokazuje pasek weryfikacji. Gdy to ustawienie jest wyłączone, Nuclear ignoruje wszystkie weryfikacje."
@@ -652,6 +646,24 @@
       "wordSynced": "Synchronizowane po słowach",
       "lineSynced": "Synchronizowane po wierszach",
       "plain": "Zwykły tekst"
+    },
+    "live": {
+      "openFull": "Kliknij, aby otworzyć pełny synchronizowany tekst",
+      "hideBar": "Ukryj pasek tekstu na żywo"
+    },
+    "floating": {
+      "show": "Pokaż pływający tekst na żywo",
+      "hide": "Ukryj pływający tekst na żywo",
+      "toggle": "Przełącz pływający tekst na żywo"
+    },
+    "tapLineToSeek": "Kliknij dowolny wiersz, aby przewinąć do niego",
+    "fetchingSynced": "Pobieranie synchronizowanego tekstu z LRCLIB...",
+    "noSyncedLyrics": "Nie znaleziono synchronizowanego tekstu dla tego utworu",
+    "karaoke": {
+      "mode": "Tryb karaoke",
+      "on": "Karaoke WŁ.",
+      "onToast": "🎤 Usuwanie wokalu karaoke WŁ.",
+      "offToast": "🎤 Karaoke WYŁ."
     },
     "offsetValue": "{{offset, number(minimumFractionDigits: 1; maximumFractionDigits: 1; signDisplay: exceptZero)}} s"
   },

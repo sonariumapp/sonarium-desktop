@@ -35,14 +35,14 @@ exports[`Input > (Snapshot) renders with endAddon 1`] = `
     class="border-border has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-muted inline-flex w-full items-stretch overflow-hidden rounded-md border-(length:--border-width) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2"
   >
     <input
-      class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-10 rounded-l border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+      class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:outline-none surface-input placeholder:text-input-foreground/60 h-10 rounded-s border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
       data-headlessui-state=""
       id="input-with-addon"
       placeholder="Filter..."
       type="text"
     />
     <div
-      class="surface-primary border-border flex items-center gap-2 border-l-(length:--border-width) px-3 text-sm"
+      class="surface-primary border-border flex items-center gap-2 border-s-(length:--border-width) px-3 text-sm"
     >
       <button
         type="button"

@@ -122,6 +122,27 @@ describe('Discovery', () => {
       expect(useQueueStore.getState().items).toHaveLength(3);
     });
 
+    it('passes the fixed variety to the discovery provider regardless of stored settings', async () => {
+      useSettingsStore.setState({
+        values: {
+          'core.playback.discovery': true,
+          'core.playback.discoveryVariety': 0.1,
+        },
+      });
+
+      await SoundWrapper.mount();
+      await SoundWrapper.initAndPlay(2);
+      SoundWrapper.fireCanPlay();
+
+      await waitFor(() => {
+        expect(getRecommendations).toHaveBeenCalled();
+      });
+      expect(getRecommendations).toHaveBeenCalledWith(expect.any(Array), {
+        variety: 0.5,
+        limit: 5,
+      });
+    });
+
     it('adds recommended tracks when the last item of the play order starts with shuffle on', async () => {
       SoundWrapper.initQueue();
       await SoundWrapper.mount();

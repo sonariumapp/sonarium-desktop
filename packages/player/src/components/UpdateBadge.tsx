@@ -22,7 +22,7 @@ export const UpdateBadge: FC = () => {
         variant="pill"
         color="green"
         animated
-        className="ml-2 cursor-pointer"
+        className="ms-2 cursor-pointer"
         onClick={restartToUpdate}
       >
         {t('clickToRestart')}
@@ -36,7 +36,7 @@ export const UpdateBadge: FC = () => {
         data-testid="update-badge"
         variant="pill"
         color="green"
-        className="ml-2"
+        className="ms-2"
       >
         {t('downloading', { progress: downloadProgress })}
       </Badge>
@@ -53,7 +53,7 @@ export const UpdateBadge: FC = () => {
           variant="pill"
           color="green"
           animated
-          className="ml-2"
+          className="ms-2"
         >
           {t('updateAvailable')}
         </Badge>
@@ -65,7 +65,7 @@ export const UpdateBadge: FC = () => {
         data-testid="update-badge"
         variant="pill"
         color="green"
-        className="ml-2 cursor-pointer"
+        className="ms-2 cursor-pointer"
         onClick={downloadUpdate}
       >
         {t('clickToUpdate')}

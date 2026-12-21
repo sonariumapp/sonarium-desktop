@@ -45,7 +45,7 @@ export const SettingsPanel: FC<SettingsPanelProps> = ({
   >
     <div
       data-testid="settings-panel-header"
-      className="border-border flex h-14 shrink-0 items-center border-b-(length:--border-width) px-4 pr-16 md:hidden"
+      className="border-border flex h-14 shrink-0 items-center border-b-(length:--border-width) px-4 pe-16 md:hidden"
     >
       <span className="font-heading text-foreground truncate text-base font-extrabold tracking-tight uppercase">
         {headerLabel(sections)}

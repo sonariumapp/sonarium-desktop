@@ -82,7 +82,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
               class="flex items-center"
             >
               <span
-                class="ml-0.5"
+                class="ms-0.5"
               >
                 <svg
                   class="h-6 w-6"
@@ -173,7 +173,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
         >
           <svg
             aria-hidden="true"
-            class="lucide lucide-search text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+            class="lucide lucide-search text-muted-foreground pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2"
             fill="none"
             height="24"
             stroke="currentColor"
@@ -209,7 +209,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
             />
           </div>
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 absolute top-1/2 right-1 size-6 -translate-y-1/2 justify-center p-0 after:absolute after:-inset-2.5 after:content-['']"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 absolute end-1 top-1/2 size-6 -translate-y-1/2 justify-center p-0 after:absolute after:-inset-2.5 after:content-['']"
             data-headlessui-state=""
             data-testid="search-box-clear"
             type="button"
@@ -332,7 +332,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
     >
       <div
         animate="[object Object]"
-        class="border-border relative flex flex-col overflow-hidden surface-sidebar-left border-r-(length:--border-width) col-start-1 row-start-1 p-2"
+        class="border-border relative flex flex-col overflow-hidden surface-sidebar-left border-e-(length:--border-width) col-start-1 row-start-1 p-2"
         data-testid="sidebar-left"
         transition="[object Object]"
       >
@@ -340,7 +340,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
           class="mb-4 flex flex-row items-center justify-end px-2 pt-2"
         >
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 right-1"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 end-1"
             data-headlessui-state=""
             data-testid="sidebar-toggle-left"
             type="button"
@@ -853,7 +853,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
           </div>
         </div>
         <div
-          class="absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors right-0"
+          class="absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors end-0"
         />
       </div>
       <main
@@ -894,7 +894,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
                   </div>
                   <button
                     aria-label="Add to favorites"
-                    class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11 bg-background border-border absolute top-3 right-3 z-10 rounded-md border-(length:--border-width) md:top-4 md:right-4"
+                    class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11 bg-background border-border absolute end-3 top-3 z-10 rounded-md border-(length:--border-width) md:end-4 md:top-4"
                     data-headlessui-state=""
                     data-testid="artist-favorite-button"
                     type="button"
@@ -929,7 +929,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
                         src="https://img/avatar.jpg"
                       />
                       <div
-                        class="min-w-0 flex-1 pr-10 md:pr-0"
+                        class="min-w-0 flex-1 pe-10 md:pe-0"
                       >
                         <h1
                           class="font-heading text-3xl font-extrabold tracking-tight break-words md:text-5xl"
@@ -1367,7 +1367,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
                   </div>
                 </div>
                 <div
-                  class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4 pr-2 pb-4 mx-4"
+                  class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4 pe-2 pb-4 mx-4"
                   role="grid"
                 >
                   <div
@@ -1464,7 +1464,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
                         >
                           <div
                             animate="idle"
-                            class="surface-background border-border absolute right-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-t-(length:--border-width) border-l-(length:--border-width) bg-clip-padding pointer-events-auto"
+                            class="surface-background border-border absolute end-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-s-(length:--border-width) border-t-(length:--border-width) bg-clip-padding pointer-events-auto"
                           >
                             <div>
                               <div
@@ -1557,7 +1557,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
       </main>
       <div
         animate="[object Object]"
-        class="border-border relative flex flex-col overflow-hidden surface-sidebar-right border-l-(length:--border-width) col-start-3 row-start-1"
+        class="border-border relative flex flex-col overflow-hidden surface-sidebar-right border-s-(length:--border-width) col-start-3 row-start-1"
         data-testid="sidebar-right"
         transition="[object Object]"
       >
@@ -1565,7 +1565,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
           class="mb-4 flex flex-row items-center justify-start px-2 pt-2"
         >
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 left-1"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 start-1"
             data-headlessui-state=""
             data-testid="sidebar-toggle-right"
             type="button"
@@ -1648,7 +1648,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
           </div>
         </div>
         <div
-          class="absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors left-0"
+          class="absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors start-0"
         />
       </div>
     </div>
@@ -1664,7 +1664,7 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
           class="border-border surface-seekbar-track absolute inset-0 border-t-(length:--border-width)"
         >
           <div
-            class="absolute right-0 left-0 z-10 flex h-full flex-row items-center justify-between px-2 pt-0.5 text-xs leading-none"
+            class="absolute start-0 end-0 z-10 flex h-full flex-row items-center justify-between px-2 pt-0.5 text-xs leading-none"
           >
             <span
               class="tabular-nums"
@@ -2100,12 +2100,12 @@ exports[`Artist view > with bio provider > (Snapshot) renders the artist view 1`
                         class="border-border surface-input relative h-3 w-full rounded-md border-(length:--border-width)"
                       >
                         <div
-                          class="bg-primary absolute top-0 left-0 h-full rounded-l"
+                          class="bg-primary absolute start-0 top-0 h-full rounded-s"
                           style="width: 100%;"
                         />
                         <div
-                          class="border-border bg-input absolute top-1/2 -ml-2 h-5 w-5 -translate-y-1/2 rounded-full border-(length:--border-width)"
-                          style="left: 100%;"
+                          class="border-border bg-input absolute top-1/2 -ms-2 h-5 w-5 -translate-y-1/2 rounded-full border-(length:--border-width)"
+                          style="inset-inline-start: 100%;"
                         />
                       </div>
                     </div>
@@ -2254,7 +2254,7 @@ exports[`Artist view > with social stats provider > (Snapshot) renders the artis
               class="flex items-center"
             >
               <span
-                class="ml-0.5"
+                class="ms-0.5"
               >
                 <svg
                   class="h-6 w-6"
@@ -2345,7 +2345,7 @@ exports[`Artist view > with social stats provider > (Snapshot) renders the artis
         >
           <svg
             aria-hidden="true"
-            class="lucide lucide-search text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+            class="lucide lucide-search text-muted-foreground pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2"
             fill="none"
             height="24"
             stroke="currentColor"
@@ -2381,7 +2381,7 @@ exports[`Artist view > with social stats provider > (Snapshot) renders the artis
             />
           </div>
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 absolute top-1/2 right-1 size-6 -translate-y-1/2 justify-center p-0 after:absolute after:-inset-2.5 after:content-['']"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 absolute end-1 top-1/2 size-6 -translate-y-1/2 justify-center p-0 after:absolute after:-inset-2.5 after:content-['']"
             data-headlessui-state=""
             data-testid="search-box-clear"
             type="button"
@@ -2510,7 +2510,7 @@ exports[`Artist view > with social stats provider > (Snapshot) renders the artis
     >
       <div
         animate="[object Object]"
-        class="border-border relative flex flex-col overflow-hidden surface-sidebar-left border-r-(length:--border-width) col-start-1 row-start-1 p-2"
+        class="border-border relative flex flex-col overflow-hidden surface-sidebar-left border-e-(length:--border-width) col-start-1 row-start-1 p-2"
         data-testid="sidebar-left"
         transition="[object Object]"
       >
@@ -2518,7 +2518,7 @@ exports[`Artist view > with social stats provider > (Snapshot) renders the artis
           class="mb-4 flex flex-row items-center justify-end px-2 pt-2"
         >
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 right-1"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 end-1"
             data-headlessui-state=""
             data-testid="sidebar-toggle-left"
             type="button"
@@ -3031,7 +3031,7 @@ exports[`Artist view > with social stats provider > (Snapshot) renders the artis
           </div>
         </div>
         <div
-          class="absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors right-0"
+          class="absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors end-0"
         />
       </div>
       <main
@@ -3061,7 +3061,7 @@ exports[`Artist view > with social stats provider > (Snapshot) renders the artis
                 >
                   <button
                     aria-label="Add to favorites"
-                    class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11 bg-background border-border absolute top-4 right-4 z-10 rounded-md border-(length:--border-width)"
+                    class="inline-flex cursor-pointer items-center whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 size-10 justify-center max-md:size-11 bg-background border-border absolute end-4 top-4 z-10 rounded-md border-(length:--border-width)"
                     data-headlessui-state=""
                     data-testid="artist-favorite-button"
                     type="button"
@@ -3796,7 +3796,7 @@ exports[`Artist view > with social stats provider > (Snapshot) renders the artis
       </main>
       <div
         animate="[object Object]"
-        class="border-border relative flex flex-col overflow-hidden surface-sidebar-right border-l-(length:--border-width) col-start-3 row-start-1"
+        class="border-border relative flex flex-col overflow-hidden surface-sidebar-right border-s-(length:--border-width) col-start-3 row-start-1"
         data-testid="sidebar-right"
         transition="[object Object]"
       >
@@ -3804,7 +3804,7 @@ exports[`Artist view > with social stats provider > (Snapshot) renders the artis
           class="mb-4 flex flex-row items-center justify-start px-2 pt-2"
         >
           <button
-            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 left-1"
+            class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow border-(length:--border-width) hover:translate-x-shadow-x hover:translate-y-shadow-y hover:shadow-none active:translate-x-shadow-x active:translate-y-shadow-y active:shadow-none size-10 justify-center max-md:size-11 top-2 px-2 start-1"
             data-headlessui-state=""
             data-testid="sidebar-toggle-right"
             type="button"
@@ -3887,7 +3887,7 @@ exports[`Artist view > with social stats provider > (Snapshot) renders the artis
           </div>
         </div>
         <div
-          class="absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors left-0"
+          class="absolute top-0 bottom-0 w-1 cursor-col-resize transition-colors start-0"
         />
       </div>
     </div>
@@ -3903,7 +3903,7 @@ exports[`Artist view > with social stats provider > (Snapshot) renders the artis
           class="border-border surface-seekbar-track absolute inset-0 border-t-(length:--border-width)"
         >
           <div
-            class="absolute right-0 left-0 z-10 flex h-full flex-row items-center justify-between px-2 pt-0.5 text-xs leading-none"
+            class="absolute start-0 end-0 z-10 flex h-full flex-row items-center justify-between px-2 pt-0.5 text-xs leading-none"
           >
             <span
               class="tabular-nums"
@@ -4350,12 +4350,12 @@ exports[`Artist view > with social stats provider > (Snapshot) renders the artis
                         class="border-border surface-input relative h-3 w-full rounded-md border-(length:--border-width)"
                       >
                         <div
-                          class="bg-primary absolute top-0 left-0 h-full rounded-l"
+                          class="bg-primary absolute start-0 top-0 h-full rounded-s"
                           style="width: 100%;"
                         />
                         <div
-                          class="border-border bg-input absolute top-1/2 -ml-2 h-5 w-5 -translate-y-1/2 rounded-full border-(length:--border-width)"
-                          style="left: 100%;"
+                          class="border-border bg-input absolute top-1/2 -ms-2 h-5 w-5 -translate-y-1/2 rounded-full border-(length:--border-width)"
+                          style="inset-inline-start: 100%;"
                         />
                       </div>
                     </div>

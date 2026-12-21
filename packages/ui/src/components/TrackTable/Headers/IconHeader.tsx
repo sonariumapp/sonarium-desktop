@@ -36,8 +36,8 @@ export function IconHeader<T extends Track>({
     >
       <span className="flex w-full items-center justify-center">
         <Icon className="h-4 w-4" />
-        {isSorted === 'desc' && <SortDesc className="ml-1 h-4 w-4" />}
-        {isSorted === 'asc' && <SortAsc className="ml-1 h-4 w-4" />}
+        {isSorted === 'desc' && <SortDesc className="ms-1 h-4 w-4" />}
+        {isSorted === 'asc' && <SortAsc className="ms-1 h-4 w-4" />}
       </span>
     </th>
   );

@@ -27,6 +27,7 @@ import {
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { useTranslation } from '@nuclearplayer/i18n';
 import { pickArtwork, type RepeatMode } from '@nuclearplayer/model';
 import { MarqueeText } from '@nuclearplayer/ui';
 
@@ -65,6 +66,7 @@ const formatSeconds = (sec: number): string => {
 };
 
 export const DesktopNowPlayingOverlay: FC = () => {
+  const { t: tLyrics } = useTranslation('lyrics');
   const currentItem = useCurrentQueueItem();
   const { items: queueItems, currentIndex } = useQueue();
   const goToNext = useQueueStore((s) => s.goToNext);
@@ -422,7 +424,7 @@ export const DesktopNowPlayingOverlay: FC = () => {
                     <button
                       type="button"
                       onClick={() => setVinylMode((v) => !v)}
-                      className={`absolute -right-2 -bottom-2 flex size-9 items-center justify-center rounded-full border border-white/20 shadow-lg backdrop-blur-md transition ${
+                      className={`absolute -end-2 -bottom-2 flex size-9 items-center justify-center rounded-full border border-white/20 shadow-lg backdrop-blur-md transition ${
                         vinylMode
                           ? 'bg-primary text-primary-foreground'
                           : 'bg-black/55 text-white'
@@ -781,7 +783,7 @@ export const DesktopNowPlayingOverlay: FC = () => {
               <div className="flex-1 overflow-y-auto py-3">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <span className="text-xs opacity-65">
-                    Click any line to seek
+                    {tLyrics('tapLineToSeek')}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -791,8 +793,8 @@ export const DesktopNowPlayingOverlay: FC = () => {
                         setKaraokeEnabled(nextEnabled);
                         toast.info(
                           nextEnabled
-                            ? '🎤 Karaoke Vocal Remover ON'
-                            : '🎤 Karaoke OFF',
+                            ? tLyrics('karaoke.onToast')
+                            : tLyrics('karaoke.offToast'),
                         );
                       }}
                       className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
@@ -803,7 +805,9 @@ export const DesktopNowPlayingOverlay: FC = () => {
                     >
                       <MicVocal size={13} />
                       <span>
-                        {karaokeEnabled ? 'Karaoke ON' : 'Karaoke Mode'}
+                        {karaokeEnabled
+                          ? tLyrics('karaoke.on')
+                          : tLyrics('karaoke.mode')}
                       </span>
                     </button>
                   </div>
@@ -811,9 +815,7 @@ export const DesktopNowPlayingOverlay: FC = () => {
                 {lyricsLoading ? (
                   <div className="flex h-full flex-col items-center justify-center gap-2 opacity-75">
                     <Loader2 size={28} className="animate-spin" />
-                    <span className="text-sm">
-                      Fetching synced lyrics from LRCLIB...
-                    </span>
+                    <span className="text-sm">{tLyrics('fetchingSynced')}</span>
                   </div>
                 ) : syncedLyrics.length > 0 ? (
                   <div className="space-y-2.5 py-4">
@@ -834,7 +836,7 @@ export const DesktopNowPlayingOverlay: FC = () => {
                               : 'text-sm opacity-60 hover:opacity-90'
                           }`}
                         >
-                          <span className="mr-2 font-mono text-[10px] opacity-60">
+                          <span className="me-2 font-mono text-[10px] opacity-60">
                             {formatSeconds(line.timeSec)}
                           </span>
                           <span>{line.text}</span>
@@ -851,7 +853,7 @@ export const DesktopNowPlayingOverlay: FC = () => {
                                   lyricLine: line.text,
                                 });
                               }}
-                              className="ml-2 inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 align-middle text-[10px] font-bold"
+                              className="ms-2 inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 align-middle text-[10px] font-bold"
                             >
                               <Share2 size={10} /> Card
                             </span>
@@ -868,7 +870,7 @@ export const DesktopNowPlayingOverlay: FC = () => {
                   <div className="flex h-full flex-col items-center justify-center text-center opacity-70">
                     <MicVocal size={42} className="mb-2 opacity-50" />
                     <p className="text-sm font-bold">
-                      No synced lyrics found for this track
+                      {tLyrics('noSyncedLyrics')}
                     </p>
                   </div>
                 )}
@@ -944,7 +946,7 @@ export const DesktopNowPlayingOverlay: FC = () => {
                             {item.track.artists?.map((a) => a.name).join(', ')}
                           </div>
                         </div>
-                        <div className="ml-2 flex items-center gap-1 text-[10px]">
+                        <div className="ms-2 flex items-center gap-1 text-[10px]">
                           {isDl && (
                             <span className="rounded bg-emerald-500/30 px-1.5 py-0.5 text-emerald-300">
                               ✓ Offline
@@ -978,7 +980,7 @@ export const DesktopNowPlayingOverlay: FC = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="border-border flex items-center justify-between border-b px-4 py-3">
-              <div className="min-w-0 flex-1 pr-2">
+              <div className="min-w-0 flex-1 pe-2">
                 <div className="flex items-center gap-1.5 text-sm font-extrabold">
                   <ArrowLeftRight size={15} /> Switch Audio Stream
                 </div>

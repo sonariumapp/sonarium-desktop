@@ -46,7 +46,7 @@ export const PlaylistSortSelect: FC<PlaylistSortSelectProps> = ({
         onClick={onToggleSortDirection}
         disabled={sortBy === 'custom'}
         data-testid="sort-direction-button"
-        className="border-border justify-center rounded-none border-0 border-l-(length:--border-width) px-3"
+        className="border-border justify-center rounded-none border-0 border-s-(length:--border-width) px-3"
       >
         {sortDirection === 'asc' && (
           <ArrowUpNarrowWide size={16} absoluteStrokeWidth />

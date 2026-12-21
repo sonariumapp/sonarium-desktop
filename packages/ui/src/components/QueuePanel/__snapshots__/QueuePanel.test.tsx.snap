@@ -92,7 +92,7 @@ exports[`QueuePanel > (Snapshot) renders collapsed state 1`] = `
                     data-testid="queue-item"
                   >
                     <div
-                      class="pointer-events-none absolute -top-0.5 -left-0.5 h-10 w-10 rounded-md transition-all surface-primary"
+                      class="pointer-events-none absolute -start-0.5 -top-0.5 h-10 w-10 rounded-md transition-all surface-primary"
                     />
                     <div
                       class="border-border rounded-md border-(length:--border-width) shadow-none group relative flex items-center gap-2 overflow-hidden ring-offset-white transition-all surface-primary h-9 w-9 justify-center p-0"
@@ -138,7 +138,7 @@ exports[`QueuePanel > (Snapshot) renders collapsed state 1`] = `
                     data-testid="queue-item"
                   >
                     <div
-                      class="pointer-events-none absolute -top-0.5 -left-0.5 h-10 w-10 rounded-md transition-all"
+                      class="pointer-events-none absolute -start-0.5 -top-0.5 h-10 w-10 rounded-md transition-all"
                     />
                     <div
                       class="border-border rounded-md border-(length:--border-width) surface-muted shadow-none group relative flex items-center gap-2 overflow-hidden ring-offset-white transition-all h-9 w-9 justify-center p-0"
@@ -184,7 +184,7 @@ exports[`QueuePanel > (Snapshot) renders collapsed state 1`] = `
                     data-testid="queue-item"
                   >
                     <div
-                      class="pointer-events-none absolute -top-0.5 -left-0.5 h-10 w-10 rounded-md transition-all"
+                      class="pointer-events-none absolute -start-0.5 -top-0.5 h-10 w-10 rounded-md transition-all"
                     />
                     <div
                       class="border-border rounded-md border-(length:--border-width) surface-muted shadow-none group relative flex items-center gap-2 overflow-hidden ring-offset-white transition-all opacity-70 h-9 w-9 justify-center p-0"
@@ -305,14 +305,14 @@ exports[`QueuePanel > (Snapshot) renders default state 1`] = `
                       class="relative flex shrink-0 items-center justify-start"
                     >
                       <div
-                        class="mr-4 text-sm tabular-nums"
+                        class="me-4 text-sm tabular-nums"
                         data-testid="queue-item-duration"
                       >
                         5:54
                       </div>
                       <button
                         aria-label="Remove from queue"
-                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center max-md:size-11 absolute right-4 opacity-0 group-hover:opacity-100 max-md:opacity-100"
+                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center max-md:size-11 absolute end-4 opacity-0 group-hover:opacity-100 max-md:opacity-100"
                         data-headlessui-state=""
                         data-testid="queue-item-remove-button"
                         type="button"
@@ -404,14 +404,14 @@ exports[`QueuePanel > (Snapshot) renders default state 1`] = `
                       class="relative flex shrink-0 items-center justify-start"
                     >
                       <div
-                        class="mr-4 text-sm tabular-nums"
+                        class="me-4 text-sm tabular-nums"
                         data-testid="queue-item-duration"
                       >
                         8:02
                       </div>
                       <button
                         aria-label="Remove from queue"
-                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center max-md:size-11 absolute right-4 opacity-0 group-hover:opacity-100 max-md:opacity-100"
+                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center max-md:size-11 absolute end-4 opacity-0 group-hover:opacity-100 max-md:opacity-100"
                         data-headlessui-state=""
                         data-testid="queue-item-remove-button"
                         type="button"
@@ -503,14 +503,14 @@ exports[`QueuePanel > (Snapshot) renders default state 1`] = `
                       class="relative flex shrink-0 items-center justify-start"
                     >
                       <div
-                        class="mr-4 text-sm tabular-nums"
+                        class="me-4 text-sm tabular-nums"
                         data-testid="queue-item-duration"
                       >
                         6:31
                       </div>
                       <button
                         aria-label="Remove from queue"
-                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center max-md:size-11 absolute right-4 opacity-0 group-hover:opacity-100 max-md:opacity-100"
+                        class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border border-(length:--border-width) size-8 justify-center max-md:size-11 absolute end-4 opacity-0 group-hover:opacity-100 max-md:opacity-100"
                         data-headlessui-state=""
                         data-testid="queue-item-remove-button"
                         type="button"

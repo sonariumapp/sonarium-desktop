@@ -114,7 +114,7 @@ export const TrackContextMenuSubmenuContent: FC<
 
     return (
       <div
-        className="border-border bg-muted/40 max-h-56 w-full overflow-x-hidden overflow-y-auto border-t pl-2"
+        className="border-border bg-muted/40 max-h-56 w-full overflow-x-hidden overflow-y-auto border-t ps-2"
         data-testid="submenu-content"
       >
         {children}

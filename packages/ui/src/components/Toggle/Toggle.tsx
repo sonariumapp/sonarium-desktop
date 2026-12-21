@@ -62,7 +62,9 @@ export const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(
           className={cn(
             'border-border bg-muted [&>svg]:fill-muted pointer-events-none flex h-4 w-4 items-center justify-center rounded-full border-(length:--border-width) ring-0 transition-transform',
             // Positioning via data-attribute with group
-            checked ? 'translate-x-5' : 'translate-x-1',
+            checked
+              ? 'translate-x-5 rtl:-translate-x-5'
+              : 'translate-x-1 rtl:-translate-x-1',
           )}
         >
           {checked && checkedThumbIcon ? checkedThumbIcon : thumbIcon}

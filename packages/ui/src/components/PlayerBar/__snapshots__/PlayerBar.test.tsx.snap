@@ -269,12 +269,12 @@ exports[`PlayerBar > (Snapshot) active states render 1`] = `
                     class="border-border surface-input relative h-3 w-full rounded-md border-(length:--border-width)"
                   >
                     <div
-                      class="bg-primary absolute top-0 left-0 h-full rounded-l"
+                      class="bg-primary absolute start-0 top-0 h-full rounded-s"
                       style="width: 60%;"
                     />
                     <div
-                      class="border-border bg-input absolute top-1/2 -ml-2 h-5 w-5 -translate-y-1/2 rounded-full border-(length:--border-width)"
-                      style="left: 60%;"
+                      class="border-border bg-input absolute top-1/2 -ms-2 h-5 w-5 -translate-y-1/2 rounded-full border-(length:--border-width)"
+                      style="inset-inline-start: 60%;"
                     />
                   </div>
                 </div>
@@ -560,12 +560,12 @@ exports[`PlayerBar > (Snapshot) default render 1`] = `
                     class="border-border surface-input relative h-3 w-full rounded-md border-(length:--border-width)"
                   >
                     <div
-                      class="bg-primary absolute top-0 left-0 h-full rounded-l"
+                      class="bg-primary absolute start-0 top-0 h-full rounded-s"
                       style="width: 75%;"
                     />
                     <div
-                      class="border-border bg-input absolute top-1/2 -ml-2 h-5 w-5 -translate-y-1/2 rounded-full border-(length:--border-width)"
-                      style="left: 75%;"
+                      class="border-border bg-input absolute top-1/2 -ms-2 h-5 w-5 -translate-y-1/2 rounded-full border-(length:--border-width)"
+                      style="inset-inline-start: 75%;"
                     />
                   </div>
                 </div>
@@ -854,12 +854,12 @@ exports[`PlayerBar > (Snapshot) long metadata truncation 1`] = `
                       class="border-border surface-input relative h-3 w-full rounded-md border-(length:--border-width)"
                     >
                       <div
-                        class="bg-primary absolute top-0 left-0 h-full rounded-l"
+                        class="bg-primary absolute start-0 top-0 h-full rounded-s"
                         style="width: 50%;"
                       />
                       <div
-                        class="border-border bg-input absolute top-1/2 -ml-2 h-5 w-5 -translate-y-1/2 rounded-full border-(length:--border-width)"
-                        style="left: 50%;"
+                        class="border-border bg-input absolute top-1/2 -ms-2 h-5 w-5 -translate-y-1/2 rounded-full border-(length:--border-width)"
+                        style="inset-inline-start: 50%;"
                       />
                     </div>
                   </div>
@@ -1167,12 +1167,12 @@ exports[`PlayerBar > (Snapshot) no artwork fallback 1`] = `
                     class="border-border surface-input relative h-3 w-full rounded-md border-(length:--border-width)"
                   >
                     <div
-                      class="bg-primary absolute top-0 left-0 h-full rounded-l"
+                      class="bg-primary absolute start-0 top-0 h-full rounded-s"
                       style="width: 30%;"
                     />
                     <div
-                      class="border-border bg-input absolute top-1/2 -ml-2 h-5 w-5 -translate-y-1/2 rounded-full border-(length:--border-width)"
-                      style="left: 30%;"
+                      class="border-border bg-input absolute top-1/2 -ms-2 h-5 w-5 -translate-y-1/2 rounded-full border-(length:--border-width)"
+                      style="inset-inline-start: 30%;"
                     />
                   </div>
                 </div>

@@ -126,7 +126,7 @@ exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
             style="scrollbar-width: none;"
           >
             <div
-              class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4 pr-2 pb-4"
+              class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4 pe-2 pb-4"
               role="grid"
             >
               <div
@@ -210,7 +210,7 @@ exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
                     >
                       <div
                         animate="idle"
-                        class="surface-background border-border absolute right-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-t-(length:--border-width) border-l-(length:--border-width) bg-clip-padding pointer-events-auto"
+                        class="surface-background border-border absolute end-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-s-(length:--border-width) border-t-(length:--border-width) bg-clip-padding pointer-events-auto"
                       >
                         <div>
                           <div
@@ -376,7 +376,7 @@ exports[`FavoriteAlbums view > (Snapshot) renders with albums 1`] = `
                     >
                       <div
                         animate="idle"
-                        class="surface-background border-border absolute right-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-t-(length:--border-width) border-l-(length:--border-width) bg-clip-padding pointer-events-auto"
+                        class="surface-background border-border absolute end-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-s-(length:--border-width) border-t-(length:--border-width) bg-clip-padding pointer-events-auto"
                       >
                         <div>
                           <div

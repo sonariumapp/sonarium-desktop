@@ -441,12 +441,6 @@
         "title": "Wiederholungsversuche bei der Stream-Auflösung",
         "description": "Anzahl der Wiederholungsversuche beim Auflösen einer Stream-URL, bevor zum nächsten Kandidaten übergegangen wird"
       },
-      "discoveryVariety": {
-        "title": "Discovery-Vielfalt",
-        "description": "Wie stark sich die Empfehlungen von deinem aktuellen Hörverhalten unterscheiden. Niedriger heißt näher dran.",
-        "startLabel": "Weniger ausgefallen",
-        "endLabel": "Ausgefallener"
-      },
       "streamVerification": {
         "title": "Stream-Verifizierung",
         "description": "Nuclear spielt die Streams ab, die du verifiziert hast, und zeigt die Verifizierungsleiste an. Wenn diese Einstellung aus ist, ignoriert Nuclear alle Verifizierungen."
@@ -646,6 +640,24 @@
       "wordSynced": "Wortweise synchronisiert",
       "lineSynced": "Zeilenweise synchronisiert",
       "plain": "Unsynchronisiert"
+    },
+    "live": {
+      "openFull": "Klicken, um die vollständigen synchronisierten Songtexte zu öffnen",
+      "hideBar": "Live-Songtextleiste ausblenden"
+    },
+    "floating": {
+      "show": "Live schwebende Songtexte anzeigen",
+      "hide": "Live schwebende Songtexte ausblenden",
+      "toggle": "Live schwebende Songtexte umschalten"
+    },
+    "tapLineToSeek": "Klicke auf eine Zeile, um dorthin zu springen",
+    "fetchingSynced": "Synchronisierte Songtexte werden von LRCLIB geladen...",
+    "noSyncedLyrics": "Keine synchronisierten Songtexte für diesen Titel gefunden",
+    "karaoke": {
+      "mode": "Karaoke-Modus",
+      "on": "Karaoke AN",
+      "onToast": "🎤 Karaoke-Gesangsentfernung AN",
+      "offToast": "🎤 Karaoke AUS"
     },
     "offsetValue": "{{offset, number(minimumFractionDigits: 1; maximumFractionDigits: 1; signDisplay: exceptZero)}} s"
   },

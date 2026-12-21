@@ -35,7 +35,7 @@ export const NuclearJamHeader: FC<NuclearJamHeaderProps> = ({
       className,
     )}
   >
-    <span className="my-3 ml-4 flex shrink-0 flex-row gap-2">
+    <span className="my-3 ms-4 flex shrink-0 flex-row gap-2">
       <TopBarLogo />
       <h1 className="text-foreground inline text-base font-black tracking-tight uppercase">
         Nuclear{' '}
@@ -51,7 +51,7 @@ export const NuclearJamHeader: FC<NuclearJamHeaderProps> = ({
       </span>
     )}
     <span
-      className="border-border bg-foreground my-3 mr-4 inline-flex shrink-0 items-center gap-1.5 rounded-full border-(length:--border-width) px-2.5 py-0.5"
+      className="border-border bg-foreground my-3 me-4 inline-flex shrink-0 items-center gap-1.5 rounded-full border-(length:--border-width) px-2.5 py-0.5"
       data-testid="connection-status-badge"
     >
       <span

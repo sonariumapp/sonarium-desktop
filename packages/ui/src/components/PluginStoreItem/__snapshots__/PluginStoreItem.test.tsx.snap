@@ -24,7 +24,7 @@ exports[`PluginStoreItem > (Snapshot) renders default state 1`] = `
           class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
         >
           <span
-            class="mr-1 opacity-60"
+            class="me-1 opacity-60"
           >
             by
           </span>
@@ -86,7 +86,7 @@ exports[`PluginStoreItem > (Snapshot) renders default state 1`] = `
         />
       </svg>
       <span
-        class="ml-2"
+        class="ms-2"
       >
         Install
       </span>
@@ -119,7 +119,7 @@ exports[`PluginStoreItem > (Snapshot) renders installed state 1`] = `
           class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
         >
           <span
-            class="mr-1 opacity-60"
+            class="me-1 opacity-60"
           >
             by
           </span>
@@ -177,7 +177,7 @@ exports[`PluginStoreItem > (Snapshot) renders installed state 1`] = `
         />
       </svg>
       <span
-        class="ml-2"
+        class="ms-2"
       >
         Installed
       </span>
@@ -210,7 +210,7 @@ exports[`PluginStoreItem > (Snapshot) renders installing state 1`] = `
           class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
         >
           <span
-            class="mr-1 opacity-60"
+            class="me-1 opacity-60"
           >
             by
           </span>
@@ -255,7 +255,7 @@ exports[`PluginStoreItem > (Snapshot) renders installing state 1`] = `
         data-testid="loader"
       />
       <span
-        class="ml-2"
+        class="ms-2"
       >
         Installing
       </span>
@@ -288,7 +288,7 @@ exports[`PluginStoreItem > (Snapshot) renders with custom labels 1`] = `
           class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
         >
           <span
-            class="mr-1 opacity-60"
+            class="me-1 opacity-60"
           >
             from
           </span>
@@ -350,7 +350,7 @@ exports[`PluginStoreItem > (Snapshot) renders with custom labels 1`] = `
         />
       </svg>
       <span
-        class="ml-2"
+        class="ms-2"
       >
         Get
       </span>
@@ -383,7 +383,7 @@ exports[`PluginStoreItem > (Snapshot) renders with long description 1`] = `
           class="text-muted-foreground min-w-0 text-sm font-normal break-words select-none"
         >
           <span
-            class="mr-1 opacity-60"
+            class="me-1 opacity-60"
           >
             by
           </span>
@@ -445,7 +445,7 @@ exports[`PluginStoreItem > (Snapshot) renders with long description 1`] = `
         />
       </svg>
       <span
-        class="ml-2"
+        class="ms-2"
       >
         Install
       </span>

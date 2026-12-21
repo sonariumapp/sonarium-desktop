@@ -3,7 +3,7 @@
 exports[`LyricsTypeBadge > (Snapshot) renders the expanded variant for each lyrics type 1`] = `
 <div>
   <span
-    class="border-border inline-flex flex-none items-center justify-center border-(length:--border-width) font-bold whitespace-nowrap h-6 gap-1 rounded-full pr-2 pl-1.5 text-xs bg-primary text-primary-foreground"
+    class="border-border inline-flex flex-none items-center justify-center border-(length:--border-width) font-bold whitespace-nowrap h-6 gap-1 rounded-full ps-1.5 pe-2 text-xs bg-primary text-primary-foreground"
   >
     <svg
       aria-hidden="true"
@@ -41,7 +41,7 @@ exports[`LyricsTypeBadge > (Snapshot) renders the expanded variant for each lyri
     Word synced
   </span>
   <span
-    class="border-border inline-flex flex-none items-center justify-center border-(length:--border-width) font-bold whitespace-nowrap h-6 gap-1 rounded-full pr-2 pl-1.5 text-xs bg-background text-foreground"
+    class="border-border inline-flex flex-none items-center justify-center border-(length:--border-width) font-bold whitespace-nowrap h-6 gap-1 rounded-full ps-1.5 pe-2 text-xs bg-background text-foreground"
   >
     <svg
       aria-hidden="true"
@@ -78,7 +78,7 @@ exports[`LyricsTypeBadge > (Snapshot) renders the expanded variant for each lyri
     Line synced
   </span>
   <span
-    class="border-border inline-flex flex-none items-center justify-center border-(length:--border-width) font-bold whitespace-nowrap h-6 gap-1 rounded-full pr-2 pl-1.5 text-xs bg-muted text-muted-foreground"
+    class="border-border inline-flex flex-none items-center justify-center border-(length:--border-width) font-bold whitespace-nowrap h-6 gap-1 rounded-full ps-1.5 pe-2 text-xs bg-muted text-muted-foreground"
   >
     <svg
       aria-hidden="true"

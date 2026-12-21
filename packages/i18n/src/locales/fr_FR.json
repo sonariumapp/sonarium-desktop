@@ -444,12 +444,6 @@
         "title": "Nouvelles tentatives de résolution du flux",
         "description": "Nombre de nouvelles tentatives de résolution d'une URL de flux avant de passer au candidat suivant"
       },
-      "discoveryVariety": {
-        "title": "Variété des découvertes",
-        "description": "Écart entre les recommandations et votre écoute actuelle. Plus la valeur est basse, plus l'écart est faible.",
-        "startLabel": "Moins surprenant",
-        "endLabel": "Plus surprenant"
-      },
       "streamVerification": {
         "title": "Vérification des flux",
         "description": "Nuclear joue les flux que vous avez vérifiés et affiche la barre de vérification. Lorsque ce réglage est désactivé, Nuclear ignore toutes les vérifications."
@@ -649,6 +643,24 @@
       "wordSynced": "Synchronisées mot à mot",
       "lineSynced": "Synchronisées ligne par ligne",
       "plain": "Texte brut"
+    },
+    "live": {
+      "openFull": "Cliquez pour ouvrir toutes les paroles synchronisées",
+      "hideBar": "Masquer la barre de paroles en direct"
+    },
+    "floating": {
+      "show": "Afficher les paroles en direct flottantes",
+      "hide": "Masquer les paroles en direct flottantes",
+      "toggle": "Afficher ou masquer les paroles en direct flottantes"
+    },
+    "tapLineToSeek": "Cliquez sur une ligne pour vous y rendre",
+    "fetchingSynced": "Chargement des paroles synchronisées depuis LRCLIB...",
+    "noSyncedLyrics": "Aucune parole synchronisée trouvée pour ce morceau",
+    "karaoke": {
+      "mode": "Mode karaoké",
+      "on": "Karaoké ACTIVÉ",
+      "onToast": "🎤 Suppression des voix karaoké ACTIVÉE",
+      "offToast": "🎤 Karaoké DÉSACTIVÉ"
     },
     "offsetValue": "{{offset, number(minimumFractionDigits: 1; maximumFractionDigits: 1; signDisplay: exceptZero)}} s"
   },

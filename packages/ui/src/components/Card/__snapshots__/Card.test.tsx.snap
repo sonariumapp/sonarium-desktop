@@ -185,7 +185,7 @@ exports[`Card > (Snapshot) renders while loading 1`] = `
         >
           <div
             animate="loading"
-            class="surface-background border-border absolute right-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-t-(length:--border-width) border-l-(length:--border-width) bg-clip-padding"
+            class="surface-background border-border absolute end-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-s-(length:--border-width) border-t-(length:--border-width) bg-clip-padding"
           >
             <div>
               <div
@@ -376,7 +376,7 @@ exports[`Card > (Snapshot) renders with play and menu buttons 1`] = `
         >
           <div
             animate="idle"
-            class="surface-background border-border absolute right-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-t-(length:--border-width) border-l-(length:--border-width) bg-clip-padding pointer-events-auto"
+            class="surface-background border-border absolute end-0 bottom-0 flex justify-end divide-x-(--border-width) overflow-hidden border-s-(length:--border-width) border-t-(length:--border-width) bg-clip-padding pointer-events-auto"
           >
             <div>
               <div
