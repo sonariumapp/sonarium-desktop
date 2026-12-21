@@ -36,3 +36,34 @@ to the player:
 ## security
 
 do not open a public issue for a vulnerability. see [SECURITY.md](SECURITY.md).
+
+## behavior
+
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (technical scope only, no politics, no harassment, stay neutral).
+
+## downstream builds, forks and packages
+
+sonarium is AGPL-3.0-only. you may modify and redistribute it under that
+license. the license covers the code; it does not give you the right to
+present a modified build as the official sonarium app or to send its
+users to us for support.
+
+any modified build, fork, prebuilt APK or downstream package must:
+
+- **have its own identity:** use a distinct package name, app name, launcher
+  label, icon, application id and install path. do not reuse the sonarium
+  name, logo or `com.sonarium.app`. if you keep the name, the build is not
+  an official sonarium build and will not be linked or supported here.
+- **mark itself as modified:** show a dated modification notice in the app
+  (about screen or startup) and in the package metadata, naming who modified
+  it. do not remove or hide that notice. ship the AGPL-3.0-only license text
+  and the complete corresponding source for the exact build.
+- **install separately:** do not conflict with, replace or overwrite the
+  official sonarium package unless the user explicitly chooses to swap them.
+- **handle its own support:** route bugs to the fork's or package's own
+  tracker and state clearly that sonarium does not support the build.
+  modified-build reports sent to sonarium's tracker get closed and pointed
+  back to this section.
+
+official builds are only the ones published from this repository's release
+workflow. anything else is a third-party build.
