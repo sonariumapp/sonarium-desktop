@@ -1,0 +1,36 @@
+[package]
+name = "sonarium-gpui"
+version = "0.1.0"
+description = "Native GPUI desktop shell for Sonarium"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "sonarium"
+path = "src/main.rs"
+
+[dependencies]
+sonarium-core = { path = "../../crates/sonarium-core" }
+sonarium-plugin-ui = { path = "../../crates/sonarium-plugin-ui" }
+sonarium-plugins = { path = "../../crates/sonarium-plugins" }
+sonarium-themes = { path = "../../crates/sonarium-themes" }
+gpui = "0.3"
+gpui_platform = { version = "0.3", features = ["wayland", "x11"] }
+rodio = { version = "0.23", default-features = false, features = [
+  "playback",
+  "flac",
+  "mp3",
+  "mp4",
+  "vorbis",
+  "wav",
+] }
+lofty = "0.26"
+sha2 = "0.10"
+log = "0.4"
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3.10"

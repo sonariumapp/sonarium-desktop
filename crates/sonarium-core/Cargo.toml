@@ -1,0 +1,50 @@
+[package]
+name = "sonarium-core"
+version = "0.1.0"
+description = "Shared Rust core for Sonarium Android and gpui desktop"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+sqlx.workspace = true
+reqwest = { version = "0.13", default-features = false, features = [
+  "json",
+  "stream",
+  "rustls",
+  "http2",
+] }
+rustls = { version = "0.23", default-features = false, features = [
+  "std",
+  "tls12",
+  "aws-lc-rs",
+  "prefer-post-quantum",
+] }
+webpki-roots = "1.0"
+tokio-util = { version = "0.7", features = ["rt", "io"] }
+axum = { version = "0.8", default-features = false, features = [
+  "http1",
+  "tokio",
+  "json",
+  "query",
+] }
+base64 = "0.23"
+http = "1.0"
+url = "2.5"
+percent-encoding = "2.3"
+uuid = { version = "1", features = ["v4"] }
+aes-gcm = "0.10"
+argon2 = "0.5"
+rand = "0.8"
+zip = "8.0"
+log = "0.4"
+
+[dev-dependencies]
+chrono = "0.4"
+tempfile = "3.10"
+tower = { version = "0.5", features = ["util"] }
