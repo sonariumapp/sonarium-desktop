@@ -28,12 +28,47 @@ const REDACTED_QUERY_PARAMS: &[&str] = &[
     "access_token",
     "refresh_token",
     "auth_token",
+    "id_token",
     "secret",
+    "client_secret",
     "password",
     "passwd",
     "sig",
     "signature",
+    "lsig",
+    "pot",
+    "key",
+    "session",
+    "sessionid",
 ];
+
+const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
+
+async fn read_body_limited(response: reqwest::Response) -> Result<String, String> {
+    use futures::StreamExt;
+
+    if let Some(length) = response.content_length() {
+        if length > MAX_RESPONSE_BYTES as u64 {
+            return Err(format!(
+                "Response body too large (limit {MAX_RESPONSE_BYTES} bytes)"
+            ));
+        }
+    }
+    let mut stream = response.bytes_stream();
+    let mut body = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|e| {
+            format!("Failed to read response body: {}", e.without_url())
+        })?;
+        if body.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
+            return Err(format!(
+                "Response body too large (limit {MAX_RESPONSE_BYTES} bytes)"
+            ));
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(String::from_utf8_lossy(&body).into_owned())
+}
 
 fn is_sensitive_param(name: &str) -> bool {
     let decoded = percent_decode_str(name).decode_utf8_lossy();
@@ -41,16 +76,35 @@ fn is_sensitive_param(name: &str) -> bool {
     REDACTED_QUERY_PARAMS.contains(&lower.as_str())
 }
 
-fn redact_url(url: &str) -> String {
-    let Some(query_start) = url.find('?') else {
+fn redact_userinfo(url: &str) -> String {
+    let Some(scheme_end) = url.find("://") else {
         return url.to_string();
+    };
+    let rest = &url[scheme_end + 3..];
+    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
+    let Some(at) = authority.rfind('@') else {
+        return url.to_string();
+    };
+    let mut out = String::with_capacity(url.len());
+    out.push_str(&url[..scheme_end + 3]);
+    out.push_str("[REDACTED]@");
+    out.push_str(&authority[at + 1..]);
+    out.push_str(&rest[authority_end..]);
+    out
+}
+
+fn redact_url(url: &str) -> String {
+    let url = redact_userinfo(url);
+    let Some(query_start) = url.find('?') else {
+        return url;
     };
 
     let (base, query_with_marker) = url.split_at(query_start);
     let query = &query_with_marker[1..];
 
     if query.is_empty() {
-        return url.to_string();
+        return url;
     }
 
     let redacted_params: Vec<String> = query
@@ -133,14 +187,9 @@ pub async fn http_fetch(request: HttpRequest) -> Result<HttpResponse, String> {
         "http" | "https" => {}
         scheme => return Err(format!("Blocked URL scheme: {}", scheme)),
     }
-    if parsed_url.scheme() == "http"
-        && !crate::net::is_allowed_cleartext_host(parsed_url.host_str())
-    {
-        return Err(format!(
-            "Blocked cleartext HTTP outside loopback: {}",
-            parsed_url.host_str().unwrap_or("<unknown>")
-        ));
-    }
+
+    crate::offline::check_url(&parsed_url)?;
+    crate::net::validate_http_url(&parsed_url, true)?;
 
     if crate::adblock::is_blocked_host(&parsed_url) {
         let host = parsed_url.host_str().unwrap_or_default();
@@ -186,8 +235,9 @@ pub async fn http_fetch(request: HttpRequest) -> Result<HttpResponse, String> {
     );
 
     let response = req_builder.send().await.map_err(|e| {
-        error!(target: "http", "{} {} failed: {}", method_str, redacted_url, e);
-        format!("HTTP request failed: {}", e)
+        let message = e.without_url();
+        error!(target: "http", "{} {} failed: {}", method_str, redacted_url, message);
+        format!("HTTP request failed: {}", message)
     })?;
 
     let status = response.status().as_u16();
@@ -198,9 +248,9 @@ pub async fn http_fetch(request: HttpRequest) -> Result<HttpResponse, String> {
         .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_string()))
         .collect();
 
-    let body = response.text().await.map_err(|e| {
-        error!(target: "http", "{} {} failed to read body: {}", method_str, redacted_url, e);
-        format!("Failed to read response body: {}", e)
+    let body = read_body_limited(response).await.map_err(|message| {
+        error!(target: "http", "{} {} failed to read body: {}", method_str, redacted_url, message);
+        message
     })?;
 
     let response_hdrs = redact_headers(&headers);

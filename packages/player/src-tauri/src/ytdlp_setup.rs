@@ -187,20 +187,30 @@ async fn download_zip(
 }
 
 async fn fetch_bytes(client: &reqwest::Client, url: &str) -> Result<Vec<u8>, String> {
+    const MAX_BYTES: usize = 1024 * 1024;
     let response = client
         .get(url)
         .send()
         .await
-        .map_err(|error| format!("Download of {} failed: {}", url, error))?;
+        .map_err(|error| format!("Download of {} failed: {}", url, error.without_url()))?;
 
     if !response.status().is_success() {
         return Err(format!("HTTP error for {}: {}", url, response.status()));
+    }
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_BYTES as u64)
+    {
+        return Err(format!("Download of {} is too large", url));
     }
 
     let bytes = response
         .bytes()
         .await
-        .map_err(|error| format!("Download of {} failed: {}", url, error))?;
+        .map_err(|error| format!("Download of {} failed: {}", url, error.without_url()))?;
+    if bytes.len() > MAX_BYTES {
+        return Err(format!("Download of {} is too large", url));
+    }
 
     Ok(bytes.to_vec())
 }
@@ -343,6 +353,7 @@ async fn download_and_extract(
     binary_path: &Path,
     on_progress: impl Fn(Option<u8>),
 ) -> Result<(), String> {
+    crate::offline::check_network()?;
     let zip_path = ytdlp_dir.join(".download.zip");
 
     fs::create_dir_all(ytdlp_dir)
@@ -350,11 +361,11 @@ async fn download_and_extract(
 
     on_progress(None);
 
-    let client = reqwest::Client::builder()
+    let client = crate::net::http_client_builder()
         .timeout(Duration::from_secs(300))
         .connect_timeout(Duration::from_secs(30))
         .build()
-        .map_err(|error| format!("HTTP client error: {}", error))?;
+        .map_err(|error| format!("HTTP client error: {}", error.without_url()))?;
 
     let expected_hash = fetch_expected_hash(&client).await?;
 
@@ -399,10 +410,11 @@ async fn download_and_extract(
 }
 
 async fn fetch_latest_release_tag() -> Result<String, String> {
-    let client = reqwest::Client::builder()
+    crate::offline::check_network()?;
+    let client = crate::net::http_client_builder()
         .timeout(Duration::from_secs(10))
         .build()
-        .map_err(|error| format!("HTTP client error: {}", error))?;
+        .map_err(|error| format!("HTTP client error: {}", error.without_url()))?;
 
     let response = client
         .get("https://api.github.com/repos/yt-dlp/yt-dlp-nightly-builds/releases/latest")
@@ -425,6 +437,11 @@ async fn fetch_latest_release_tag() -> Result<String, String> {
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 async fn check_for_update(app_handle: &AppHandle, ytdlp_dir: &Path, binary_path: &Path) {
+    if crate::offline::is_strict_offline() {
+        debug!("[yt-dlp] Strict offline mode is on, skipping update check");
+        return;
+    }
+
     let existing = read_update_check(ytdlp_dir);
 
     if let Some(ref check) = existing {
@@ -532,6 +549,9 @@ pub async fn ytdlp_ensure_installed(app_handle: AppHandle) -> Result<bool, Strin
     {
         let ytdlp_dir = ytdlp_dir(&app_handle)?;
         let already_installed = ytdlp_dir.join(binary_name()).exists();
+        if !already_installed {
+            crate::offline::check_network()?;
+        }
         let binary_path = ensure_binary(&app_handle).await?;
 
         if already_installed {

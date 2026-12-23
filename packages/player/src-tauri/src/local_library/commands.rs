@@ -73,19 +73,21 @@ pub async fn library_roots(library: tauri::State<'_, Library>) -> Result<Vec<Lib
 #[specta::specta]
 pub async fn library_remove_root(
     library: tauri::State<'_, Library>,
-    root_id: i64,
+    root_id: f64,
 ) -> Result<bool, String> {
-    library.remove_root(root_id).await
+    // i64 is rejected by specta-typescript's BigInt guard; ids come from the
+    // local SQLite database and fit well within JS's safe integer range.
+    library.remove_root(root_id as i64).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn library_relink(
     library: tauri::State<'_, Library>,
-    track_id: i64,
+    track_id: f64,
     path: String,
 ) -> Result<LibraryTrack, String> {
-    library.relink(track_id, &path).await
+    library.relink(track_id as i64, &path).await
 }
 
 #[tauri::command]
@@ -99,8 +101,10 @@ pub async fn library_artwork_get(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn library_version(library: tauri::State<'_, Library>) -> Result<i64, String> {
-    library.version().await
+pub async fn library_version(library: tauri::State<'_, Library>) -> Result<f64, String> {
+    // Specta forbids i64 in TypeScript bindings; versions are millisecond
+    // timestamps, well inside JavaScript's safe integer range.
+    Ok(library.version().await? as f64)
 }
 
 #[tauri::command]

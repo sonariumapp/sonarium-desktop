@@ -194,10 +194,28 @@ async fn get_settings(State(state): State<AppState>) -> Result<Json<Value>, ApiE
     })))
 }
 
+fn is_protected_setting(id: &str) -> bool {
+    id == "core.remote.tokens"
+        || id == crate::offline::STRICT_OFFLINE_SETTING_KEY
+        || id.starts_with("core.integrations.jam.")
+}
+
+fn reject_protected_setting(id: &str) -> Result<(), ApiError> {
+    if is_protected_setting(id) {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "protected_setting",
+            "This setting cannot be accessed from Sonarium Jam.",
+        ));
+    }
+    Ok(())
+}
+
 async fn get_setting(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
+    reject_protected_setting(&id)?;
     state
         .bridge
         .call("Settings.getGlobal", json!({"id": id}))
@@ -211,6 +229,7 @@ async fn set_setting(
     Path(id): Path<String>,
     Json(body): Json<Value>,
 ) -> Result<StatusCode, ApiError> {
+    reject_protected_setting(&id)?;
     state
         .bridge
         .call("Settings.setGlobal", json!({"id": id, "value": body}))

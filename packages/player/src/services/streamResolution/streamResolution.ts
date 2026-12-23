@@ -1,5 +1,3 @@
-import { invoke } from '@tauri-apps/api/core';
-
 import type { QueueItem, StreamCandidate } from '@nuclearplayer/model';
 import { stripResolutionState } from '@nuclearplayer/model';
 
@@ -8,6 +6,12 @@ import { useQueueStore } from '../../stores/queue/queueStore';
 import { useSoundStore } from '../../stores/soundStore';
 import { recordDiagnosticFailure } from '../diagnostics';
 import { playbackManager } from '../playback';
+import {
+  getStreamServerInfo,
+  isLoopbackStreamServerUrl,
+  streamServerUrl,
+  withCurrentStreamServerAuth,
+} from '../streamServer';
 import { AudioSourceFactory } from './audioSource';
 import {
   ItemStreamResolver,
@@ -57,9 +61,10 @@ export class StreamResolution {
       : undefined;
     if (downloaded) {
       try {
-        const port = await invoke<number>('stream_server_port');
+        const localUrl = await streamServerUrl(
+          `/local/${encodeURIComponent(downloaded.fileName)}`,
+        );
         if (!signal.aborted) {
-          const localUrl = `http://127.0.0.1:${port}/local/${encodeURIComponent(downloaded.fileName)}`;
           const localBaseStream = {
             url: localUrl,
             protocol: 'http' as const,
@@ -167,13 +172,12 @@ export class StreamResolution {
     // Imported local files carry their playable URL in localFile when the
     // queue item was rebuilt from disk or an M3U playlist.
     let localFileUrl = item.track.localFile?.fileUri;
-    if (localFileUrl?.startsWith('http://127.0.0.1:')) {
-      // The stream server can bind a different port on the next launch.
+    if (localFileUrl && isLoopbackStreamServerUrl(localFileUrl)) {
+      // The stream server can bind a different port and rotates its auth
+      // token on every launch.
       try {
-        const port = await invoke<number>('stream_server_port');
-        const parsed = new URL(localFileUrl);
-        parsed.port = String(port);
-        localFileUrl = parsed.toString();
+        const info = await getStreamServerInfo();
+        localFileUrl = withCurrentStreamServerAuth(localFileUrl, info);
       } catch {
         // Keep the persisted URL; the candidate may still be reachable.
       }

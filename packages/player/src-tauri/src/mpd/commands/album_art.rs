@@ -43,22 +43,51 @@ impl AlbumArt {
     }
 }
 
+fn check_artwork_url(url: &str, strict_offline: bool) -> Result<reqwest::Url, MpdError> {
+    let parsed = reqwest::Url::parse(url).map_err(|err| error(ACK_ERROR_ARG, &err.to_string()))?;
+    crate::offline::check_url_with(&parsed, strict_offline)
+        .map_err(|err| error(ACK_ERROR_SYSTEM, &err))?;
+    crate::net::validate_http_url(&parsed, true).map_err(|err| error(ACK_ERROR_SYSTEM, &err))?;
+    Ok(parsed)
+}
+
+const MAX_ARTWORK_BYTES: usize = 16 * 1024 * 1024;
+
+async fn read_limited_body(response: reqwest::Response) -> Result<Vec<u8>, MpdError> {
+    use futures::StreamExt;
+    if let Some(length) = response.content_length() {
+        if length > MAX_ARTWORK_BYTES as u64 {
+            return Err(error(ACK_ERROR_SYSTEM, "Artwork is too large"));
+        }
+    }
+    let mut stream = response.bytes_stream();
+    let mut bytes = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|err| error(ACK_ERROR_SYSTEM, &err.without_url().to_string()))?;
+        if bytes.len().saturating_add(chunk.len()) > MAX_ARTWORK_BYTES {
+            return Err(error(ACK_ERROR_SYSTEM, "Artwork is too large"));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
+}
+
 async fn fetch_image(bridge: &Bridge, uri: &str) -> Result<Vec<u8>, MpdError> {
     let queue = call(bridge, "albumart", "Queue.getQueue", json!({})).await?;
     let url =
         artwork_url(&queue, uri).ok_or_else(|| error(ACK_ERROR_NO_EXIST, "No file exists"))?;
-    let response = reqwest::Client::new()
-        .get(url)
+    let artwork_url = check_artwork_url(url, crate::offline::is_strict_offline())?;
+    let client = crate::net::http_client_builder()
         .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|err| error(ACK_ERROR_SYSTEM, &err.without_url().to_string()))?;
+    let response = client
+        .get(artwork_url)
         .send()
         .await
         .and_then(|response| response.error_for_status())
-        .map_err(|err| error(ACK_ERROR_SYSTEM, &err.to_string()))?;
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|err| error(ACK_ERROR_SYSTEM, &err.to_string()))?;
-    Ok(bytes.to_vec())
+        .map_err(|err| error(ACK_ERROR_SYSTEM, &err.without_url().to_string()))?;
+    read_limited_body(response).await
 }
 
 fn artwork_url<'a>(queue: &'a Value, uri: &str) -> Option<&'a str> {
@@ -80,5 +109,53 @@ fn error(code: u32, message: &str) -> MpdError {
         command: "albumart".to_string(),
         list_index: 0,
         message: message.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blocks_remote_artwork_when_strict_offline() {
+        let err = check_artwork_url("https://i.scdn.co/image/cover", true)
+            .expect_err("remote artwork must be blocked");
+        assert_eq!(err.code, ACK_ERROR_SYSTEM);
+        assert!(err.message.contains("strict offline mode"));
+        assert!(err.message.contains("i.scdn.co"));
+    }
+
+    #[test]
+    fn allows_loopback_artwork_when_strict_offline() {
+        assert!(check_artwork_url("http://127.0.0.1:9100/local/cover.jpg", true).is_ok());
+        assert!(check_artwork_url("http://localhost:6600/cover", true).is_ok());
+    }
+
+    #[test]
+    fn allows_remote_artwork_when_offline_mode_is_off() {
+        assert!(check_artwork_url("https://i.scdn.co/image/cover", false).is_ok());
+    }
+
+    #[test]
+    fn rejects_invalid_artwork_urls() {
+        let err = check_artwork_url("not a url", true).expect_err("invalid URL must fail");
+        assert_eq!(err.code, ACK_ERROR_ARG);
+    }
+
+    #[test]
+    fn rejects_private_and_cleartext_remote_artwork() {
+        for target in [
+            "file:///etc/passwd",
+            "http://example.com/cover.jpg",
+            "https://192.168.1.1/cover.jpg",
+            "https://[::ffff:127.0.0.1]/cover.jpg",
+            "https://[64:ff9b::10.0.0.1]/cover.jpg",
+        ] {
+            assert!(
+                check_artwork_url(target, false).is_err(),
+                "{target} must be rejected"
+            );
+        }
+        assert!(check_artwork_url("https://i.scdn.co/image/cover", false).is_ok());
     }
 }

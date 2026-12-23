@@ -1,3 +1,12 @@
+//! YouTube / yt-dlp extraction.
+//!
+//! Desktop runs the bundled yt-dlp binary and falls back to InnerTube when it
+//! is unavailable. Android has no yt-dlp binary: the Kotlin NewPipe plugin
+//! (`youtube_plugin.rs` / `SonariumYoutubePlugin`) is the primary path, and the
+//! `innertube_*` helpers below are the JS-level fallback used by
+//! `ytdlpHost.ts` when the plugin rejects (live streams, age gates, extractor
+//! regressions). Keep both audio-selection paths in sync.
+
 use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
     Engine,
@@ -7,6 +16,7 @@ use log::debug;
 use log::error;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::process::{Command, Stdio};
+use std::time::Duration;
 use tauri::{command, AppHandle};
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -80,6 +90,12 @@ struct YtdlpJson {
     upload_date: Option<String>,
 }
 
+// Prefer Opus/WebM audio, then fall back to AAC/m4a. yt-dlp picks the first
+// selector that matches, so the order is the preference order. The final bare
+// `bestaudio` keeps playback working when neither container is offered.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+const AUDIO_FORMAT_SELECTOR: &str = "bestaudio[ext=webm][acodec^=opus]/bestaudio[acodec^=opus]/bestaudio[ext=m4a][acodec^=mp4a]/bestaudio[ext=webm]/bestaudio[acodec^=mp4a]/bestaudio";
+
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn build_args<'a>(options: &[&'a str], target: &'a str) -> Vec<&'a str> {
     let mut args = vec!["--geo-bypass"];
@@ -150,6 +166,11 @@ fn normalize_album_artists(info: &YtdlpJson) -> Vec<String> {
 
 static VISITOR_DATA: tokio::sync::OnceCell<String> = tokio::sync::OnceCell::const_new();
 
+// Keep a single bad candidate from stalling playback: one short probe per
+// client, and short requests for the player/fallback lookups themselves.
+const INNERTUBE_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+const STREAM_PROBE_TIMEOUT: Duration = Duration::from_secs(8);
+
 fn parse_duration_text(text: &str) -> Option<f64> {
     let parts: Vec<f64> = text
         .trim()
@@ -164,10 +185,20 @@ fn parse_duration_text(text: &str) -> Option<f64> {
     }
 }
 
+fn is_youtube_video_id(value: &str) -> bool {
+    value.len() == 11
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
 fn extract_video_id(input: &str) -> String {
     let trimmed = input.trim();
     if let Some(id) = trimmed.strip_prefix("yt:") {
-        return id.trim().to_string();
+        let id = id.trim();
+        if is_youtube_video_id(id) {
+            return id.to_string();
+        }
     }
     if let Some(idx) = trimmed.find("v=") {
         let rest = &trimmed[idx + 2..];
@@ -185,7 +216,10 @@ fn extract_video_id(input: &str) -> String {
 fn normalize_stream_url(input: &str) -> String {
     let trimmed = input.trim();
     if let Some(id) = trimmed.strip_prefix("yt:") {
-        return format!("https://www.youtube.com/watch?v={}", id.trim());
+        let id = id.trim();
+        if is_youtube_video_id(id) {
+            return format!("https://www.youtube.com/watch?v={id}");
+        }
     }
     if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
         return trimmed.to_string();
@@ -239,6 +273,7 @@ async fn get_visitor_data(client: &reqwest::Client) -> String {
         .get_or_init(|| async {
             if let Ok(resp) = client
                 .get("https://www.youtube.com/sw.js_data")
+                .timeout(INNERTUBE_REQUEST_TIMEOUT)
                 .send()
                 .await
             {
@@ -374,9 +409,13 @@ fn select_best_innertube_audio_format<'a>(
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false),
         );
-        let codec_tier = if mime_lower.contains("audio/mp4") && mime_lower.contains("mp4a") {
+        // Prefer Opus/WebM, then any WebM, then AAC/m4a. Lower tiers remain so
+        // a client without WebM support still gets a playable stream.
+        let codec_tier = if mime_lower.contains("audio/webm") && mime_lower.contains("opus") {
+            4u8
+        } else if mime_lower.contains("audio/webm") {
             3u8
-        } else if mime_lower.contains("audio/webm") && mime_lower.contains("opus") {
+        } else if mime_lower.contains("audio/mp4") && mime_lower.contains("mp4a") {
             2u8
         } else if mime_lower.contains("audio/mp4") {
             1u8
@@ -424,12 +463,14 @@ fn select_best_piped_audio_stream<'a>(
             !is_unsupported_surround_codec(&mime_lower)
                 && !is_unsupported_surround_codec(&codec_lower),
         );
-        let codec_tier = if mime_lower.contains("mp4")
+        // Same preference as the InnerTube selector: Opus/WebM first, AAC as
+        // the fallback for clients without WebM decoding.
+        let codec_tier = if mime_lower.contains("webm") || codec_lower.contains("opus") {
+            2u8
+        } else if mime_lower.contains("mp4")
             || mime_lower.contains("m4a")
             || codec_lower.contains("mp4a")
         {
-            2u8
-        } else if mime_lower.contains("webm") || codec_lower.contains("opus") {
             1u8
         } else {
             0u8
@@ -441,32 +482,22 @@ fn select_best_piped_audio_stream<'a>(
     valid.into_iter().last()
 }
 
-async fn innertube_get_stream(target: &str) -> Result<YtdlpStreamInfo, String> {
-    let video_id = extract_video_id(target);
-    let client = crate::net::http_client_builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .build()
-        .map_err(|e| e.to_string())?;
-
-    let visitor_data = get_visitor_data(&client).await;
-
-    let clients = [
+fn innertube_clients(visitor_data: &str) -> [(&'static str, &'static str, serde_json::Value); 3] {
+    [
         (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+            "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+            crate::stream_server::PLAYSTATION_USER_AGENT,
             serde_json::json!({
-                "clientName": "VISIONOS",
-                "clientVersion": "0.1",
-                "deviceMake": "Apple",
-                "deviceModel": "RealityDevice14,1",
-                "osName": "visionOS",
-                "osVersion": "1.3.21O771",
+                "clientName": "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+                "clientVersion": "2.0",
                 "hl": "en",
                 "gl": "US",
                 "visitorData": visitor_data
             }),
         ),
         (
-            "com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2_1 like Mac OS X;)",
+            "IOS",
+            crate::stream_server::IOS_USER_AGENT,
             serde_json::json!({
                 "clientName": "IOS",
                 "clientVersion": "20.03.02",
@@ -480,18 +511,84 @@ async fn innertube_get_stream(target: &str) -> Result<YtdlpStreamInfo, String> {
             }),
         ),
         (
-            "Mozilla/5.0 (PlayStation; PlayStation 4/12.00) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.4 Safari/605.1.15",
+            "VISIONOS",
+            crate::stream_server::VISIONOS_USER_AGENT,
             serde_json::json!({
-                "clientName": "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
-                "clientVersion": "2.0",
+                "clientName": "VISIONOS",
+                "clientVersion": "1.04",
+                "deviceMake": "Apple",
+                "deviceModel": "RealityDevice17,1",
+                "osName": "visionOS",
+                "osVersion": "26.6.0.23O770",
                 "hl": "en",
                 "gl": "US",
                 "visitorData": visitor_data
             }),
         ),
-    ];
+    ]
+}
 
-    for (ua, client_ctx) in clients {
+fn is_accepted_stream_status(status: reqwest::StatusCode) -> bool {
+    status == reqwest::StatusCode::OK || status == reqwest::StatusCode::PARTIAL_CONTENT
+}
+
+// The stream proxy replays the URL with the client-specific User-Agent, so the
+// only useful check is one that uses the same UA. A 401 here means the URL is
+// already dead and the caller should move on to the next client.
+async fn is_playable_stream_url(client: &reqwest::Client, url: &str) -> bool {
+    let parsed = match reqwest::Url::parse(url) {
+        Ok(parsed) => parsed,
+        Err(_) => return false,
+    };
+    if crate::net::validate_http_url(&parsed, false).is_err() {
+        debug!("[yt-dlp] Refusing private or unsafe stream URL");
+        return false;
+    }
+    let user_agent = crate::stream_server::user_agent_for_url(url);
+    match client
+        .get(parsed)
+        .header(reqwest::header::USER_AGENT, user_agent)
+        .header(reqwest::header::RANGE, "bytes=0-1")
+        .timeout(STREAM_PROBE_TIMEOUT)
+        .send()
+        .await
+    {
+        Ok(response) if is_accepted_stream_status(response.status()) => true,
+        Ok(response) => {
+            debug!("[yt-dlp] Stream URL rejected with {}", response.status());
+            false
+        }
+        Err(error) => {
+            debug!(
+                "[yt-dlp] Stream URL probe failed: {}",
+                error.without_url()
+            );
+            false
+        }
+    }
+}
+
+// Live player responses only expose segmented DASH/OTF manifests; the audio
+// element cannot play those, so fail fast with a message the UI can show
+// instead of a generic "no audio stream".
+fn is_live_player_response(json: &serde_json::Value) -> bool {
+    json.pointer("/videoDetails/isLive")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+async fn innertube_get_stream(target: &str) -> Result<YtdlpStreamInfo, String> {
+    let video_id = extract_video_id(target);
+    let client = crate::net::http_client_builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let visitor_data = get_visitor_data(&client).await;
+
+    let clients = innertube_clients(&visitor_data);
+
+    for (client_name, ua, client_ctx) in clients {
         let body = serde_json::json!({
             "context": { "client": client_ctx },
             "videoId": video_id,
@@ -501,6 +598,7 @@ async fn innertube_get_stream(target: &str) -> Result<YtdlpStreamInfo, String> {
 
         let mut req = client
             .post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+            .timeout(INNERTUBE_REQUEST_TIMEOUT)
             .header("User-Agent", ua);
         if !visitor_data.is_empty() {
             req = req.header("X-Goog-Visitor-Id", &visitor_data);
@@ -512,6 +610,10 @@ async fn innertube_get_stream(target: &str) -> Result<YtdlpStreamInfo, String> {
         let Ok(json) = resp.json::<serde_json::Value>().await else {
             continue;
         };
+
+        if is_live_player_response(&json) {
+            return Err("Live streams are not supported".to_string());
+        }
 
         let Some(formats) = json
             .pointer("/streamingData/adaptiveFormats")
@@ -528,6 +630,13 @@ async fn innertube_get_stream(target: &str) -> Result<YtdlpStreamInfo, String> {
             .and_then(|u| u.as_str())
             .unwrap()
             .to_string();
+
+        if !is_playable_stream_url(&client, &stream_url).await {
+            log::warn!("[yt-dlp] {client_name} stream is unplayable, trying next client");
+            continue;
+        }
+        log::info!("[yt-dlp] {client_name} stream accepted");
+
         let mime = chosen
             .get("mimeType")
             .and_then(|m| m.as_str())
@@ -578,6 +687,7 @@ async fn innertube_get_stream(target: &str) -> Result<YtdlpStreamInfo, String> {
     }
 
     // Automatic failover to public Piped API instances if InnerTube is rate-limited
+    log::warn!("[yt-dlp] all InnerTube clients failed, falling back to Piped");
     let piped_instances = [
         "https://pipedapi.kavin.rocks",
         "https://api.piped.private.coffee",
@@ -585,7 +695,12 @@ async fn innertube_get_stream(target: &str) -> Result<YtdlpStreamInfo, String> {
     ];
     for base in piped_instances {
         let url = format!("{base}/streams/{video_id}");
-        let Ok(resp) = client.get(&url).send().await else {
+        let Ok(resp) = client
+            .get(&url)
+            .timeout(INNERTUBE_REQUEST_TIMEOUT)
+            .send()
+            .await
+        else {
             continue;
         };
         if !resp.status().is_success() {
@@ -605,6 +720,12 @@ async fn innertube_get_stream(target: &str) -> Result<YtdlpStreamInfo, String> {
             .and_then(|u| u.as_str())
             .unwrap()
             .to_string();
+
+        if !is_playable_stream_url(&client, &stream_url).await {
+            debug!("[yt-dlp] Piped stream from {base} is unplayable, trying next instance");
+            continue;
+        }
+
         let mime_lower = chosen
             .get("mimeType")
             .and_then(|m| m.as_str())
@@ -760,6 +881,7 @@ pub async fn ytdlp_search(
     query: String,
     max_results: Option<u32>,
 ) -> Result<Vec<YtdlpSearchResult>, String> {
+    crate::offline::check_network()?;
     let limit = max_results.unwrap_or(10);
     debug!("[yt-dlp] Searching: {} (limit: {})", query, limit);
 
@@ -829,7 +951,11 @@ pub async fn ytdlp_get_stream(
     };
 
     debug!("[yt-dlp] Getting stream for: {}", resolved_url);
+    crate::offline::check_network()?;
 
+    // Android/iOS have no yt-dlp binary. This is the fallback behind the
+    // Kotlin NewPipe plugin (see the module doc), not a second primary
+    // extraction path, so it must stay compiled.
     #[cfg(any(target_os = "android", target_os = "ios"))]
     {
         let _ = app_handle;
@@ -842,7 +968,7 @@ pub async fn ytdlp_get_stream(
             &app_handle,
             &[
                 "-f",
-                "bestaudio[ext=m4a][acodec^=mp4a]/bestaudio[ext=webm]/bestaudio[acodec^=mp4a]/bestaudio",
+                AUDIO_FORMAT_SELECTOR,
                 "--dump-json",
                 "--no-playlist",
                 "--no-warnings",
@@ -894,6 +1020,7 @@ pub async fn ytdlp_get_playlist(
     app_handle: AppHandle,
     url: String,
 ) -> Result<YtdlpPlaylistInfo, String> {
+    crate::offline::check_network()?;
     debug!("[yt-dlp] Getting playlist: {}", url);
 
     #[cfg(any(target_os = "android", target_os = "ios"))]
@@ -1090,6 +1217,41 @@ not json
         }
     }
 
+    mod audio_format_selector_tests {
+        use super::*;
+
+        #[test]
+        fn prefers_webm_opus_before_m4a_aac() {
+            let first = AUDIO_FORMAT_SELECTOR.split('/').next().unwrap();
+            assert!(first.contains("ext=webm"));
+            assert!(first.contains("acodec^=opus"));
+
+            let webm = AUDIO_FORMAT_SELECTOR.find("[ext=webm]").unwrap();
+            let m4a = AUDIO_FORMAT_SELECTOR.find("[ext=m4a]").unwrap();
+            assert!(webm < m4a);
+        }
+    }
+
+    mod live_response_tests {
+        use super::*;
+        use serde_json::json;
+
+        #[test]
+        fn detects_live_video_details() {
+            assert!(is_live_player_response(&json!({
+                "videoDetails": { "isLive": true }
+            })));
+        }
+
+        #[test]
+        fn ignores_vod_and_missing_flags() {
+            assert!(!is_live_player_response(&json!({
+                "videoDetails": { "isLive": false }
+            })));
+            assert!(!is_live_player_response(&json!({})));
+        }
+    }
+
     mod build_args_tests {
         use super::*;
 
@@ -1118,6 +1280,17 @@ not json
                 "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
             );
             assert_eq!(extract_video_id("yt:dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+        }
+
+        #[test]
+        fn leaves_invalid_yt_scheme_payload_untouched() {
+            assert_eq!(
+                normalize_stream_url("yt:not-a-video-id"),
+                "yt:not-a-video-id"
+            );
+            assert_eq!(normalize_stream_url("yt:"), "yt:");
+            assert!(!is_youtube_video_id("short"));
+            assert!(is_youtube_video_id("dQw4w9WgXcQ"));
         }
 
         #[test]
@@ -1234,7 +1407,49 @@ not json
         }
 
         #[test]
-        fn falls_back_to_opus_webm_when_no_mp4a_is_available() {
+        fn prefers_opus_webm_over_aac() {
+            let formats = vec![
+                json!({
+                    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+                    "bitrate": 128000,
+                    "audioChannels": 2,
+                    "url": "https://example.com/aac"
+                }),
+                json!({
+                    "mimeType": "audio/webm; codecs=\"opus\"",
+                    "bitrate": 160000,
+                    "audioChannels": 2,
+                    "url": "https://example.com/opus"
+                }),
+            ];
+
+            let chosen = select_best_innertube_audio_format(&formats).unwrap();
+            assert_eq!(chosen["url"], "https://example.com/opus");
+        }
+
+        #[test]
+        fn prefers_opus_webm_over_aac_even_with_lower_bitrate() {
+            let formats = vec![
+                json!({
+                    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+                    "bitrate": 256000,
+                    "audioChannels": 2,
+                    "url": "https://example.com/aac"
+                }),
+                json!({
+                    "mimeType": "audio/webm; codecs=\"opus\"",
+                    "bitrate": 96000,
+                    "audioChannels": 2,
+                    "url": "https://example.com/opus"
+                }),
+            ];
+
+            let chosen = select_best_innertube_audio_format(&formats).unwrap();
+            assert_eq!(chosen["url"], "https://example.com/opus");
+        }
+
+        #[test]
+        fn prefers_opus_webm_over_unplayable_dolby_surround() {
             let formats = vec![
                 json!({
                     "mimeType": "audio/mp4; codecs=\"ec-3\"",
@@ -1252,6 +1467,111 @@ not json
 
             let chosen = select_best_innertube_audio_format(&formats).unwrap();
             assert_eq!(chosen["url"], "https://example.com/opus");
+        }
+    }
+
+    mod select_best_piped_audio_stream_tests {
+        use super::*;
+        use serde_json::json;
+
+        #[test]
+        fn prefers_opus_over_aac() {
+            let streams = vec![
+                json!({
+                    "mimeType": "audio/mp4",
+                    "codec": "mp4a.40.2",
+                    "bitrate": 128000,
+                    "url": "https://example.com/aac"
+                }),
+                json!({
+                    "mimeType": "audio/webm",
+                    "codec": "opus",
+                    "bitrate": 160000,
+                    "url": "https://example.com/opus"
+                }),
+            ];
+
+            let chosen = select_best_piped_audio_stream(&streams).unwrap();
+            assert_eq!(chosen["url"], "https://example.com/opus");
+        }
+
+        #[test]
+        fn skips_streams_without_a_url() {
+            let streams = vec![
+                json!({
+                    "mimeType": "audio/webm",
+                    "codec": "opus",
+                    "bitrate": 160000,
+                    "url": ""
+                }),
+                json!({
+                    "mimeType": "audio/mp4",
+                    "codec": "mp4a.40.2",
+                    "bitrate": 128000,
+                    "url": "https://example.com/aac"
+                }),
+            ];
+
+            let chosen = select_best_piped_audio_stream(&streams).unwrap();
+            assert_eq!(chosen["url"], "https://example.com/aac");
+        }
+    }
+
+    mod innertube_client_tests {
+        use super::*;
+
+        #[test]
+        fn tries_tvhtml5_then_ios_then_visionos() {
+            let clients = innertube_clients("");
+            let names: Vec<&str> = clients.iter().map(|(name, _, _)| *name).collect();
+            assert_eq!(
+                names,
+                vec!["TVHTML5_SIMPLY_EMBEDDED_PLAYER", "IOS", "VISIONOS"]
+            );
+        }
+
+        #[test]
+        fn carries_visitor_data_on_every_client() {
+            let clients = innertube_clients("visitor-123");
+            for (_, _, context) in &clients {
+                assert_eq!(context["visitorData"], "visitor-123");
+            }
+        }
+
+        #[test]
+        fn client_user_agents_match_the_stream_proxy_mapping() {
+            let clients = innertube_clients("");
+            let expected = [
+                "https://rr1---sn.googlevideo.com/videoplayback?c=TVHTML5&itag=140",
+                "https://rr1---sn.googlevideo.com/videoplayback?c=IOS&itag=140",
+                "https://rr1---sn.googlevideo.com/videoplayback?c=VISIONOS&itag=140",
+            ];
+            for ((_, user_agent, _), url) in clients.iter().zip(expected) {
+                assert_eq!(*user_agent, crate::stream_server::user_agent_for_url(url));
+            }
+        }
+    }
+
+    mod stream_probe_tests {
+        use super::*;
+
+        #[test]
+        fn accepts_ok_and_partial_content() {
+            assert!(is_accepted_stream_status(reqwest::StatusCode::OK));
+            assert!(is_accepted_stream_status(
+                reqwest::StatusCode::PARTIAL_CONTENT
+            ));
+        }
+
+        #[test]
+        fn rejects_auth_and_server_errors() {
+            assert!(!is_accepted_stream_status(
+                reqwest::StatusCode::UNAUTHORIZED
+            ));
+            assert!(!is_accepted_stream_status(reqwest::StatusCode::FORBIDDEN));
+            assert!(!is_accepted_stream_status(
+                reqwest::StatusCode::INTERNAL_SERVER_ERROR
+            ));
         }
     }
 }
