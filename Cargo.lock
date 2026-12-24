@@ -5782,10 +5782,13 @@ dependencies = [
 name = "sonarium-gpui"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "futures-core",
  "gpui",
  "gpui_platform",
  "lofty",
  "log",
+ "reqwest",
  "rodio",
  "serde",
  "serde_json",
@@ -5795,6 +5798,9 @@ dependencies = [
  "sonarium-plugins",
  "sonarium-themes",
  "tempfile",
+ "tokio",
+ "url",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -8062,6 +8068,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_repr",
+ "tokio",
  "tracing",
  "uds_windows",
  "uuid",

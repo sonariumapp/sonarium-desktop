@@ -2,30 +2,39 @@
 //! element). The output stream stays alive for the lifetime of the app while a
 //! fresh `rodio::Player` is created for each loaded track.
 
+use std::io::Cursor;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
 
+use crate::dsp::{DspConfig, DspSource, DspState};
 use crate::library::{clamp_volume, DEFAULT_VOLUME};
 
 pub struct AudioEngine {
     stream: Option<MixerDeviceSink>,
     player: Option<Player>,
+    dsp: Arc<DspState>,
     volume: f32,
     error: Option<String>,
 }
 
 impl AudioEngine {
-    pub fn new() -> Self {
+    pub fn new(dsp_cfg: &DspConfig) -> Self {
         let mut engine = Self {
             stream: None,
             player: None,
+            dsp: DspState::new(dsp_cfg),
             volume: DEFAULT_VOLUME,
             error: None,
         };
         engine.ensure_stream();
         engine
+    }
+
+    pub fn dsp(&self) -> &Arc<DspState> {
+        &self.dsp
     }
 
     pub fn set_volume(&mut self, volume: f32) {
@@ -70,15 +79,50 @@ impl AudioEngine {
         let decoder = Decoder::try_from(file)
             .map_err(|error| format!("cannot decode {}: {error}", path.display()))?;
         let stream = self.stream.as_ref().expect("stream ensured above");
-        // Dropping the previous player stops whatever was playing before.
-        self.player = None;
+        if let Some(old) = self.player.take() {
+            old.stop();
+        }
         let player = Player::connect_new(stream.mixer());
         player.set_volume(self.volume);
-        player.append(decoder);
+        player.append(DspSource::new(decoder, self.dsp.clone()));
         player.play();
         self.player = Some(player);
         self.error = None;
         Ok(())
+    }
+
+    /// Loads and starts an audio stream from in-memory bytes (e.g. fetched from
+    /// archive.org or a streaming provider).
+    pub fn play_bytes(&mut self, bytes: Vec<u8>) -> Result<(), String> {
+        if !self.ensure_stream() {
+            return Err(self
+                .error
+                .clone()
+                .unwrap_or_else(|| "No audio output device".to_string()));
+        }
+        let cursor = Cursor::new(bytes);
+        let decoder = Decoder::new(cursor)
+            .map_err(|error| format!("cannot decode audio stream: {error}"))?;
+        let stream = self.stream.as_ref().expect("stream ensured above");
+        if let Some(old) = self.player.take() {
+            old.stop();
+        }
+        let player = Player::connect_new(stream.mixer());
+        player.set_volume(self.volume);
+        player.append(DspSource::new(decoder, self.dsp.clone()));
+        player.play();
+        self.player = Some(player);
+        self.error = None;
+        Ok(())
+    }
+
+    pub fn seek(&self, pos: Duration) -> Result<(), String> {
+        let Some(player) = &self.player else {
+            return Err("Nothing is playing".to_string());
+        };
+        player
+            .try_seek(pos)
+            .map_err(|error| format!("seek unsupported for this format: {error}"))
     }
 
     pub fn pause(&self) {
@@ -94,7 +138,9 @@ impl AudioEngine {
     }
 
     pub fn stop(&mut self) {
-        self.player = None;
+        if let Some(old) = self.player.take() {
+            old.stop();
+        }
     }
 
     pub fn position(&self) -> Duration {
@@ -118,6 +164,6 @@ impl AudioEngine {
 
 impl Default for AudioEngine {
     fn default() -> Self {
-        Self::new()
+        Self::new(&DspConfig::default())
     }
 }

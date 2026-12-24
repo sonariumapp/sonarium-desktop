@@ -31,10 +31,24 @@ pub struct Track {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoteTrackRef {
+    pub title: String,
+    pub artist: String,
+    #[serde(default)]
+    pub album: String,
+    #[serde(default)]
+    pub duration_ms: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Playlist {
     pub id: String,
     pub name: String,
     pub tracks: Vec<PathBuf>,
+    #[serde(default)]
+    pub remote_tracks: Vec<RemoteTrackRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artwork_path: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,21 +70,42 @@ pub fn data_dir() -> PathBuf {
     base.join("sonarium-gpui")
 }
 
+pub fn desktop_data_dir() -> Option<PathBuf> {
+    let base = env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|path| !path.as_os_str().is_empty())
+        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))?;
+    let dir = base.join("com.sonarium.desktop");
+    if dir.is_dir() {
+        Some(dir)
+    } else {
+        None
+    }
+}
+
 pub fn music_dirs() -> Vec<PathBuf> {
     if let Some(dir) = env::var_os("SONARIUM_MUSIC_DIR") {
         return vec![PathBuf::from(dir)];
     }
-    match env::var_os("HOME") {
-        Some(home) => {
-            let music = PathBuf::from(home).join("Music");
-            if music.is_dir() {
-                vec![music]
-            } else {
-                Vec::new()
+    let mut dirs = Vec::new();
+    if let Some(home) = env::var_os("HOME").map(PathBuf::from) {
+        let candidates = [
+            home.join("Music"),
+            home.join("Downloads/Sonarium"),
+        ];
+        for path in candidates {
+            if path.is_dir() && !dirs.contains(&path) {
+                dirs.push(path);
             }
         }
-        None => Vec::new(),
     }
+    if let Some(desktop) = desktop_data_dir() {
+        let downloads = desktop.join("downloads");
+        if downloads.is_dir() && !dirs.contains(&downloads) {
+            dirs.push(downloads);
+        }
+    }
+    dirs
 }
 
 pub fn is_audio_path(path: &Path) -> bool {
@@ -88,9 +123,41 @@ pub fn scan_library(roots: &[PathBuf]) -> Vec<Track> {
     paths.sort();
     paths.dedup();
     let artwork_cache = ArtworkCache::new(data_dir().join("artwork"));
+    let overrides = crate::metadata::load_overrides(&data_dir());
     let mut tracks: Vec<Track> = paths
         .iter()
-        .map(|path| read_track(path, Some(&artwork_cache)))
+        .map(|path| {
+            let mut track = read_track(path, Some(&artwork_cache));
+            if let Some(ov) = overrides.get(&crate::metadata::path_key(path)) {
+                if let Some(t) = &ov.title {
+                    if !t.trim().is_empty() {
+                        track.title = t.clone();
+                    }
+                }
+                if let Some(a) = &ov.artist {
+                    if !a.trim().is_empty() {
+                        track.artist = a.clone();
+                    }
+                }
+                if let Some(al) = &ov.album {
+                    if !al.trim().is_empty() {
+                        track.album = al.clone();
+                    }
+                }
+                if ov.genre.is_some() {
+                    track.genre = ov.genre.clone();
+                }
+                if ov.year.is_some() {
+                    track.year = ov.year;
+                }
+                if let Some(art) = &ov.artwork_path {
+                    if art.is_file() {
+                        track.artwork_path = Some(art.clone());
+                    }
+                }
+            }
+            track
+        })
         .collect();
     tracks.sort_by(|a, b| {
         a.artist
@@ -143,14 +210,24 @@ pub fn read_track(path: &Path, artwork_cache: Option<&ArtworkCache>) -> Track {
         .map(|duration| duration.as_secs())
         .unwrap_or(0);
 
-    let fallback_title = title_from_filename(path);
-    let fallback_artist = artist_from_filename(path);
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    let (fallback_artist, fallback_title) =
+        if let Some((a, t)) = crate::metadata::parse_sonarium_download_stem(stem) {
+            (a, t)
+        } else {
+            (artist_from_filename(path), title_from_filename(path))
+        };
     let fallback_album = path
         .parent()
         .and_then(|parent| parent.file_name())
         .and_then(|name| name.to_str())
+        .filter(|name| !crate::metadata::is_generic_folder_name(name))
         .map(str::to_string)
-        .unwrap_or_else(|| "Unknown Album".to_string());
+        .unwrap_or_else(|| "Singles".to_string());
+    let sidecar_art = crate::metadata::find_sidecar_artwork(path);
 
     match lofty::read_from_path(path) {
         Ok(tagged) => {
@@ -159,26 +236,26 @@ pub fn read_track(path: &Path, artwork_cache: Option<&ArtworkCache>) -> Track {
             let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
             let title = tag
                 .and_then(|tag| tag.title())
-                .map(|value| value.trim().to_string())
+                .map(|value| fix_cp1251_mojibake(value.trim()))
                 .filter(|value| !value.is_empty())
                 .unwrap_or(fallback_title);
             let artist = tag
                 .and_then(|tag| tag.artist())
-                .map(|value| value.trim().to_string())
+                .map(|value| fix_cp1251_mojibake(value.trim()))
                 .filter(|value| !value.is_empty())
                 .unwrap_or(fallback_artist);
             let album = tag
                 .and_then(|tag| tag.album())
-                .map(|value| value.trim().to_string())
+                .map(|value| fix_cp1251_mojibake(value.trim()))
                 .filter(|value| !value.is_empty())
                 .unwrap_or(fallback_album);
             let album_artist = tag
                 .and_then(|tag| tag.get_string(lofty::tag::ItemKey::AlbumArtist))
-                .map(|value| value.trim().to_string())
+                .map(|value| fix_cp1251_mojibake(value.trim()))
                 .filter(|value| !value.is_empty());
             let genre = tag
                 .and_then(|tag| tag.genre())
-                .map(|value| value.trim().to_string())
+                .map(|value| fix_cp1251_mojibake(value.trim()))
                 .filter(|value| !value.is_empty());
             let year = tag
                 .and_then(|tag| tag.date())
@@ -189,14 +266,16 @@ pub fn read_track(path: &Path, artwork_cache: Option<&ArtworkCache>) -> Track {
                         .and_then(|v| v.parse::<u32>().ok())
                 });
             let track_no = tag.and_then(|tag| tag.track());
-            let artwork_path = tag.and_then(|tag| {
-                let pictures = tag.pictures();
-                let picture = pictures
-                    .iter()
-                    .find(|picture| picture.pic_type() == lofty::picture::PictureType::CoverFront)
-                    .or_else(|| pictures.first())?;
-                artwork_cache.and_then(|cache| cache.store(picture.data()))
-            });
+            let artwork_path = tag
+                .and_then(|tag| {
+                    let pictures = tag.pictures();
+                    let picture = pictures
+                        .iter()
+                        .find(|picture| picture.pic_type() == lofty::picture::PictureType::CoverFront)
+                        .or_else(|| pictures.first())?;
+                    artwork_cache.and_then(|cache| cache.store(picture.data()))
+                })
+                .or(sidecar_art);
             Track {
                 path: path.to_path_buf(),
                 title,
@@ -222,7 +301,7 @@ pub fn read_track(path: &Path, artwork_cache: Option<&ArtworkCache>) -> Track {
             track_no: None,
             duration_ms: 0,
             modified_s,
-            artwork_path: None,
+            artwork_path: sidecar_art,
         },
     }
 }
@@ -469,6 +548,350 @@ pub fn save_playlists(dir: &Path, playlists: &[Playlist]) {
     }
 }
 
+/// Decodes Windows-1251 Cyrillic strings that were mistakenly stored/read as
+/// ISO-8859-1 (Latin-1), e.g. `Áëàòíàÿ æèçíü` -> `Блатная жизнь`.
+pub fn fix_cp1251_mojibake(input: &str) -> String {
+    if input.is_ascii() {
+        return input.to_string();
+    }
+    // If the string already contains real Cyrillic or any char > U+00FF, leave it alone.
+    if input.chars().any(|c| c as u32 > 0xFF) {
+        return input.to_string();
+    }
+    let non_ascii: Vec<u8> = input
+        .chars()
+        .filter_map(|c| {
+            let b = c as u32;
+            if (0x80..=0xFF).contains(&b) {
+                Some(b as u8)
+            } else {
+                None
+            }
+        })
+        .collect();
+    if non_ascii.len() < 2 {
+        return input.to_string();
+    }
+    // In CP1251, Cyrillic letters live in 0xC0..=0xFF (plus Ё=0xA8, ё=0xB8).
+    // Mojibake Cyrillic text has a very high ratio of bytes in 0xC0..=0xFF,
+    // whereas Western European Latin-1 text has occasional accented letters
+    // mixed with mostly ASCII letters.
+    let cyrillic_like = non_ascii
+        .iter()
+        .filter(|&&b| b >= 0xC0 || b == 0xA8 || b == 0xB8)
+        .count();
+    let ascii_letters = input.chars().filter(|c| c.is_ascii_alphabetic()).count();
+    if cyrillic_like * 10 < non_ascii.len() * 8 || cyrillic_like <= ascii_letters {
+        return input.to_string();
+    }
+
+    let mut out = String::with_capacity(input.len() * 2);
+    for ch in input.chars() {
+        let b = ch as u8;
+        out.push(cp1251_byte_to_char(b));
+    }
+    out
+}
+
+fn cp1251_byte_to_char(b: u8) -> char {
+    match b {
+        0x00..=0x7F => b as char,
+        0xA8 => 'Ё',
+        0xB8 => 'ё',
+        0xC0..=0xFF => char::from_u32(0x0410 + (b - 0xC0) as u32).unwrap_or('?'),
+        0x80 => 'Ђ',
+        0x81 => 'Ѓ',
+        0x82 => '‚',
+        0x83 => 'ѓ',
+        0x84 => '„',
+        0x85 => '…',
+        0x86 => '†',
+        0x87 => '‡',
+        0x88 => '€',
+        0x89 => '‰',
+        0x8A => 'Љ',
+        0x8B => '‹',
+        0x8C => 'Њ',
+        0x8D => 'Ќ',
+        0x8E => 'Ћ',
+        0x8F => 'Џ',
+        0x90 => 'ђ',
+        0x91 => '‘',
+        0x92 => '’',
+        0x93 => '“',
+        0x94 => '”',
+        0x95 => '•',
+        0x96 => '–',
+        0x97 => '—',
+        0x99 => '™',
+        0x9A => 'љ',
+        0x9B => '›',
+        0x9C => 'њ',
+        0x9D => 'ќ',
+        0x9E => 'ћ',
+        0x9F => 'џ',
+        0xA0 => '\u{00A0}',
+        0xA1 => 'Ў',
+        0xA2 => 'ў',
+        0xA3 => 'Ј',
+        0xA4 => '¤',
+        0xA5 => 'Ґ',
+        0xA6 => '¦',
+        0xA7 => '§',
+        0xA9 => '©',
+        0xAA => 'Є',
+        0xAB => '«',
+        0xAC => '¬',
+        0xAD => '\u{00AD}',
+        0xAE => '®',
+        0xAF => 'Ї',
+        0xB0 => '°',
+        0xB1 => '±',
+        0xB2 => 'І',
+        0xB3 => 'і',
+        0xB4 => 'ґ',
+        0xB5 => 'µ',
+        0xB6 => '¶',
+        0xB7 => '·',
+        0xB9 => '№',
+        0xBA => 'є',
+        0xBB => '»',
+        0xBC => 'ј',
+        0xBD => 'Ѕ',
+        0xBE => 'ѕ',
+        0xBF => 'ї',
+        _ => b as char,
+    }
+}
+
+pub fn normalize_match_key(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+pub fn find_matching_track(library: &[Track], title: &str, artist: &str) -> Option<PathBuf> {
+    let norm_title = normalize_match_key(title);
+    if norm_title.is_empty() {
+        return None;
+    }
+    let norm_artist = normalize_match_key(artist);
+    if !norm_artist.is_empty() {
+        if let Some(track) = library.iter().find(|t| {
+            normalize_match_key(&t.title) == norm_title
+                && (normalize_match_key(&t.artist).contains(&norm_artist)
+                    || norm_artist.contains(&normalize_match_key(&t.artist)))
+        }) {
+            return Some(track.path.clone());
+        }
+    }
+    // Fallback: match by normalized title (also handles downloaded filenames like artist__title_hash.m4a)
+    library
+        .iter()
+        .find(|t| {
+            let t_title = normalize_match_key(&t.title);
+            t_title == norm_title || (norm_title.len() >= 6 && t_title.contains(&norm_title))
+        })
+        .map(|t| t.path.clone())
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct DesktopImportSummary {
+    pub favorites_added: usize,
+    pub playlists_imported: usize,
+    pub playlist_tracks_matched: usize,
+}
+
+/// Non-destructively imports favorites and playlists from the Tauri desktop
+/// data directory (`~/.local/share/com.sonarium.desktop`) by matching tracks
+/// against the scanned local library.
+pub fn import_from_desktop(
+    desktop_dir: &Path,
+    library: &[Track],
+    favorites: &mut HashSet<PathBuf>,
+    playlists: &mut Vec<Playlist>,
+) -> DesktopImportSummary {
+    let mut summary = DesktopImportSummary::default();
+
+    // 1. Favorites
+    if let Ok(raw) = fs::read_to_string(desktop_dir.join("favorites.json")) {
+        if let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) {
+            if let Some(items) = json.get("favorites.tracks").and_then(|v| v.as_array()) {
+                for entry in items {
+                    let Some(tref) = entry.get("ref") else { continue };
+                    let title = tref.get("title").and_then(|v| v.as_str()).unwrap_or("");
+                    let artist = tref
+                        .get("artists")
+                        .and_then(|v| v.as_array())
+                        .and_then(|a| a.first())
+                        .and_then(|a| a.get("name"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    if let Some(path) = find_matching_track(library, title, artist) {
+                        if favorites.insert(path) {
+                            summary.favorites_added += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Playlists
+    let playlists_dir = desktop_dir.join("playlists");
+    if let Ok(entries) = fs::read_dir(&playlists_dir) {
+        let mut existing_names: HashSet<String> = playlists
+            .iter()
+            .map(|p| p.name.trim().to_ascii_lowercase())
+            .collect();
+        let mut files: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.extension().and_then(|e| e.to_str()) == Some("json")
+                    && p.file_name().and_then(|n| n.to_str()) != Some("index.json")
+            })
+            .collect();
+        files.sort();
+
+        for file in files {
+            let Ok(raw) = fs::read_to_string(&file) else { continue };
+            let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) else { continue };
+            let Some(pl) = json.get("playlist") else { continue };
+            let name = pl
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if name.is_empty() || existing_names.contains(&name.to_ascii_lowercase()) {
+                continue;
+            }
+            let id = pl
+                .get("id")
+                .and_then(|v| v.as_str())
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("desktop-{}", playlists.len() + 1));
+            let mut matched = Vec::new();
+            let mut remote_tracks = Vec::new();
+            let mut seen_paths = HashSet::new();
+            let mut seen_remote = HashSet::new();
+            if let Some(items) = pl.get("items").and_then(|v| v.as_array()) {
+                for item in items {
+                    let Some(track) = item.get("track") else { continue };
+                    let title = track.get("title").and_then(|v| v.as_str()).unwrap_or("");
+                    let artist = track
+                        .get("artists")
+                        .and_then(|v| v.as_array())
+                        .and_then(|a| a.first())
+                        .and_then(|a| a.get("name"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    let album = track
+                        .get("album")
+                        .and_then(|a| a.get("title").and_then(|v| v.as_str()).or_else(|| a.as_str()))
+                        .unwrap_or("")
+                        .to_string();
+                    let duration_ms = track
+                        .get("durationMs")
+                        .or_else(|| track.get("duration_ms"))
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0);
+                    if let Some(path) = find_matching_track(library, title, artist) {
+                        if seen_paths.insert(path.clone()) {
+                            matched.push(path);
+                        }
+                    } else if !title.trim().is_empty() {
+                        let key = format!(
+                            "{}::{}",
+                            artist.trim().to_ascii_lowercase(),
+                            title.trim().to_ascii_lowercase()
+                        );
+                        if seen_remote.insert(key) {
+                            remote_tracks.push(RemoteTrackRef {
+                                title: title.trim().to_string(),
+                                artist: artist.trim().to_string(),
+                                album,
+                                duration_ms,
+                            });
+                        }
+                    }
+                }
+            }
+            if !matched.is_empty() || !remote_tracks.is_empty() {
+                summary.playlist_tracks_matched += matched.len() + remote_tracks.len();
+                summary.playlists_imported += 1;
+                existing_names.insert(name.to_ascii_lowercase());
+                playlists.push(Playlist {
+                    id,
+                    name,
+                    tracks: matched,
+                    remote_tracks,
+                    artwork_path: None,
+                });
+            }
+        }
+    }
+
+    summary
+}
+
+pub fn load_plugin_settings(dir: &Path, plugin_id: &str) -> BTreeMap<String, serde_json::Value> {
+    let safe = plugin_id.replace(['/', '\\', '.'], "_");
+    let path = dir.join("plugin-settings").join(format!("{safe}.json"));
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_plugin_settings(
+    dir: &Path,
+    plugin_id: &str,
+    values: &BTreeMap<String, serde_json::Value>,
+) {
+    let folder = dir.join("plugin-settings");
+    let _ = fs::create_dir_all(&folder);
+    let safe = plugin_id.replace(['/', '\\', '.'], "_");
+    if let Ok(raw) = serde_json::to_string_pretty(values) {
+        let _ = fs::write(folder.join(format!("{safe}.json")), raw);
+    }
+}
+
+pub fn load_theme_name(dir: &Path) -> Option<String> {
+    fs::read_to_string(dir.join("theme.txt"))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+pub fn save_theme_name(dir: &Path, name: &str) {
+    let _ = fs::create_dir_all(dir);
+    let _ = fs::write(dir.join("theme.txt"), format!("{name}\n"));
+}
+
+/// Discovers additional JSON theme files in `<data_dir>/themes` and
+/// `~/.local/share/com.sonarium.desktop/themes/store`.
+pub fn discover_theme_files(dir: &Path) -> Vec<PathBuf> {
+    let mut roots = vec![dir.join("themes")];
+    if let Some(desktop) = desktop_data_dir() {
+        roots.push(desktop.join("themes/store"));
+    }
+    let mut files = Vec::new();
+    for root in roots {
+        let Ok(entries) = fs::read_dir(&root) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("json") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -555,6 +978,8 @@ mod tests {
             id: "1".into(),
             name: "Night drive".into(),
             tracks: vec![PathBuf::from("/music/a.flac")],
+            remote_tracks: Vec::new(),
+            artwork_path: None,
         }];
         save_playlists(&base, &playlists);
         assert_eq!(load_playlists(&base), playlists);
@@ -569,6 +994,62 @@ mod tests {
         assert!((load_volume(&base) - 0.42).abs() < 0.001);
         save_volume(&base, 9.0);
         assert_eq!(load_volume(&base), 1.0);
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn decodes_cp1251_mojibake_without_mangling_normal_text() {
+        assert_eq!(fix_cp1251_mojibake("Áëàòíàÿ æèçíü"), "Блатная жизнь");
+        assert_eq!(fix_cp1251_mojibake("Áëàòíîé Øàíñîí"), "Блатной Шансон");
+        assert_eq!(fix_cp1251_mojibake("Café del Mar"), "Café del Mar");
+        assert_eq!(fix_cp1251_mojibake("Björk"), "Björk");
+        assert_eq!(fix_cp1251_mojibake("Кино - Группа крови"), "Кино - Группа крови");
+    }
+
+    #[test]
+    fn imports_desktop_favorites_and_playlists_non_destructively() {
+        let base = env::temp_dir().join(format!(
+            "sonarium-gpui-import-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(base.join("playlists")).unwrap();
+        fs::write(
+            base.join("favorites.json"),
+            r#"{"favorites.tracks":[{"ref":{"title":"Creep","artists":[{"name":"Radiohead"}]}}]}"#,
+        )
+        .unwrap();
+        fs::write(
+            base.join("playlists/pl1.json"),
+            r#"{"playlist":{"id":"p1","name":"Alt Rock","items":[{"track":{"title":"Creep","artists":[{"name":"Radiohead"}]}}]}}"#,
+        )
+        .unwrap();
+        // index.json must be ignored
+        fs::write(base.join("playlists/index.json"), r#"{"entries":[]}"#).unwrap();
+
+        let lib = vec![track("Creep", "Radiohead", "Pablo Honey")];
+        let mut favs = HashSet::new();
+        let mut pls = Vec::new();
+        let summary = import_from_desktop(&base, &lib, &mut favs, &mut pls);
+        assert_eq!(summary.favorites_added, 1);
+        assert_eq!(summary.playlists_imported, 1);
+        assert_eq!(summary.playlist_tracks_matched, 1);
+
+        // Re-running import must be idempotent (no duplicate playlists/favorites)
+        let summary2 = import_from_desktop(&base, &lib, &mut favs, &mut pls);
+        assert_eq!(summary2.favorites_added, 0);
+        assert_eq!(summary2.playlists_imported, 0);
+        assert_eq!(pls.len(), 1);
+
+        // Plugin settings round-trip
+        let mut settings = BTreeMap::new();
+        settings.insert("archive.query".into(), serde_json::json!("Sun Ra"));
+        save_plugin_settings(&base, "archive.org", &settings);
+        assert_eq!(load_plugin_settings(&base, "archive.org"), settings);
+
         let _ = fs::remove_dir_all(base);
     }
 }
