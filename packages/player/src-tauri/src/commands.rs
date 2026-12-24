@@ -2,7 +2,7 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::BufReader;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{command, AppHandle, Emitter, Manager, State};
 use tokio_util::sync::CancellationToken;
@@ -14,9 +14,59 @@ pub fn is_flatpak() -> bool {
     std::env::var("FLATPAK_ID").is_ok()
 }
 
+fn confine_to_app_data(app: &AppHandle, path: &Path) -> Result<PathBuf, String> {
+    let root = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Failed to resolve app data directory: {error}"))?;
+    fs::create_dir_all(&root)
+        .map_err(|error| format!("Failed to create app data directory: {error}"))?;
+    let root_canon = fs::canonicalize(&root).map_err(|error| error.to_string())?;
+    let absolute = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        root_canon.join(path)
+    };
+    let mut clean = PathBuf::new();
+    for component in absolute.components() {
+        match component {
+            std::path::Component::Prefix(prefix) => clean.push(prefix.as_os_str()),
+            std::path::Component::RootDir => clean.push(std::path::Component::RootDir.as_os_str()),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                if !clean.pop() {
+                    return Err("Path escapes app data directory".to_string());
+                }
+            }
+            std::path::Component::Normal(value) => clean.push(value),
+        }
+    }
+    let mut existing = clean.as_path();
+    let mut suffix = Vec::new();
+    while !existing.exists() {
+        let Some(name) = existing.file_name() else {
+            return Err("Path escapes app data directory".to_string());
+        };
+        suffix.push(name.to_os_string());
+        existing = existing
+            .parent()
+            .ok_or_else(|| "Path escapes app data directory".to_string())?;
+    }
+    let mut resolved = fs::canonicalize(existing).map_err(|error| error.to_string())?;
+    for part in suffix.iter().rev() {
+        resolved.push(part);
+    }
+    if !resolved.starts_with(&root_canon) {
+        return Err("Path is outside the app data directory".to_string());
+    }
+    Ok(resolved)
+}
+
 #[command]
 #[specta::specta]
-pub fn copy_dir_recursive(from: PathBuf, to: PathBuf) -> Result<(), String> {
+pub fn copy_dir_recursive(app: AppHandle, from: PathBuf, to: PathBuf) -> Result<(), String> {
+    let from = confine_to_app_data(&app, &from)?;
+    let to = confine_to_app_data(&app, &to)?;
     fn inner(from: &Path, to: &Path) -> Result<(), std::io::Error> {
         fs::create_dir_all(to)?;
         for entry in fs::read_dir(from)? {
@@ -61,7 +111,13 @@ pub fn copy_dir_recursive(from: PathBuf, to: PathBuf) -> Result<(), String> {
 
 #[command]
 #[specta::specta]
-pub fn extract_zip(zip_path: PathBuf, dest_path: PathBuf) -> Result<(), String> {
+pub fn extract_zip(app: AppHandle, zip_path: PathBuf, dest_path: PathBuf) -> Result<(), String> {
+    let zip_path = confine_to_app_data(&app, &zip_path)?;
+    let dest_path = confine_to_app_data(&app, &dest_path)?;
+    extract_zip_impl(&zip_path, &dest_path)
+}
+
+fn extract_zip_impl(zip_path: &Path, dest_path: &Path) -> Result<(), String> {
     fn inner(zip_path: &Path, dest_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
         let file = File::open(zip_path)?;
         let mut archive = ZipArchive::new(BufReader::new(file))?;
@@ -96,7 +152,7 @@ pub fn extract_zip(zip_path: PathBuf, dest_path: PathBuf) -> Result<(), String> 
         Ok(())
     }
 
-    inner(&zip_path, &dest_path).map_err(|e| {
+    inner(zip_path, dest_path).map_err(|e| {
         log::error!("extract_zip failed for {:?}: {}", zip_path, e);
         e.to_string()
     })?;
@@ -107,10 +163,25 @@ pub fn extract_zip(zip_path: PathBuf, dest_path: PathBuf) -> Result<(), String> 
 
 #[command]
 #[specta::specta]
-pub fn sha256_file(path: PathBuf) -> Result<String, String> {
+pub fn sha256_file(app: AppHandle, path: PathBuf) -> Result<String, String> {
+    let path = confine_to_app_data(&app, &path)?;
     fn inner(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
-        let digest = Sha256::digest(fs::read(path)?);
-        Ok(digest.iter().map(|byte| format!("{:02x}", byte)).collect())
+        use std::io::Read;
+        let mut file = File::open(path)?;
+        let mut hasher = Sha256::new();
+        let mut buffer = [0u8; 64 * 1024];
+        loop {
+            let read = file.read(&mut buffer)?;
+            if read == 0 {
+                break;
+            }
+            hasher.update(&buffer[..read]);
+        }
+        Ok(hasher
+            .finalize()
+            .iter()
+            .map(|byte| format!("{:02x}", byte))
+            .collect())
     }
 
     inner(&path).map_err(|e| {
@@ -121,14 +192,16 @@ pub fn sha256_file(path: PathBuf) -> Result<String, String> {
 
 #[command]
 #[specta::specta]
-pub fn free_space(app: AppHandle) -> Result<u64, String> {
+pub fn free_space(app: AppHandle) -> Result<f64, String> {
     let root = app
         .path()
         .app_data_dir()
         .map_err(|error| format!("Failed to resolve app data directory: {error}"))?;
     fs::create_dir_all(&root)
         .map_err(|error| format!("Failed to create app data directory: {error}"))?;
-    free_space_for_path(&root)
+    // Specta forbids exporting u64 to TypeScript (BigInt precision rules), so
+    // expose the byte count as an f64 (safe up to 9 PB, far beyond any disk).
+    Ok(free_space_for_path(&root)? as f64)
 }
 
 #[cfg(unix)]
@@ -171,60 +244,30 @@ mod free_space_tests {
     }
 }
 
-
-/// Verify that `target` resolves strictly inside `base_dir` without `..`
-/// traversal or symlink escapes.
-pub(crate) fn is_path_within_base(base_dir: &Path, target: &Path) -> bool {
-    if target
-        .components()
-        .any(|c| matches!(c, Component::ParentDir))
-    {
-        return false;
-    }
-    let Ok(canon_base) = fs::canonicalize(base_dir) else {
-        return false;
-    };
-    let mut ancestor = target;
-    let mut suffix_parts: Vec<&std::ffi::OsStr> = Vec::new();
-    while !ancestor.exists() {
-        let Some(name) = ancestor.file_name() else {
-            return false;
-        };
-        suffix_parts.push(name);
-        let Some(parent) = ancestor.parent() else {
-            return false;
-        };
-        ancestor = parent;
-    }
-    let Ok(mut resolved) = fs::canonicalize(ancestor) else {
-        return false;
-    };
-    for part in suffix_parts.into_iter().rev() {
-        resolved.push(part);
-    }
-    resolved.starts_with(&canon_base)
-}
-
-fn ensure_within_app_data(app: &AppHandle, target: &Path) -> Result<(), String> {
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
-    let _ = fs::create_dir_all(&data_dir);
-    if is_path_within_base(&data_dir, target) {
-        Ok(())
-    } else {
-        log::warn!("Blocked write outside app data dir: {:?}", target);
-        Err("Refusing to write outside app data directory".to_string())
-    }
-}
-
-fn parse_total_from_content_range(header_val: &str) -> Option<u64> {
-    let (_, total_str) = header_val.split_once('/')?;
-    if total_str.trim() == "*" {
+/// Parse a `Content-Range: bytes start-end/total` header. Returns
+/// `(start, end, total)` where total is None for `*`.
+fn parse_content_range(header_val: &str) -> Option<(u64, u64, Option<u64>)> {
+    let (unit, range) = header_val.trim().split_once(' ')?;
+    if !unit.eq_ignore_ascii_case("bytes") {
         return None;
     }
-    total_str.trim().parse::<u64>().ok()
+    let (span, total_str) = range.split_once('/')?;
+    let (start_str, end_str) = span.split_once('-')?;
+    let start = start_str.trim().parse::<u64>().ok()?;
+    let end = end_str.trim().parse::<u64>().ok()?;
+    if start > end {
+        return None;
+    }
+    end.checked_sub(start)?.checked_add(1)?;
+    let total = if total_str.trim() == "*" {
+        None
+    } else {
+        Some(total_str.trim().parse::<u64>().ok()?)
+    };
+    if total.is_some_and(|total| end >= total) {
+        return None;
+    }
+    Some((start, end, total))
 }
 
 #[derive(Default)]
@@ -291,6 +334,34 @@ fn emit_download_progress(
     );
 }
 
+/// Downloads are a network boundary of their own: the frontend passes the URL
+/// straight through, so strict offline has to reject remote hosts here too.
+/// Loopback stays usable for the local stream server.
+fn check_download_url(url: &str, strict_offline: bool) -> Result<reqwest::Url, String> {
+    let parsed = reqwest::Url::parse(url).map_err(|e| format!("Invalid URL: {e}"))?;
+    crate::offline::check_url_with(&parsed, strict_offline)?;
+    crate::net::validate_http_url(&parsed, true)?;
+    Ok(parsed)
+}
+
+fn sanitize_reqwest_error(error: reqwest::Error) -> reqwest::Error {
+    error.without_url()
+}
+
+/// Keep only the origin before a URL reaches the log. Signed media URLs put
+/// credentials in the query or the path, and the path can also carry the
+/// caller IP. The host is enough to diagnose a download failure.
+fn log_url(url: &str) -> String {
+    reqwest::Url::parse(url)
+        .ok()
+        .and_then(|parsed| {
+            parsed
+                .host_str()
+                .map(|host| format!("{}://{}", parsed.scheme(), host))
+        })
+        .unwrap_or_else(|| "<invalid url>".to_string())
+}
+
 #[command]
 #[specta::specta]
 pub async fn download_file(
@@ -307,7 +378,11 @@ pub async fn download_file(
     use tokio::io::AsyncWriteExt;
 
     const CHUNK_SIZE: u64 = 4 * 1024 * 1024;
+    // A range response should never be much larger than the requested chunk.
+    const MAX_RANGE_BODY_BYTES: usize = (CHUNK_SIZE as usize) * 2;
     const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
+
+    check_download_url(&url, crate::offline::is_strict_offline())?;
 
     async fn stream_body_to_file(
         app: &AppHandle,
@@ -324,7 +399,7 @@ pub async fn download_file(
             if cancel.is_some_and(|token| token.is_cancelled()) {
                 return Err("download cancelled".into());
             }
-            let chunk = chunk?;
+            let chunk = chunk.map_err(sanitize_reqwest_error)?;
             file.write_all(&chunk).await?;
             downloaded += chunk.len() as u64;
             if last_emit.elapsed() >= Duration::from_millis(250) {
@@ -334,6 +409,28 @@ pub async fn download_file(
         }
         emit_download_progress(app, download_id, downloaded, total);
         Ok(())
+    }
+
+    async fn read_limited_bytes(
+        response: reqwest::Response,
+        limit: usize,
+    ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+        use futures::StreamExt;
+        if let Some(length) = response.content_length() {
+            if length > limit as u64 {
+                return Err(format!("Response body too large for range request").into());
+            }
+        }
+        let mut stream = response.bytes_stream();
+        let mut bytes = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(sanitize_reqwest_error)?;
+            if bytes.len().saturating_add(chunk.len()) > limit {
+                return Err(format!("Response body too large for range request").into());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        Ok(bytes)
     }
 
     async fn inner(
@@ -348,14 +445,15 @@ pub async fn download_file(
             Some((d, e)) => (d.to_string(), Some(e.to_string())),
             None => (raw_str.to_string(), None),
         };
-        let dest_path = Path::new(&dest_str);
-        ensure_within_app_data(app, dest_path)?;
+        let confined_dest = confine_to_app_data(app, Path::new(&dest_str))
+            .map_err(|message| std::io::Error::new(std::io::ErrorKind::InvalidInput, message))?;
+        let dest_path = confined_dest.as_path();
 
         if cancel.is_some_and(|token| token.is_cancelled()) {
             return Err("download cancelled".into());
         }
 
-        log::info!("Downloading {} to {:?}", url, dest_path);
+        log::info!("Downloading {} to {:?}", log_url(&url), dest_path);
 
         let client = crate::net::http_client_builder()
             .user_agent(USER_AGENT)
@@ -378,17 +476,31 @@ pub async fn download_file(
 
             // Use Range-chunked requests first: avoids YouTube googlevideo.com non-Range throttling/stalls
             let first_range = format!("bytes=0-{}", CHUNK_SIZE - 1);
-            let first_resp = client.get(url).header(RANGE, &first_range).send().await?;
+            let first_resp = client
+                .get(url)
+                .header(RANGE, &first_range)
+                .send()
+                .await
+                .map_err(sanitize_reqwest_error)?;
             let status = first_resp.status();
 
             if status == StatusCode::PARTIAL_CONTENT {
-                let total_len = first_resp
+                let Some((start, end, total_len)) = first_resp
                     .headers()
                     .get(reqwest::header::CONTENT_RANGE)
                     .and_then(|v| v.to_str().ok())
-                    .and_then(parse_total_from_content_range);
+                    .and_then(parse_content_range)
+                else {
+                    return Err("Range response is missing a valid Content-Range header".into());
+                };
+                if start != 0 {
+                    return Err("Range response started at an unexpected offset".into());
+                }
 
-                let first_bytes = first_resp.bytes().await?;
+                let first_bytes = read_limited_bytes(first_resp, MAX_RANGE_BODY_BYTES).await?;
+                if first_bytes.len() as u64 != end - start + 1 {
+                    return Err("Range response length did not match Content-Range".into());
+                }
                 file.write_all(&first_bytes).await?;
                 let mut offset = first_bytes.len() as u64;
                 emit_download_progress(app, download_id, offset, total_len);
@@ -399,8 +511,8 @@ pub async fn download_file(
                             return Err("download cancelled".into());
                         }
                         let range_end = total_len
-                            .map(|t| (offset + CHUNK_SIZE - 1).min(t - 1))
-                            .unwrap_or(offset + CHUNK_SIZE - 1);
+                            .map(|t| offset.saturating_add(CHUNK_SIZE - 1).min(t - 1))
+                            .unwrap_or(offset.saturating_add(CHUNK_SIZE - 1));
                         let range_hdr = format!("bytes={offset}-{range_end}");
 
                         let mut chunk_data = None;
@@ -411,18 +523,61 @@ pub async fn download_file(
                             match client.get(url).header(RANGE, &range_hdr).send().await {
                                 Ok(resp) => {
                                     let st = resp.status();
-                                    if st == StatusCode::RANGE_NOT_SATISFIABLE
-                                        && total_len.is_none()
-                                    {
-                                        reached_eof = true;
-                                        break;
-                                    }
-                                    if !st.is_success() && st != StatusCode::PARTIAL_CONTENT {
+                                    if st == StatusCode::RANGE_NOT_SATISFIABLE {
+                                        if total_len.is_none() {
+                                            reached_eof = true;
+                                            break;
+                                        }
                                         last_err = Some(format!("HTTP error: {st}"));
                                         continue;
                                     }
-                                    match resp.bytes().await {
+                                    if st != StatusCode::PARTIAL_CONTENT {
+                                        last_err = Some(format!("HTTP error: {st}"));
+                                        continue;
+                                    }
+                                    let Some((chunk_start, chunk_end, chunk_total)) = resp
+                                        .headers()
+                                        .get(reqwest::header::CONTENT_RANGE)
+                                        .and_then(|v| v.to_str().ok())
+                                        .and_then(parse_content_range)
+                                    else {
+                                        last_err = Some(
+                                            "Range response is missing a valid Content-Range header"
+                                                .to_string(),
+                                        );
+                                        continue;
+                                    };
+                                    if chunk_start != offset {
+                                        last_err = Some(format!(
+                                            "Range response started at {chunk_start} instead of {offset}"
+                                        ));
+                                        continue;
+                                    }
+                                    if total_len.is_some_and(|expected| {
+                                        chunk_total != Some(expected)
+                                    }) {
+                                        last_err =
+                                            Some("Range response total length changed".to_string());
+                                        continue;
+                                    }
+                                    match read_limited_bytes(resp, MAX_RANGE_BODY_BYTES).await {
                                         Ok(b) => {
+                                            if b.len() as u64 != chunk_end - chunk_start + 1 {
+                                                last_err = Some(
+                                                    "Range response length did not match Content-Range"
+                                                        .to_string(),
+                                                );
+                                                continue;
+                                            }
+                                            if total_len.is_some_and(|total| {
+                                                offset.saturating_add(b.len() as u64) > total
+                                            }) {
+                                                last_err = Some(
+                                                    "Range response exceeded the expected file length"
+                                                        .to_string(),
+                                                );
+                                                continue;
+                                            }
                                             chunk_data = Some(b);
                                             break;
                                         }
@@ -432,7 +587,7 @@ pub async fn download_file(
                                     }
                                 }
                                 Err(e) => {
-                                    last_err = Some(e.to_string());
+                                    last_err = Some(sanitize_reqwest_error(e).to_string());
                                 }
                             }
                         }
@@ -446,7 +601,7 @@ pub async fn download_file(
                                 .into());
                         };
                         if bytes.is_empty() {
-                            break;
+                            return Err("Range response returned no data".into());
                         }
                         if cancel.is_some_and(|token| token.is_cancelled()) {
                             return Err("download cancelled".into());
@@ -456,10 +611,22 @@ pub async fn download_file(
                         emit_download_progress(app, download_id, offset, total_len);
                     }
                 }
+                if let Some(total) = total_len {
+                    if offset != total {
+                        return Err(format!(
+                            "Download ended early: expected {total} bytes, got {offset}"
+                        )
+                        .into());
+                    }
+                }
             } else if status.is_success() {
                 // Non-range server (200 OK): stream with a client that has no total timeout
                 drop(first_resp);
-                let resp = stream_client.get(url).send().await?;
+                let resp = stream_client
+                    .get(url)
+                    .send()
+                    .await
+                    .map_err(sanitize_reqwest_error)?;
                 if !resp.status().is_success() {
                     return Err(format!("HTTP error: {}", resp.status()).into());
                 }
@@ -471,7 +638,11 @@ pub async fn download_file(
                     .timeout(Duration::from_secs(300))
                     .connect_timeout(Duration::from_secs(20))
                     .build()?;
-                let resp = fallback_client.get(url).send().await?;
+                let resp = fallback_client
+                    .get(url)
+                    .send()
+                    .await
+                    .map_err(sanitize_reqwest_error)?;
                 if !resp.status().is_success() {
                     return Err(format!("HTTP error: {}", resp.status()).into());
                 }
@@ -498,7 +669,7 @@ pub async fn download_file(
 
         fs::rename(&tmp_path, dest_path)?;
 
-        // On desktop, also save a copy to ~/Downloads/Sonarium if export_name is provided;
+        // On desktop, also save a copy to ~/Downloads/Nuclear if export_name is provided;
         // on Android, NuclearAndroid.exportToPublicDownloads writes via MediaStore.Downloads.
         #[cfg(not(target_os = "android"))]
         if let Some(nice_name) = export_name {
@@ -535,7 +706,7 @@ pub async fn download_file(
     }
 
     result.map_err(|e| {
-        log::error!("download_file failed for {}: {}", url, e);
+        log::error!("download_file failed for {}: {}", log_url(&url), e);
         e.to_string()
     })
 }
@@ -579,6 +750,7 @@ fn ensure_official_release_url(url: &str) -> Result<(), String> {
 #[specta::specta]
 pub async fn self_update_appimage(app: tauri::AppHandle, url: String) -> Result<bool, String> {
     ensure_official_release_url(&url)?;
+    crate::offline::check_network()?;
     #[cfg(target_os = "linux")]
     {
         use futures::StreamExt;
@@ -765,6 +937,7 @@ pub fn get_runtime_platform() -> RuntimePlatformInfo {
 #[specta::specta]
 pub async fn self_update_windows(app: tauri::AppHandle, url: String) -> Result<bool, String> {
     ensure_official_release_url(&url)?;
+    crate::offline::check_network()?;
     #[cfg(target_os = "windows")]
     {
         use futures::StreamExt;
@@ -857,6 +1030,7 @@ pub async fn self_update_windows(app: tauri::AppHandle, url: String) -> Result<b
 #[specta::specta]
 pub async fn self_update_macos(app: tauri::AppHandle, url: String) -> Result<bool, String> {
     ensure_official_release_url(&url)?;
+    crate::offline::check_network()?;
     #[cfg(target_os = "macos")]
     {
         use futures::StreamExt;
@@ -939,17 +1113,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[test]
-    fn scoped_path_check_rejects_outside_and_traversal() {
-        let base = tempfile::tempdir().unwrap();
-        let inside = base.path().join("downloads").join("song.m4a");
-        assert!(is_path_within_base(base.path(), &inside));
-        let traversal = base.path().join("downloads").join("..").join("..").join("evil.sh");
-        assert!(!is_path_within_base(base.path(), &traversal));
-        let outside = std::env::temp_dir().join("outside-sonarium.bin");
-        assert!(!is_path_within_base(base.path(), &outside));
-    }
-
     fn only_official_release_urls_are_accepted_for_self_update() {
         assert!(is_official_release_url(
             "https://github.com/sonariumapp/sonarium-desktop/releases/download/v1.0.0/Sonarium.AppImage"
@@ -1000,7 +1163,7 @@ mod tests {
                 ],
             );
 
-            extract_zip(zip_path, dest_path.clone()).unwrap();
+            extract_zip_impl(&zip_path, &dest_path).unwrap();
 
             assert_eq!(
                 fs::read_to_string(dest_path.join("file1.txt")).unwrap(),
@@ -1031,7 +1194,7 @@ mod tests {
                 ],
             );
 
-            extract_zip(zip_path, dest_path.clone()).unwrap();
+            extract_zip_impl(&zip_path, &dest_path).unwrap();
 
             assert_eq!(
                 fs::read_to_string(dest_path.join("root.txt")).unwrap(),
@@ -1056,7 +1219,7 @@ mod tests {
             create_test_zip(&zip_path, &[("file.txt", b"content")]);
 
             assert!(!dest_path.exists());
-            extract_zip(zip_path, dest_path.clone()).unwrap();
+            extract_zip_impl(&zip_path, &dest_path).unwrap();
             assert!(dest_path.exists());
         }
 
@@ -1066,7 +1229,7 @@ mod tests {
             let zip_path = temp.path().join("nonexistent.zip");
             let dest_path = temp.path().join("output");
 
-            let result = extract_zip(zip_path, dest_path);
+            let result = extract_zip_impl(&zip_path, &dest_path);
 
             assert!(result.is_err());
         }
@@ -1079,9 +1242,94 @@ mod tests {
 
             fs::write(&zip_path, b"not a zip file").unwrap();
 
-            let result = extract_zip(zip_path, dest_path);
+            let result = extract_zip_impl(&zip_path, &dest_path);
 
             assert!(result.is_err());
+        }
+    }
+
+    mod download_file {
+        use super::*;
+
+        #[test]
+        fn blocks_remote_downloads_when_strict_offline() {
+            let error = check_download_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ", true)
+                .expect_err("remote download must be blocked");
+            assert!(error.contains("strict offline mode"));
+            assert!(error.contains("www.youtube.com"));
+        }
+
+        #[test]
+        fn allows_loopback_downloads_when_strict_offline() {
+            assert!(check_download_url("http://127.0.0.1:9100/stream/x", true).is_ok());
+            assert!(check_download_url("http://localhost:9100/local/x", true).is_ok());
+            assert!(check_download_url("http://[::1]:9100/local/x", true).is_ok());
+        }
+
+        #[test]
+        fn allows_remote_downloads_when_offline_mode_is_off() {
+            assert!(
+                check_download_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ", false).is_ok()
+            );
+        }
+
+        #[test]
+        fn rejects_unparseable_urls() {
+            assert!(check_download_url("not a url", false).is_err());
+        }
+
+        #[test]
+        fn rejects_private_scheme_and_cleartext_remote_downloads() {
+            for target in [
+                "file:///etc/passwd",
+                "ftp://example.com/a.mp3",
+                "http://example.com/a.mp3",
+                "https://192.168.1.1/a.mp3",
+                "https://10.0.0.1/a.mp3",
+                "https://[fc00::1]/a.mp3",
+                "https://[::ffff:127.0.0.1]/a.mp3",
+                "https://[64:ff9b::192.168.1.1]/a.mp3",
+            ] {
+                assert!(
+                    check_download_url(target, false).is_err(),
+                    "{target} must be rejected"
+                );
+            }
+            assert!(check_download_url("https://example.com/a.mp3", false).is_ok());
+            assert!(
+                check_download_url("https://[::ffff:127.0.0.1]/a.mp3", true).is_err(),
+                "mapped loopback is not on the loopback allowlist"
+            );
+        }
+
+        #[test]
+        fn parses_content_range_responses() {
+            assert_eq!(
+                parse_content_range("bytes 0-99/1000"),
+                Some((0, 99, Some(1000)))
+            );
+            assert_eq!(
+                parse_content_range("BYTES 100-199/*"),
+                Some((100, 199, None))
+            );
+            assert_eq!(parse_content_range("bytes 5-4/10"), None);
+            assert_eq!(parse_content_range("bytes 0-100/100"), None);
+            assert_eq!(parse_content_range("items 0-1/2"), None);
+            assert_eq!(parse_content_range("bytes 0-1"), None);
+            assert_eq!(parse_content_range("bytes 0-18446744073709551615/*"), None);
+        }
+
+        #[test]
+        fn log_url_drops_signed_query_parameters() {
+            assert_eq!(
+                log_url("https://rr1.googlevideo.com/videoplayback?expire=1&sig=secret&ip=1.2.3.4"),
+                "https://rr1.googlevideo.com"
+            );
+            assert_eq!(
+                log_url("https://apiv2.monochrome.st/stream/x:secret"),
+                "https://apiv2.monochrome.st"
+            );
+            assert_eq!(log_url("not a url"), "<invalid url>");
         }
     }
 }

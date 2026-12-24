@@ -12,6 +12,9 @@ export const defaultInvokeResult = async (cmd: string): Promise<unknown> => {
     case 'stream_server_port':
       // Any non-privileged local port works for tests.
       return 9100;
+    case 'stream_server_token':
+      // Empty token keeps historical test URL snapshots unchanged.
+      return '';
     case 'is_flatpak':
       return false;
     case 'free_space':

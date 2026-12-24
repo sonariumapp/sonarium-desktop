@@ -16,7 +16,7 @@ pub enum Audience {
 }
 
 /// Local DNS names (Pi-hole, NextDNS, router DNS, mDNS) are accepted so a
-/// custom resolver does not lock Nuclear Jam out. Public domains still fail
+/// custom resolver does not lock Sonarium Jam out. Public domains still fail
 /// the host check, which keeps DNS-rebinding pages out of the LAN server.
 fn is_private_dns_name(host: &str) -> bool {
     let host = host.to_ascii_lowercase();
@@ -76,7 +76,9 @@ impl Audience {
             Audience::LocalNetwork => {
                 caller.is_on_local_network() && caller.addresses_server_by_ip_or_localhost()
             }
-            Audience::ThisComputer => caller.is_this_computer(),
+            Audience::ThisComputer => {
+                caller.is_this_computer() && caller.addresses_server_by_ip_or_localhost()
+            }
         }
     }
 }
@@ -206,4 +208,12 @@ mod tests {
             StatusCode::OK
         );
     }
+    #[tokio::test]
+    async fn this_computer_rejects_a_rebound_public_hostname() {
+        assert_eq!(
+            status_for(Audience::ThisComputer, "127.0.0.1", "attacker.example:4120").await,
+            StatusCode::FORBIDDEN
+        );
+    }
+
 }

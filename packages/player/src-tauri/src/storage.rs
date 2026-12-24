@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use specta_typescript::Number;
 use tauri::{command, AppHandle, Manager};
 
 const MAX_SWEEP_DEPTH: usize = 8;
@@ -10,16 +11,22 @@ const PROTECTED_DIRS: [&str; 5] = ["downloads", "plugins", "databases", "playlis
 #[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct StorageBreakdown {
+    #[specta(type = Number<i64>)]
     pub cache_bytes: u64,
+    #[specta(type = Number<i64>)]
     pub downloads_bytes: u64,
+    #[specta(type = Number<i64>)]
     pub history_bytes: u64,
+    #[specta(type = Number<i64>)]
     pub plugins_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct StorageClearResult {
+    #[specta(type = Number<i64>)]
     pub removed_bytes: u64,
+    #[specta(type = Number<i64>)]
     pub removed_files: usize,
 }
 

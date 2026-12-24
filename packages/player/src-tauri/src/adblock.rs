@@ -64,8 +64,6 @@ const ALLOWED_HOSTS: &[&str] = &[
     "git.cafe",
     "sonarium.app",
     "sonariumapp.github.io",
-    "nuclear.app",
-    "nuclearplayer.org",
 ];
 
 fn blocked_hosts() -> &'static [&'static str] {

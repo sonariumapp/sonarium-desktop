@@ -12,6 +12,7 @@ pub mod logging;
 pub mod media_controls;
 pub mod mpd;
 pub mod net;
+pub mod offline;
 pub mod pagination;
 pub mod profile;
 pub mod registry_sign;
@@ -72,6 +73,8 @@ macro_rules! specta_commands {
             mpd::mpd_start,
             mpd::mpd_stop,
             stream_server::stream_server_port,
+            stream_server::stream_server_token,
+            offline::set_strict_offline,
             ytdlp_setup::ytdlp_ensure_installed,
             discord::discord_connect,
             discord::discord_disconnect,
@@ -214,6 +217,7 @@ pub fn run() {
                     );
                 }
             }
+            offline::sync_from_settings(app.handle());
             logging::mark_startup_complete();
             bridge::init_bridge(app.handle().clone());
             #[cfg(not(any(target_os = "android", target_os = "ios")))]

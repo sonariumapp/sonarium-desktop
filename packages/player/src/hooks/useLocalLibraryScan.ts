@@ -1,9 +1,12 @@
-import { invoke } from '@tauri-apps/api/core';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 
 import type { Track } from '@nuclearplayer/model';
 
+import {
+  appendStreamAuthToken,
+  getStreamServerInfo,
+} from '../services/streamServer';
 import { useDownloadStore } from '../stores/downloadStore';
 
 type LocalScanResult = {
@@ -47,13 +50,16 @@ export const useLocalLibraryScan = () => {
         try {
           const raw = bridge.scanLocalMusic();
           const parsed = JSON.parse(raw) as Array<Record<string, unknown>>;
-          const port = await invoke<number>('stream_server_port');
+          const { port, token } = await getStreamServerInfo();
           tracks = parsed
             .filter((entry) => typeof entry.path === 'string')
             .map((entry) => {
               const path = String(entry.path);
               const fileName = String(entry.fileName ?? '');
-              const url = `http://127.0.0.1:${port}/media/${base64Url(path)}`;
+              const url = appendStreamAuthToken(
+                `http://127.0.0.1:${port}/media/${base64Url(path)}`,
+                token,
+              );
               const durationMs =
                 typeof entry.durationMs === 'number'
                   ? entry.durationMs

@@ -229,9 +229,17 @@ impl IntoResponse for PairError {
     }
 }
 
+/// EventSource cannot set an Authorization header, so the SSE endpoint alone
+/// may take the token as a query parameter. Every other route requires the
+/// bearer header, keeping tokens out of server logs, referrers and history.
+fn query_token_allowed(path: &str) -> bool {
+    path.ends_with("/events")
+}
+
 fn token_from_request(request: &Request, query: Option<&TokenQuery>) -> Option<String> {
+    let path = request.uri().path();
     if let Some(token) = query.and_then(|query| query.token.clone()) {
-        if !token.is_empty() {
+        if !token.is_empty() && query_token_allowed(path) {
             return Some(token);
         }
     }
@@ -287,6 +295,15 @@ pub async fn require_token(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn query_tokens_are_limited_to_events() {
+        assert!(query_token_allowed("/api/events"));
+        assert!(query_token_allowed("/events"));
+        assert!(!query_token_allowed("/api/playback/play"));
+        assert!(!query_token_allowed("/api/auth/devices"));
+        assert!(!query_token_allowed("/api/queue"));
+    }
 
     #[test]
     fn token_hashes_are_stable_and_fixed_length() {

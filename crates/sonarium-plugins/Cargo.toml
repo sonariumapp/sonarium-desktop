@@ -1,0 +1,17 @@
+[package]
+name = "sonarium-plugins"
+version = "0.1.0"
+description = "Native core plugins and headless JSON-RPC community plugin host"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+sonarium-plugin-ui = { path = "../sonarium-plugin-ui" }
+sonarium-core = { path = "../sonarium-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+rquickjs = "0.15"
+url = "2.5"
