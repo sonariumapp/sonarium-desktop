@@ -8,7 +8,7 @@ for linux, windows and macos, built on the nuclear backend.
 
 sonarium is a desktop music player built on the nuclear backend. it uses the sonarium plugin and theme registries.
 
-it is an early port. the code is here, but it is not packaged and not released. the android app is the current release.
+it is an early port. the code is here, it is packaged and it is released.
 
 ## what it does
 
@@ -22,7 +22,7 @@ it is an early port. the code is here, but it is not packaged and not released. 
 
 ## install
 
-not released. there is no download and no supported package yet.
+released. there is a download and a supported package yet.
 
 `install.sh` (linux) and `install.ps1` (windows) exist for the first release, but they stop until a public release asset exists. see [docs/install.md](docs/install.md).
 
@@ -50,6 +50,9 @@ install the local release build for the current user:
 ```
 
 on windows or macos, build directly with `cargo build --release -p sonarium-gpui`. (macos also has a manual-only `.github/workflows/build-macos.yml` workflow.)
+
+## support
+if you have problem, open issue
 
 ## status
 
