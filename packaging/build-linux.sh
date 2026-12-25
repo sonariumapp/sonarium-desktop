@@ -96,6 +96,32 @@ EOF
   echo "Built $(basename "$RPM_TOP"/RPMS/"$ARCH"/*.rpm)"
 fi
 
-# 4. SHA-256 checksums
-(cd "$DIST" && sha256sum sonarium* > SHA256SUMS.txt)
+# 4. AppImage bundle
+APPIMAGE_TOOL="${APPIMAGETOOL:-$(command -v appimagetool || true)}"
+if [[ -n "$APPIMAGE_TOOL" && -x "$APPIMAGE_TOOL" ]]; then
+  APPDIR="$WORK/Sonarium.AppDir"
+  mkdir -p "$APPDIR/usr/bin" \
+           "$APPDIR/usr/share/applications" \
+           "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+  cp "$BIN" "$APPDIR/usr/bin/sonarium"
+  chmod 0755 "$APPDIR/usr/bin/sonarium"
+  cp "$SCRIPT_DIR/sonarium.desktop" "$APPDIR/usr/share/applications/sonarium.desktop"
+  cp "$SCRIPT_DIR/sonarium.desktop" "$APPDIR/sonarium.desktop"
+  cp "$SCRIPT_DIR/sonarium.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/sonarium.png"
+  cp "$SCRIPT_DIR/sonarium.png" "$APPDIR/sonarium.png"
+  cp "$SCRIPT_DIR/sonarium.png" "$APPDIR/.DirIcon"
+  cat > "$APPDIR/AppRun" <<'EOF'
+#!/usr/bin/env bash
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/bin/sonarium" "$@"
+EOF
+  chmod 0755 "$APPDIR/AppRun"
+  APPIMAGE_NAME="Sonarium-${VERSION}-${ARCH}.AppImage"
+  ARCH="$ARCH" APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE_TOOL" "$APPDIR" "$DIST/$APPIMAGE_NAME" >/dev/null
+  chmod 0755 "$DIST/$APPIMAGE_NAME"
+  echo "Built $DIST/$APPIMAGE_NAME"
+fi
+
+# 5. SHA-256 checksums
+(cd "$DIST" && sha256sum sonarium* Sonarium* 2>/dev/null > SHA256SUMS.txt)
 echo "Updated $DIST/SHA256SUMS.txt"
