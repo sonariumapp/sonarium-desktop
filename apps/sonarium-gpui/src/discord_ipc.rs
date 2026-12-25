@@ -28,6 +28,7 @@ const OP_PONG: u32 = 4;
 
 const MAX_FRAME_BYTES: usize = 256 * 1024;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(2);
+#[cfg(unix)]
 const READ_TIMEOUT: Duration = Duration::from_secs(1);
 
 #[cfg(unix)]
