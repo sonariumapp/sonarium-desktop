@@ -17,7 +17,7 @@ sonarium-plugin-ui = { path = "../../crates/sonarium-plugin-ui" }
 sonarium-plugins = { path = "../../crates/sonarium-plugins" }
 sonarium-themes = { path = "../../crates/sonarium-themes" }
 gpui = "0.3"
-gpui_platform = { version = "0.3", features = ["wayland", "x11"] }
+gpui_platform = "0.3"
 rodio = { version = "0.23", default-features = false, features = [
   "playback",
   "flac",
@@ -39,6 +39,8 @@ futures-core = "0.3"
 futures-util = "0.3"
 zip = "8.0"
 pgp = { version = "0.21", default-features = false }
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { version = "0.3", features = ["wayland", "x11"] }
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 [dev-dependencies]

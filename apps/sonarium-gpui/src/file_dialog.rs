@@ -1,9 +1,9 @@
-use std::env;
 use std::path::PathBuf;
 use std::process::Command;
 
+#[cfg(target_os = "linux")]
 fn home_dir() -> String {
-    env::var("HOME").unwrap_or_else(|_| ".".to_string())
+    std::env::var("HOME").unwrap_or_else(|_| ".".to_string())
 }
 
 fn parse_dialog_output(stdout: &[u8], success: bool) -> Option<PathBuf> {
@@ -19,6 +19,7 @@ fn parse_dialog_output(stdout: &[u8], success: bool) -> Option<PathBuf> {
     }
 }
 
+#[cfg(target_os = "linux")]
 pub fn pick_folder(title: &str) -> Result<Option<PathBuf>, String> {
     let home = home_dir();
     if let Ok(out) = Command::new("kdialog")
@@ -40,6 +41,7 @@ pub fn pick_folder(title: &str) -> Result<Option<PathBuf>, String> {
     Err("No native file dialog available (install kdialog or zenity)".to_string())
 }
 
+#[cfg(target_os = "linux")]
 pub fn pick_file(
     title: &str,
     filter_label: &str,
@@ -61,6 +63,71 @@ pub fn pick_file(
         return Ok(parse_dialog_output(&out.stdout, out.status.success()));
     }
     Err("No native file dialog available (install kdialog or zenity)".to_string())
+}
+
+#[cfg(target_os = "macos")]
+pub fn pick_folder(title: &str) -> Result<Option<PathBuf>, String> {
+    let safe_title = title.replace('"', "");
+    let script = format!("POSIX path of (choose folder with prompt \"{safe_title}\")");
+    let out = Command::new("osascript")
+        .args(["-e", &script])
+        .output()
+        .map_err(|e| format!("osascript failed: {e}"))?;
+    Ok(parse_dialog_output(&out.stdout, out.status.success()))
+}
+
+#[cfg(target_os = "macos")]
+pub fn pick_file(
+    title: &str,
+    _filter_label: &str,
+    _ext_glob: &str,
+) -> Result<Option<PathBuf>, String> {
+    let safe_title = title.replace('"', "");
+    let script = format!("POSIX path of (choose file with prompt \"{safe_title}\")");
+    let out = Command::new("osascript")
+        .args(["-e", &script])
+        .output()
+        .map_err(|e| format!("osascript failed: {e}"))?;
+    Ok(parse_dialog_output(&out.stdout, out.status.success()))
+}
+
+#[cfg(target_os = "windows")]
+pub fn pick_folder(title: &str) -> Result<Option<PathBuf>, String> {
+    let safe_title = title.replace('\'', "");
+    let script = format!(
+        "Add-Type -AssemblyName System.Windows.Forms; \
+         $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+         $d.Description = '{safe_title}'; \
+         if ($d.ShowDialog() -eq 'OK') {{ Write-Output $d.SelectedPath }}"
+    );
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-Command", &script])
+        .output()
+        .map_err(|e| format!("powershell failed: {e}"))?;
+    Ok(parse_dialog_output(&out.stdout, out.status.success()))
+}
+
+#[cfg(target_os = "windows")]
+pub fn pick_file(
+    title: &str,
+    filter_label: &str,
+    ext_glob: &str,
+) -> Result<Option<PathBuf>, String> {
+    let safe_title = title.replace('\'', "");
+    let safe_label = filter_label.replace('\'', "");
+    let filter_ext = ext_glob.replace(' ', ";");
+    let script = format!(
+        "Add-Type -AssemblyName System.Windows.Forms; \
+         $d = New-Object System.Windows.Forms.OpenFileDialog; \
+         $d.Title = '{safe_title}'; \
+         $d.Filter = '{safe_label} ({filter_ext})|{filter_ext}|All Files (*.*)|*.*'; \
+         if ($d.ShowDialog() -eq 'OK') {{ Write-Output $d.FileName }}"
+    );
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-Command", &script])
+        .output()
+        .map_err(|e| format!("powershell failed: {e}"))?;
+    Ok(parse_dialog_output(&out.stdout, out.status.success()))
 }
 
 #[cfg(test)]

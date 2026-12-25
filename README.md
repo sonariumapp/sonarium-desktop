@@ -28,24 +28,28 @@ not released. there is no download and no supported package yet.
 
 ## build
 
-needs node 24+, pnpm 12, rust and the linux desktop libraries (webkitgtk 4.1, gtk3, libayatana-appindicator, librsvg, gstreamer).
+needs rust (stable), clang/lld and linux desktop dev libraries (wayland/x11, alsa, dbus, fontconfig, vulkan/gpu drivers).
 
-with nix:
-
-```sh
-nix develop
-corepack pnpm install
-corepack pnpm tauri dev
-```
-
-without nix:
+build and test the native gpui shell:
 
 ```sh
-corepack pnpm install
-corepack pnpm tauri build
+cargo test --workspace
+cargo build --release -p sonarium-gpui
 ```
 
-packaging and platform notes live in [docs/platform-support.md](docs/platform-support.md) and [docs/nix.md](docs/nix.md).
+package locally on linux (produces `.tar.gz`, `.deb`, `.rpm` and `SHA256SUMS.txt` in `dist/`):
+
+```sh
+./packaging/build-linux.sh
+```
+
+install the local release build for the current user:
+
+```sh
+./packaging/install-linux.sh
+```
+
+on windows or macos, build directly with `cargo build --release -p sonarium-gpui`. (macos also has a manual-only `.github/workflows/build-macos.yml` workflow.)
 
 ## status
 

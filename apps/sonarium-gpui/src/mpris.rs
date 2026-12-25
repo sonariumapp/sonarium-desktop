@@ -1,14 +1,22 @@
 
-use std::collections::HashMap;
 use std::path::PathBuf;
+#[cfg(target_os = "linux")]
+use std::collections::HashMap;
+#[cfg(target_os = "linux")]
 use std::sync::mpsc::{self, Receiver, Sender};
+#[cfg(target_os = "linux")]
 use std::sync::{Arc, Mutex};
+#[cfg(target_os = "linux")]
 use std::thread;
 
+#[cfg(target_os = "linux")]
 use zbus::fdo;
+#[cfg(target_os = "linux")]
 use zbus::object_server::SignalEmitter;
+#[cfg(target_os = "linux")]
 use zbus::zvariant::{ObjectPath, OwnedValue, Value};
 
+#[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub enum MprisCommand {
     Play,
@@ -24,6 +32,7 @@ pub enum MprisCommand {
     SetLoopStatus(String),
 }
 
+#[allow(dead_code)]
 #[derive(Clone, Debug, PartialEq)]
 pub struct MprisSnapshot {
     pub playing: bool,
@@ -63,7 +72,11 @@ impl Default for MprisSnapshot {
     }
 }
 
-struct RootInterface;
+#[cfg(target_os = "linux")]
+mod linux_impl {
+    use super::*;
+
+    struct RootInterface;
 
 #[zbus::interface(name = "org.mpris.MediaPlayer2")]
 impl RootInterface {
@@ -390,5 +403,25 @@ impl MprisHandle {
             out.push(cmd);
         }
         out
+    }
+}
+}
+
+#[cfg(target_os = "linux")]
+pub use linux_impl::MprisHandle;
+
+#[cfg(not(target_os = "linux"))]
+pub struct MprisHandle;
+
+#[cfg(not(target_os = "linux"))]
+impl MprisHandle {
+    pub fn new() -> Self {
+        Self
+    }
+
+    pub fn update(&mut self, _snapshot: MprisSnapshot) {}
+
+    pub fn poll_commands(&self) -> Vec<MprisCommand> {
+        Vec::new()
     }
 }
