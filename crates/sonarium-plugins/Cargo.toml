@@ -15,3 +15,4 @@ serde_json.workspace = true
 thiserror.workspace = true
 rquickjs = "0.15"
 url = "2.5"
+ed25519-dalek = "2"

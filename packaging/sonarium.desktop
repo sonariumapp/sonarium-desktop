@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sonarium
+GenericName=Music Player
+Comment=Native GPUI Desktop Music Player
+Exec=sonarium
+Icon=sonarium
+Terminal=false
+Categories=AudioVideo;Audio;Player;Music;
+Keywords=music;audio;player;streaming;playlist;lyrics;
+StartupWMClass=sonarium

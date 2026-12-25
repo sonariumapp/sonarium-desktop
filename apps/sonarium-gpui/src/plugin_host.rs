@@ -26,6 +26,38 @@ pub struct OnlineTrack {
     pub duration_ms: u64,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OnlineAlbum {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub year: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RegistryThemeEntry {
+    pub id: String,
+    pub name: String,
+    pub author: String,
+    pub description: String,
+    pub path: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RegistryPluginEntry {
+    pub id: String,
+    pub name: String,
+    pub author: String,
+    pub description: String,
+    pub version: String,
+    pub categories: Vec<String>,
+    pub download_url: Option<String>,
+    pub sha256: Option<String>,
+}
+
+const REGISTRY_PUBLIC_KEY: &str =
+    "623c15afe670df834582954ee7e3f670b022fa6d22ccaa6dc0f7bc20490172a8";
+
 #[derive(Debug)]
 pub enum PluginHostEvent {
     Status {
@@ -41,6 +73,22 @@ pub enum PluginHostEvent {
         provider: String,
         items: Vec<OnlineTrack>,
     },
+    StreamCandidates {
+        key: String,
+        title: String,
+        artist: String,
+        items: Vec<OnlineTrack>,
+    },
+    OnlineArtistLoaded {
+        artist: String,
+        albums: Vec<OnlineAlbum>,
+        top_tracks: Vec<OnlineTrack>,
+    },
+    OnlineAlbumLoaded {
+        album: String,
+        artist: String,
+        tracks: Vec<OnlineTrack>,
+    },
     StreamReady {
         title: String,
         artist: String,
@@ -48,11 +96,13 @@ pub enum PluginHostEvent {
         bytes: Vec<u8>,
     },
     StreamFileReady {
+        gen: u64,
         title: String,
         artist: String,
         album: String,
         path: PathBuf,
         duration_ms: u64,
+        artwork_path: Option<PathBuf>,
     },
     SpotifyPlaylist {
         name: String,
@@ -66,6 +116,40 @@ pub enum PluginHostEvent {
     MetadataEnriched {
         path: PathBuf,
         override_data: MetadataOverride,
+    },
+    TrackDownloaded {
+        title: String,
+        artist: String,
+        path: PathBuf,
+    },
+    PlaylistTrackDownloaded {
+        playlist_id: String,
+        title: String,
+        artist: String,
+        path: PathBuf,
+    },
+    BackupRestored {
+        summary: String,
+    },
+    ThemeRegistryLoaded {
+        items: Vec<RegistryThemeEntry>,
+    },
+    ThemeInstalled {
+        name: String,
+    },
+    PluginRegistryLoaded {
+        verified: bool,
+        items: Vec<RegistryPluginEntry>,
+    },
+    PluginInstalled {
+        name: String,
+    },
+    PluginUninstalled {
+        id: String,
+    },
+    DialogPicked {
+        purpose: String,
+        path: PathBuf,
     },
 }
 
@@ -142,13 +226,25 @@ async fn handle_command(
         item.method.as_str(),
         "archive.search"
             | "archive.resolve"
+            | "online.search"
             | "online.youtube.search"
             | "online.youtube.play_query"
             | "online.youtube.prefetch"
             | "online.archive.search"
+            | "online.download"
+            | "stream.candidates"
+            | "online.artist.browse"
+            | "online.album.browse"
+            | "playlist.import_url"
+            | "playlist.download_all"
             | "metadata.enrich"
             | "spotify.import"
+            | "ytdlp.install"
             | "monochrome.test"
+            | "registry.fetch_themes"
+            | "registry.install_theme"
+            | "registry.fetch_plugins"
+            | "registry.install_plugin"
             | "sync.connect"
             | "sync.run"
     );
@@ -161,7 +257,7 @@ async fn handle_command(
             });
             if matches!(
                 item.method.as_str(),
-                "online.youtube.search" | "online.archive.search"
+                "online.search" | "online.youtube.search" | "online.archive.search"
             ) {
                 let _ = tx.send(PluginHostEvent::OnlineResults {
                     provider: item.plugin_id.clone(),
@@ -175,15 +271,31 @@ async fn handle_command(
     match item.method.as_str() {
         "archive.search" => run_archive_search(client, &item.params, tx).await,
         "archive.resolve" => run_archive_resolve(client, &item.params, tx).await,
+        "online.search" => run_online_unified_search(client, &item.params, tx).await,
         "online.youtube.search" => run_online_youtube_search(&item.params, tx),
         "online.youtube.play_query" => run_online_youtube_play_query(client, &item.params, tx).await,
         "online.youtube.prefetch" => run_online_youtube_prefetch(&item.params),
         "online.archive.search" => run_online_archive_search(client, &item.params, tx).await,
         "online.play" => run_online_play(client, &item.params, tx).await,
+        "online.download" => run_online_download(client, &item.params, tx).await,
+        "stream.candidates" => run_stream_candidates(client, &item.params, tx).await,
+        "online.artist.browse" => run_online_artist_browse(client, &item.params, tx).await,
+        "online.album.browse" => run_online_album_browse(client, &item.params, tx).await,
+        "playlist.import_url" => run_playlist_import_url(client, &item.params, tx).await,
+        "playlist.download_all" => run_playlist_download_all(&item.params, tx),
         "backup.export" => run_backup_export(&item.params, tx),
+        "backup.restore" => run_backup_restore(&item.params, tx).await,
+        "registry.fetch_themes" => run_registry_fetch_themes(client, tx).await,
+        "registry.install_theme" => run_registry_install_theme(client, &item.params, tx).await,
+        "registry.fetch_plugins" => run_registry_fetch_plugins(client, tx).await,
+        "registry.install_plugin" => run_registry_install_plugin(client, &item.params, tx).await,
+        "registry.uninstall_plugin" => run_registry_uninstall_plugin(&item.params, tx),
+        "dialog.pick_folder" => run_dialog_pick_folder(&item.params, tx),
+        "dialog.pick_file" => run_dialog_pick_file(&item.params, tx),
         "lyrics.fetch" => run_lyrics_fetch(client, &item.params, tx).await,
         "metadata.enrich" => run_metadata_enrich(client, &item.params, tx).await,
         "spotify.import" => run_spotify_import(client, &item.params, tx).await,
+        "ytdlp.install" => run_ytdlp_install(&item.params, tx).await,
         "youtube.test" => run_youtube_test(&item.params, tx),
         "monochrome.test" => run_endpoint_probe(
             client,
@@ -263,8 +375,12 @@ async fn run_endpoint_probe(
 
 fn resolve_ytdlp_binary(configured: &str) -> String {
     let trimmed = configured.trim();
-    if !trimmed.is_empty() {
+    if !trimmed.is_empty() && trimmed != "yt-dlp" {
         return trimmed.to_string();
+    }
+    let gpui_managed = crate::ytdlp_setup::managed_binary_path(&crate::library::data_dir());
+    if gpui_managed.is_file() {
+        return gpui_managed.to_string_lossy().to_string();
     }
     if let Some(desktop) = desktop_data_dir() {
         let bundled = desktop.join("ytdlp/yt-dlp_linux");
@@ -273,6 +389,49 @@ fn resolve_ytdlp_binary(configured: &str) -> String {
         }
     }
     "yt-dlp".to_string()
+}
+
+async fn run_ytdlp_install(params: &Value, tx: &Sender<PluginHostEvent>) {
+    let data_dir = params
+        .get("data_dir")
+        .and_then(Value::as_str)
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(crate::library::data_dir);
+
+    let _ = tx.send(PluginHostEvent::Status {
+        plugin_id: "youtube".to_string(),
+        message: "Downloading & PGP-verifying latest yt-dlp...".to_string(),
+        tone: Tone::Info,
+    });
+
+    match crate::ytdlp_setup::install_or_update_ytdlp(&data_dir, |pct| {
+        if let Some(p) = pct {
+            if p % 25 == 0 {
+                let _ = tx.send(PluginHostEvent::Status {
+                    plugin_id: "youtube".to_string(),
+                    message: format!("Downloading yt-dlp... {p}%"),
+                    tone: Tone::Info,
+                });
+            }
+        }
+    })
+    .await
+    {
+        Ok(path) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "youtube".to_string(),
+                message: format!("yt-dlp installed & verified at {}", path.display()),
+                tone: Tone::Success,
+            });
+        }
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "youtube".to_string(),
+                message: format!("yt-dlp install failed: {err}"),
+                tone: Tone::Error,
+            });
+        }
+    }
 }
 
 fn run_youtube_test(params: &Value, tx: &Sender<PluginHostEvent>) {
@@ -818,6 +977,95 @@ fn run_online_youtube_search(params: &Value, tx: &Sender<PluginHostEvent>) {
     });
 }
 
+async fn run_online_unified_search(
+    client: &reqwest::Client,
+    params: &Value,
+    tx: &Sender<PluginHostEvent>,
+) {
+    let query = params
+        .get("query")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    if query.is_empty() {
+        return;
+    }
+    let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
+    let binary = resolve_ytdlp_binary(configured);
+    let search_arg = format!("ytsearch8:{query}");
+
+    let mut combined: Vec<OnlineTrack> = Vec::new();
+
+    if let Ok(out) = Command::new(&binary)
+        .args(["--flat-playlist", "--dump-single-json", "--no-warnings", &search_arg])
+        .output()
+    {
+        if out.status.success() {
+            if let Ok(json) = serde_json::from_slice::<Value>(&out.stdout) {
+                combined.extend(parse_ytdlp_search_json(&json));
+            }
+        }
+    }
+
+    let clean = query.replace(['"', '\\'], " ");
+    let q = format!(
+        "(title:(\"{clean}\") OR creator:(\"{clean}\")) AND (mediatype:audio OR mediatype:etree)"
+    );
+    if let Ok(mut url) = url::Url::parse("https://archive.org/advancedsearch.php") {
+        url.query_pairs_mut()
+            .append_pair("q", &q)
+            .append_pair("fl[]", "identifier")
+            .append_pair("fl[]", "title")
+            .append_pair("fl[]", "creator")
+            .append_pair("rows", "5")
+            .append_pair("page", "1")
+            .append_pair("output", "json");
+        if let Ok(resp) = client.get(url).timeout(Duration::from_secs(8)).send().await {
+            if let Ok(json) = resp.json::<Value>().await {
+                if let Some(docs) = json.pointer("/response/docs").and_then(Value::as_array) {
+                    for doc in docs {
+                        let Some(id) = doc.get("identifier").and_then(Value::as_str).map(str::trim)
+                        else {
+                            continue;
+                        };
+                        if id.is_empty() {
+                            continue;
+                        }
+                        let title = doc
+                            .get("title")
+                            .and_then(Value::as_str)
+                            .unwrap_or(id)
+                            .trim()
+                            .to_string();
+                        let artist = match doc.get("creator") {
+                            Some(Value::String(s)) => s.trim().to_string(),
+                            Some(Value::Array(arr)) => arr
+                                .first()
+                                .and_then(Value::as_str)
+                                .unwrap_or("Internet Archive")
+                                .trim()
+                                .to_string(),
+                            _ => "Internet Archive".to_string(),
+                        };
+                        combined.push(OnlineTrack {
+                            provider: "archive.org".to_string(),
+                            id: id.to_string(),
+                            title,
+                            artist,
+                            duration_ms: 0,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    let _ = tx.send(PluginHostEvent::OnlineResults {
+        provider: "Online".to_string(),
+        items: combined,
+    });
+}
+
 async fn run_online_youtube_play_query(
     client: &reqwest::Client,
     params: &Value,
@@ -825,6 +1073,37 @@ async fn run_online_youtube_play_query(
 ) {
     let title = params.get("title").and_then(Value::as_str).unwrap_or("").trim();
     let artist = params.get("artist").and_then(Value::as_str).unwrap_or("").trim();
+    let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
+    let cache_dir = params.get("cache_dir").and_then(Value::as_str).unwrap_or("");
+    let gen = params.get("gen").and_then(Value::as_u64).unwrap_or(0);
+
+    // Check pinned stream override first
+    if !title.is_empty() {
+        let overrides = crate::stream_overrides::load_overrides(&crate::library::data_dir());
+        let key = crate::stream_overrides::track_key(artist, title);
+        if let Some(ov) = overrides.get(&key) {
+            let prov = if ov.provider.eq_ignore_ascii_case("archive.org")
+                || ov.provider.eq_ignore_ascii_case("archive")
+            {
+                "archive.org"
+            } else {
+                "YouTube"
+            };
+            let play_params = serde_json::json!({
+                "gen": gen,
+                "provider": prov,
+                "id": ov.id,
+                "title": if title.is_empty() { ov.title.clone() } else { title.to_string() },
+                "artist": if artist.is_empty() { ov.channel.clone() } else { artist.to_string() },
+                "duration_ms": ov.duration_ms,
+                "binary": configured,
+                "cache_dir": cache_dir,
+            });
+            run_online_play(client, &play_params, tx).await;
+            return;
+        }
+    }
+
     let query = if artist.is_empty() {
         title.to_string()
     } else {
@@ -833,7 +1112,6 @@ async fn run_online_youtube_play_query(
     if query.is_empty() {
         return;
     }
-    let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
     let binary = resolve_ytdlp_binary(configured);
     let search_arg = format!("ytsearch1:{query}");
     let out = match Command::new(&binary)
@@ -863,13 +1141,14 @@ async fn run_online_youtube_play_query(
         return;
     };
     let play_params = serde_json::json!({
+        "gen": gen,
         "provider": "YouTube",
         "id": first.id,
         "title": if title.is_empty() { first.title } else { title.to_string() },
         "artist": if artist.is_empty() { first.artist } else { artist.to_string() },
         "duration_ms": first.duration_ms,
         "binary": configured,
-        "cache_dir": params.get("cache_dir").and_then(Value::as_str).unwrap_or(""),
+        "cache_dir": cache_dir,
     });
     run_online_play(client, &play_params, tx).await;
 }
@@ -893,23 +1172,40 @@ fn run_online_youtube_prefetch(params: &Value) {
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::temp_dir().join("sonarium-stream-cache"));
     let _ = fs::create_dir_all(&cache_dir);
-    let search_arg = format!("ytsearch1:{query}");
-    let Ok(out) = Command::new(&binary)
-        .args(["--flat-playlist", "--dump-single-json", "--no-warnings", &search_arg])
-        .output()
-    else {
-        return;
+
+    let override_yt_id = if !title.is_empty() {
+        let overrides = crate::stream_overrides::load_overrides(&crate::library::data_dir());
+        let key = crate::stream_overrides::track_key(artist, title);
+        overrides
+            .get(&key)
+            .filter(|ov| ov.provider.eq_ignore_ascii_case("youtube"))
+            .map(|ov| ov.id.clone())
+    } else {
+        None
     };
-    if !out.status.success() {
-        return;
-    }
-    let Ok(json) = serde_json::from_slice::<Value>(&out.stdout) else {
-        return;
+
+    let video_id = if let Some(pinned) = override_yt_id {
+        pinned
+    } else {
+        let search_arg = format!("ytsearch1:{query}");
+        let Ok(out) = Command::new(&binary)
+            .args(["--flat-playlist", "--dump-single-json", "--no-warnings", &search_arg])
+            .output()
+        else {
+            return;
+        };
+        if !out.status.success() {
+            return;
+        }
+        let Ok(json) = serde_json::from_slice::<Value>(&out.stdout) else {
+            return;
+        };
+        let Some(first) = parse_ytdlp_search_json(&json).into_iter().next() else {
+            return;
+        };
+        first.id
     };
-    let Some(first) = parse_ytdlp_search_json(&json).into_iter().next() else {
-        return;
-    };
-    let safe_id = sanitize_cache_id(&first.id);
+    let safe_id = sanitize_cache_id(&video_id);
     let prefix = format!("yt_{safe_id}");
     if find_cached_file(&cache_dir, &prefix).is_some() {
         return;
@@ -918,7 +1214,7 @@ fn run_online_youtube_prefetch(params: &Value) {
         .join(format!("{prefix}.%(ext)s"))
         .to_string_lossy()
         .to_string();
-    let watch_url = format!("https://www.youtube.com/watch?v={}", first.id);
+    let watch_url = format!("https://www.youtube.com/watch?v={video_id}");
     let _ = Command::new(&binary)
         .args([
             "-f",
@@ -1110,11 +1406,388 @@ async fn run_online_archive_search(
     });
 }
 
+fn run_playlist_download_all(params: &Value, tx: &Sender<PluginHostEvent>) {
+    let playlist_id = params
+        .get("playlist_id")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let playlist_name = params
+        .get("playlist_name")
+        .and_then(Value::as_str)
+        .unwrap_or("Playlist")
+        .to_string();
+    let dest_dir = params
+        .get("dest_dir")
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(std::env::temp_dir)
+                .join("Downloads/Sonarium")
+        });
+    let Some(items) = params.get("tracks").and_then(Value::as_array) else {
+        return;
+    };
+    if items.is_empty() {
+        return;
+    }
+    if let Err(err) = fs::create_dir_all(&dest_dir) {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "youtube".to_string(),
+            message: format!("Could not create download folder: {err}"),
+            tone: Tone::Error,
+        });
+        return;
+    }
+
+    let safe = |s: &str| -> String {
+        s.chars()
+            .map(|c| match c {
+                '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+                _ => c,
+            })
+            .collect::<String>()
+            .trim()
+            .to_string()
+    };
+    let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
+    let binary = resolve_ytdlp_binary(configured);
+    let total = items.len();
+    let mut succeeded = 0usize;
+
+    for (idx, item) in items.iter().enumerate() {
+        if sonarium_core::offline::check_network().is_err() {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "youtube".to_string(),
+                message: "Playlist download paused: Strict Offline Mode is enabled".to_string(),
+                tone: Tone::Warning,
+            });
+            return;
+        }
+        let title = item
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let artist = item
+            .get("artist")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if title.is_empty() {
+            continue;
+        }
+        let stem = format!("{} - {}", safe(&artist), safe(&title));
+        if let Some(existing) = find_cached_file(&dest_dir, &stem) {
+            succeeded += 1;
+            let _ = tx.send(PluginHostEvent::PlaylistTrackDownloaded {
+                playlist_id: playlist_id.clone(),
+                title,
+                artist,
+                path: existing,
+            });
+            continue;
+        }
+
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "youtube".to_string(),
+            message: format!(
+                "Downloading “{playlist_name}” ({}/{total}): {title}…",
+                idx + 1
+            ),
+            tone: Tone::Info,
+        });
+
+        let target_url = format!("ytsearch1:{artist} - {title}");
+        let out_template = dest_dir
+            .join(format!("{stem}.%(ext)s"))
+            .to_string_lossy()
+            .to_string();
+
+        let Ok(out) = Command::new(&binary)
+            .args([
+                "-f",
+                "bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio[ext=ogg]/bestaudio",
+                "--add-metadata",
+                "--embed-thumbnail",
+                "-o",
+                &out_template,
+                "--no-playlist",
+                "--no-warnings",
+                "--print",
+                "after_move:filepath",
+                &target_url,
+            ])
+            .output()
+        else {
+            continue;
+        };
+
+        if !out.status.success() {
+            continue;
+        }
+
+        let printed = String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .last()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+        if let Some(path) = printed
+            .filter(|p| p.is_file())
+            .or_else(|| find_cached_file(&dest_dir, &stem))
+        {
+            succeeded += 1;
+            let _ = tx.send(PluginHostEvent::PlaylistTrackDownloaded {
+                playlist_id: playlist_id.clone(),
+                title,
+                artist,
+                path,
+            });
+        }
+    }
+
+    let _ = tx.send(PluginHostEvent::Status {
+        plugin_id: "youtube".to_string(),
+        message: format!(
+            "Downloaded {succeeded}/{total} tracks from “{playlist_name}” to {}",
+            dest_dir.display()
+        ),
+        tone: Tone::Success,
+    });
+}
+
+async fn run_online_download(
+    client: &reqwest::Client,
+    params: &Value,
+    tx: &Sender<PluginHostEvent>,
+) {
+    let provider = params
+        .get("provider")
+        .and_then(Value::as_str)
+        .unwrap_or("Query")
+        .trim();
+    let id = params.get("id").and_then(Value::as_str).unwrap_or("").trim();
+    let query = params
+        .get("query")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    let title = params
+        .get("title")
+        .and_then(Value::as_str)
+        .unwrap_or(if !id.is_empty() { id } else { query })
+        .to_string();
+    let artist = params
+        .get("artist")
+        .and_then(Value::as_str)
+        .unwrap_or(provider)
+        .to_string();
+    let dest_dir = params
+        .get("dest_dir")
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(std::env::temp_dir)
+                .join("Downloads/Sonarium")
+        });
+
+    if let Err(err) = fs::create_dir_all(&dest_dir) {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: provider.to_string(),
+            message: format!("Could not create download folder: {err}"),
+            tone: Tone::Error,
+        });
+        return;
+    }
+
+    let safe = |s: &str| -> String {
+        s.chars()
+            .map(|c| match c {
+                '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+                _ => c,
+            })
+            .collect::<String>()
+            .trim()
+            .to_string()
+    };
+    let stem = format!("{} - {}", safe(&artist), safe(&title));
+
+    let _ = tx.send(PluginHostEvent::Status {
+        plugin_id: provider.to_string(),
+        message: format!("Downloading “{title}”…"),
+        tone: Tone::Info,
+    });
+
+    if provider == "Archive.org" && !id.is_empty() {
+        let meta_url = format!("https://archive.org/metadata/{id}");
+        let Ok(resp) = client.get(&meta_url).send().await else {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "archive".to_string(),
+                message: format!("Could not reach Archive.org for “{title}”"),
+                tone: Tone::Error,
+            });
+            return;
+        };
+        let Ok(json) = resp.json::<Value>().await else {
+            return;
+        };
+        let audio_name = json
+            .get("files")
+            .and_then(Value::as_array)
+            .and_then(|files| {
+                files.iter().find_map(|f| {
+                    let name = f.get("name")?.as_str()?;
+                    let lower = name.to_ascii_lowercase();
+                    if lower.ends_with(".mp3")
+                        || lower.ends_with(".flac")
+                        || lower.ends_with(".ogg")
+                        || lower.ends_with(".m4a")
+                    {
+                        Some(name.to_string())
+                    } else {
+                        None
+                    }
+                })
+            });
+        let Some(fname) = audio_name else {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "archive".to_string(),
+                message: format!("No downloadable audio file found for “{title}”"),
+                tone: Tone::Warning,
+            });
+            return;
+        };
+        let ext = Path::new(&fname)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("mp3");
+        let dl_url = format!("https://archive.org/download/{id}/{fname}");
+        match client.get(&dl_url).send().await {
+            Ok(r) if r.status().is_success() => match r.bytes().await {
+                Ok(bytes) => {
+                    let out_path = dest_dir.join(format!("{stem}.{ext}"));
+                    if let Err(err) = fs::write(&out_path, &bytes) {
+                        let _ = tx.send(PluginHostEvent::Status {
+                            plugin_id: "archive".to_string(),
+                            message: format!("Failed to save file: {err}"),
+                            tone: Tone::Error,
+                        });
+                        return;
+                    }
+                    let _ = tx.send(PluginHostEvent::TrackDownloaded {
+                        title,
+                        artist,
+                        path: out_path,
+                    });
+                }
+                Err(err) => {
+                    let _ = tx.send(PluginHostEvent::Status {
+                        plugin_id: "archive".to_string(),
+                        message: format!("Archive download failed: {err}"),
+                        tone: Tone::Error,
+                    });
+                }
+            },
+            _ => {
+                let _ = tx.send(PluginHostEvent::Status {
+                    plugin_id: "archive".to_string(),
+                    message: format!("Archive.org download failed for “{title}”"),
+                    tone: Tone::Error,
+                });
+            }
+        }
+        return;
+    }
+
+    let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
+    let binary = resolve_ytdlp_binary(configured);
+    let target_url = if provider == "YouTube" && !id.is_empty() {
+        format!("https://www.youtube.com/watch?v={id}")
+    } else if !query.is_empty() {
+        format!("ytsearch1:{query}")
+    } else {
+        format!("ytsearch1:{artist} - {title}")
+    };
+    let out_template = dest_dir
+        .join(format!("{stem}.%(ext)s"))
+        .to_string_lossy()
+        .to_string();
+
+    let out = match Command::new(&binary)
+        .args([
+            "-f",
+            "bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio[ext=ogg]/bestaudio",
+            "--add-metadata",
+            "--embed-thumbnail",
+            "-o",
+            &out_template,
+            "--no-playlist",
+            "--no-warnings",
+            "--print",
+            "after_move:filepath",
+            &target_url,
+        ])
+        .output()
+    {
+        Ok(o) => o,
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "youtube".to_string(),
+                message: format!("Could not run yt-dlp: {err}"),
+                tone: Tone::Error,
+            });
+            return;
+        }
+    };
+
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "youtube".to_string(),
+            message: format!("Download failed: {stderr}"),
+            tone: Tone::Error,
+        });
+        return;
+    }
+
+    let printed = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .last()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let saved_path = printed
+        .filter(|p| p.is_file())
+        .or_else(|| find_cached_file(&dest_dir, &stem));
+
+    if let Some(path) = saved_path {
+        let _ = tx.send(PluginHostEvent::TrackDownloaded {
+            title,
+            artist,
+            path,
+        });
+    } else {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "youtube".to_string(),
+            message: format!("Downloaded “{title}” to {}", dest_dir.display()),
+            tone: Tone::Success,
+        });
+    }
+}
+
 async fn run_online_play(
     client: &reqwest::Client,
     params: &Value,
     tx: &Sender<PluginHostEvent>,
 ) {
+    let gen = params.get("gen").and_then(Value::as_u64).unwrap_or(0);
     let provider = params
         .get("provider")
         .and_then(Value::as_str)
@@ -1163,12 +1836,15 @@ async fn run_online_play(
             } else {
                 probe_duration_ms(&cached)
             };
+            let artwork_path = fetch_youtube_thumbnail(client, id, &cache_dir, &safe_id).await;
             let _ = tx.send(PluginHostEvent::StreamFileReady {
+                gen,
                 title,
                 artist,
                 album: "YouTube".to_string(),
                 path: cached,
                 duration_ms,
+                artwork_path,
             });
             return;
         }
@@ -1244,12 +1920,15 @@ async fn run_online_play(
         } else {
             probe_duration_ms(&path)
         };
+        let artwork_path = fetch_youtube_thumbnail(client, id, &cache_dir, &safe_id).await;
         let _ = tx.send(PluginHostEvent::StreamFileReady {
+            gen,
             title,
             artist,
             album: "YouTube".to_string(),
             path,
             duration_ms,
+            artwork_path,
         });
         return;
     }
@@ -1259,11 +1938,13 @@ async fn run_online_play(
         if let Some(cached) = find_cached_file(&cache_dir, &prefix) {
             let duration_ms = probe_duration_ms(&cached);
             let _ = tx.send(PluginHostEvent::StreamFileReady {
+                gen,
                 title,
                 artist,
                 album: "archive.org".to_string(),
                 path: cached,
                 duration_ms,
+                artwork_path: None,
             });
             return;
         }
@@ -1410,11 +2091,13 @@ async fn run_online_play(
         }
         let duration_ms = probe_duration_ms(&final_path);
         let _ = tx.send(PluginHostEvent::StreamFileReady {
+            gen,
             title,
             artist,
             album: "archive.org".to_string(),
             path: final_path,
             duration_ms,
+            artwork_path: None,
         });
     }
 }
@@ -1869,9 +2552,1076 @@ async fn run_metadata_enrich(
     });
 }
 
+async fn run_stream_candidates(
+    client: &reqwest::Client,
+    params: &Value,
+    tx: &Sender<PluginHostEvent>,
+) {
+    let title = params.get("title").and_then(Value::as_str).unwrap_or("").trim();
+    let artist = params.get("artist").and_then(Value::as_str).unwrap_or("").trim();
+    let key = crate::stream_overrides::track_key(artist, title);
+    let query = if artist.is_empty() {
+        title.to_string()
+    } else {
+        format!("{artist} {title}")
+    };
+    if query.is_empty() {
+        let _ = tx.send(PluginHostEvent::StreamCandidates {
+            key,
+            title: title.to_string(),
+            artist: artist.to_string(),
+            items: Vec::new(),
+        });
+        return;
+    }
+
+    let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
+    let binary = resolve_ytdlp_binary(configured);
+    let search_arg = format!("ytsearch8:{query}");
+    let mut items = Vec::new();
+    if let Ok(out) = Command::new(&binary)
+        .args(["--flat-playlist", "--dump-single-json", "--no-warnings", &search_arg])
+        .output()
+    {
+        if out.status.success() {
+            if let Ok(json) = serde_json::from_slice::<Value>(&out.stdout) {
+                items.extend(parse_ytdlp_search_json(&json));
+            }
+        }
+    }
+
+    let clean = query.replace(['"', '\\'], " ");
+    let q = format!(
+        "(title:(\"{clean}\") OR creator:(\"{clean}\")) AND (mediatype:audio OR mediatype:etree)"
+    );
+    if let Ok(mut url) = url::Url::parse("https://archive.org/advancedsearch.php") {
+        url.query_pairs_mut()
+            .append_pair("q", &q)
+            .append_pair("fl[]", "identifier")
+            .append_pair("fl[]", "title")
+            .append_pair("fl[]", "creator")
+            .append_pair("rows", "3")
+            .append_pair("page", "1")
+            .append_pair("output", "json");
+        if let Ok(resp) = client.get(url).timeout(Duration::from_secs(8)).send().await {
+            if let Ok(json) = resp.json::<Value>().await {
+                if let Some(docs) = json.pointer("/response/docs").and_then(Value::as_array) {
+                    for doc in docs {
+                        let Some(id) = doc.get("identifier").and_then(Value::as_str).map(str::trim)
+                        else {
+                            continue;
+                        };
+                        if id.is_empty() {
+                            continue;
+                        }
+                        let t = doc
+                            .get("title")
+                            .and_then(Value::as_str)
+                            .unwrap_or(id)
+                            .trim()
+                            .to_string();
+                        let a = match doc.get("creator") {
+                            Some(Value::String(s)) => s.trim().to_string(),
+                            Some(Value::Array(arr)) => arr
+                                .first()
+                                .and_then(Value::as_str)
+                                .unwrap_or("Internet Archive")
+                                .trim()
+                                .to_string(),
+                            _ => "Internet Archive".to_string(),
+                        };
+                        items.push(OnlineTrack {
+                            provider: "archive.org".to_string(),
+                            id: id.to_string(),
+                            title: t,
+                            artist: a,
+                            duration_ms: 0,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    let _ = tx.send(PluginHostEvent::StreamCandidates {
+        key,
+        title: title.to_string(),
+        artist: artist.to_string(),
+        items,
+    });
+}
+
+async fn run_online_artist_browse(
+    client: &reqwest::Client,
+    params: &Value,
+    tx: &Sender<PluginHostEvent>,
+) {
+    let artist = params.get("artist").and_then(Value::as_str).unwrap_or("").trim();
+    if artist.is_empty() {
+        return;
+    }
+    let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
+    let binary = resolve_ytdlp_binary(configured);
+    let ua = "Sonarium-GPUI/0.1 (https://github.com/sonariumapp)";
+
+    let mut albums = Vec::new();
+    if let Ok(mut search_url) = url::Url::parse("https://musicbrainz.org/ws/2/artist/") {
+        search_url
+            .query_pairs_mut()
+            .append_pair("query", artist)
+            .append_pair("fmt", "json")
+            .append_pair("limit", "1");
+        if let Ok(resp) = client
+            .get(search_url)
+            .header("User-Agent", ua)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+        {
+            if let Ok(json) = resp.json::<Value>().await {
+                if let Some(mbid) = json
+                    .pointer("/artists/0/id")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                {
+                    if let Ok(mut rg_url) =
+                        url::Url::parse("https://musicbrainz.org/ws/2/release-group")
+                    {
+                        rg_url
+                            .query_pairs_mut()
+                            .append_pair("artist", &mbid)
+                            .append_pair("type", "album|ep")
+                            .append_pair("limit", "18")
+                            .append_pair("fmt", "json");
+                        if let Ok(rg_resp) = client
+                            .get(rg_url)
+                            .header("User-Agent", ua)
+                            .timeout(Duration::from_secs(10))
+                            .send()
+                            .await
+                        {
+                            if let Ok(rg_json) = rg_resp.json::<Value>().await {
+                                if let Some(groups) =
+                                    rg_json.get("release-groups").and_then(Value::as_array)
+                                {
+                                    for g in groups {
+                                        let Some(id) = g.get("id").and_then(Value::as_str) else {
+                                            continue;
+                                        };
+                                        let title = g
+                                            .get("title")
+                                            .and_then(Value::as_str)
+                                            .unwrap_or("Untitled")
+                                            .to_string();
+                                        let year = g
+                                            .get("first-release-date")
+                                            .and_then(Value::as_str)
+                                            .and_then(|d| d.get(..4))
+                                            .map(str::to_string);
+                                        albums.push(OnlineAlbum {
+                                            id: id.to_string(),
+                                            title,
+                                            artist: artist.to_string(),
+                                            year,
+                                        });
+                                    }
+                                    albums.sort_by(|a, b| b.year.cmp(&a.year));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut top_tracks = Vec::new();
+    let search_arg = format!("ytsearch8:{artist}");
+    if let Ok(out) = Command::new(&binary)
+        .args(["--flat-playlist", "--dump-single-json", "--no-warnings", &search_arg])
+        .output()
+    {
+        if out.status.success() {
+            if let Ok(json) = serde_json::from_slice::<Value>(&out.stdout) {
+                top_tracks.extend(parse_ytdlp_search_json(&json));
+            }
+        }
+    }
+
+    let _ = tx.send(PluginHostEvent::OnlineArtistLoaded {
+        artist: artist.to_string(),
+        albums,
+        top_tracks,
+    });
+}
+
+async fn run_online_album_browse(
+    client: &reqwest::Client,
+    params: &Value,
+    tx: &Sender<PluginHostEvent>,
+) {
+    let rg_id = params.get("id").and_then(Value::as_str).unwrap_or("").trim();
+    let album = params.get("album").and_then(Value::as_str).unwrap_or("").trim();
+    let artist = params.get("artist").and_then(Value::as_str).unwrap_or("").trim();
+    if rg_id.is_empty() {
+        return;
+    }
+    let ua = "Sonarium-GPUI/0.1 (https://github.com/sonariumapp)";
+    let mut tracks = Vec::new();
+
+    if let Ok(mut url) = url::Url::parse("https://musicbrainz.org/ws/2/release") {
+        url.query_pairs_mut()
+            .append_pair("release-group", rg_id)
+            .append_pair("inc", "recordings")
+            .append_pair("limit", "1")
+            .append_pair("fmt", "json");
+        if let Ok(resp) = client
+            .get(url)
+            .header("User-Agent", ua)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+        {
+            if let Ok(json) = resp.json::<Value>().await {
+                if let Some(media) = json
+                    .pointer("/releases/0/media")
+                    .and_then(Value::as_array)
+                {
+                    for m in media {
+                        if let Some(list) = m.get("tracks").and_then(Value::as_array) {
+                            for tr in list {
+                                let title = tr
+                                    .get("title")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("Track")
+                                    .trim()
+                                    .to_string();
+                                let duration_ms = tr
+                                    .get("length")
+                                    .and_then(Value::as_u64)
+                                    .unwrap_or(0);
+                                let id = tr
+                                    .get("id")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or(&title)
+                                    .to_string();
+                                tracks.push(OnlineTrack {
+                                    provider: "query".to_string(),
+                                    id,
+                                    title,
+                                    artist: artist.to_string(),
+                                    duration_ms,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let _ = tx.send(PluginHostEvent::OnlineAlbumLoaded {
+        album: album.to_string(),
+        artist: artist.to_string(),
+        tracks,
+    });
+}
+
+async fn run_playlist_import_url(
+    client: &reqwest::Client,
+    params: &Value,
+    tx: &Sender<PluginHostEvent>,
+) {
+    let raw_url = params.get("url").and_then(Value::as_str).unwrap_or("").trim();
+    if raw_url.is_empty() {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "playlist".to_string(),
+            message: "Paste a YouTube or Spotify playlist URL first".to_string(),
+            tone: Tone::Warning,
+        });
+        return;
+    }
+    if raw_url.contains("spotify.com") {
+        let spotify_params = serde_json::json!({ "url": raw_url });
+        run_spotify_import(client, &spotify_params, tx).await;
+        return;
+    }
+    if raw_url.contains("youtube.com") || raw_url.contains("youtu.be") {
+        let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
+        let binary = resolve_ytdlp_binary(configured);
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "playlist".to_string(),
+            message: "Importing YouTube playlist…".to_string(),
+            tone: Tone::Info,
+        });
+        let out = match Command::new(&binary)
+            .args(["--flat-playlist", "--dump-single-json", "--no-warnings", raw_url])
+            .output()
+        {
+            Ok(o) if o.status.success() => o,
+            Ok(o) => {
+                let stderr = String::from_utf8_lossy(&o.stderr).trim().to_string();
+                let _ = tx.send(PluginHostEvent::Status {
+                    plugin_id: "playlist".to_string(),
+                    message: format!("YouTube playlist import failed: {stderr}"),
+                    tone: Tone::Error,
+                });
+                return;
+            }
+            Err(err) => {
+                let _ = tx.send(PluginHostEvent::Status {
+                    plugin_id: "playlist".to_string(),
+                    message: format!("Could not run yt-dlp: {err}"),
+                    tone: Tone::Error,
+                });
+                return;
+            }
+        };
+        let Ok(json) = serde_json::from_slice::<Value>(&out.stdout) else {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "playlist".to_string(),
+                message: "Could not parse yt-dlp playlist output".to_string(),
+                tone: Tone::Error,
+            });
+            return;
+        };
+        let name = json
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or("YouTube Playlist")
+            .trim()
+            .to_string();
+        let tracks: Vec<(String, String)> = parse_ytdlp_search_json(&json)
+            .into_iter()
+            .map(|t| (t.title, t.artist))
+            .collect();
+        if tracks.is_empty() {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "playlist".to_string(),
+                message: "No tracks found in YouTube playlist URL".to_string(),
+                tone: Tone::Warning,
+            });
+            return;
+        }
+        let _ = tx.send(PluginHostEvent::SpotifyPlaylist { name, tracks });
+        return;
+    }
+    let _ = tx.send(PluginHostEvent::Status {
+        plugin_id: "playlist".to_string(),
+        message: "Unsupported URL — paste a YouTube or Spotify playlist link".to_string(),
+        tone: Tone::Warning,
+    });
+}
+
+async fn run_backup_restore(params: &Value, tx: &Sender<PluginHostEvent>) {
+    let Some(data_dir) = params.get("data_dir").and_then(Value::as_str).map(PathBuf::from) else {
+        return;
+    };
+    let path_str = params.get("path").and_then(Value::as_str).unwrap_or("").trim();
+    let passphrase = params.get("passphrase").and_then(Value::as_str).unwrap_or("").trim();
+    if path_str.is_empty() || passphrase.is_empty() {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "backup".to_string(),
+            message: "Provide both backup file path and passphrase".to_string(),
+            tone: Tone::Warning,
+        });
+        return;
+    }
+    let path = PathBuf::from(path_str);
+    let bytes = match fs::read(&path) {
+        Ok(b) => b,
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "backup".to_string(),
+                message: format!("Could not read backup file: {err}"),
+                tone: Tone::Error,
+            });
+            return;
+        }
+    };
+    let res = match sonarium_core::backup::decrypt(passphrase, &bytes) {
+        Ok(zip_bytes) => sonarium_core::backup::restore_archive(&data_dir, &zip_bytes).await,
+        Err(raw_err) => {
+            if let Ok(text) = std::str::from_utf8(&bytes) {
+                sonarium_core::backup::restore_encrypted_backup(
+                    &data_dir,
+                    passphrase,
+                    text.trim(),
+                    None,
+                )
+                .await
+            } else {
+                Err(raw_err)
+            }
+        }
+    };
+    match res {
+        Ok(info) => {
+            let _ = tx.send(PluginHostEvent::BackupRestored {
+                summary: format!("Restored {} file(s) from backup", info.files),
+            });
+        }
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "backup".to_string(),
+                message: format!("Backup restore failed: {err}"),
+                tone: Tone::Error,
+            });
+        }
+    }
+}
+
+async fn fetch_with_forge_fallback(
+    client: &reqwest::Client,
+    repo: &str,
+    path: &str,
+) -> Result<String, String> {
+    let clean = path.trim_start_matches('/');
+    let primary = format!(
+        "https://git.cafe/api/repos/sonariumapp/{repo}/raw?ref=master&path={clean}"
+    );
+    let fallback = format!(
+        "https://raw.githubusercontent.com/sonariumapp/{repo}/master/{clean}"
+    );
+    if let Ok(resp) = client.get(&primary).timeout(Duration::from_secs(10)).send().await {
+        if resp.status().is_success() {
+            if let Ok(text) = resp.text().await {
+                return Ok(text);
+            }
+        }
+    }
+    let resp = client
+        .get(&fallback)
+        .timeout(Duration::from_secs(12))
+        .send()
+        .await
+        .map_err(|e| e.without_url().to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status().as_u16()));
+    }
+    resp.text().await.map_err(|e| e.to_string())
+}
+
+async fn run_registry_fetch_themes(client: &reqwest::Client, tx: &Sender<PluginHostEvent>) {
+    let text = match fetch_with_forge_fallback(client, "sonarium-themes", "v2/themes.json").await {
+        Ok(t) => t,
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "registry".to_string(),
+                message: format!("Theme registry fetch failed: {err}"),
+                tone: Tone::Error,
+            });
+            let _ = tx.send(PluginHostEvent::ThemeRegistryLoaded { items: Vec::new() });
+            return;
+        }
+    };
+    let json: Value = match serde_json::from_str(&text) {
+        Ok(v) => v,
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "registry".to_string(),
+                message: format!("Invalid theme registry JSON: {err}"),
+                tone: Tone::Error,
+            });
+            let _ = tx.send(PluginHostEvent::ThemeRegistryLoaded { items: Vec::new() });
+            return;
+        }
+    };
+    let mut items = Vec::new();
+    if let Some(arr) = json.get("themes").and_then(Value::as_array) {
+        for entry in arr {
+            let id = entry
+                .get("id")
+                .or_else(|| entry.get("name"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            let path = entry
+                .get("path")
+                .or_else(|| entry.get("file"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if id.is_empty() || path.is_empty() {
+                continue;
+            }
+            let name = entry
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or(&id)
+                .trim()
+                .to_string();
+            let author = entry
+                .get("author")
+                .and_then(Value::as_str)
+                .unwrap_or("community")
+                .trim()
+                .to_string();
+            let description = entry
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            items.push(RegistryThemeEntry {
+                id,
+                name,
+                author,
+                description,
+                path,
+            });
+        }
+    }
+    let _ = tx.send(PluginHostEvent::ThemeRegistryLoaded { items });
+}
+
+async fn run_registry_install_theme(
+    client: &reqwest::Client,
+    params: &Value,
+    tx: &Sender<PluginHostEvent>,
+) {
+    let id = params.get("id").and_then(Value::as_str).unwrap_or("theme").trim();
+    let theme_path = params.get("path").and_then(Value::as_str).unwrap_or("").trim();
+    let Some(data_dir) = params.get("data_dir").and_then(Value::as_str).map(PathBuf::from) else {
+        return;
+    };
+    if theme_path.is_empty() {
+        return;
+    }
+    let raw = match fetch_with_forge_fallback(client, "sonarium-themes", theme_path).await {
+        Ok(t) => t,
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "registry".to_string(),
+                message: format!("Theme download failed: {err}"),
+                tone: Tone::Error,
+            });
+            return;
+        }
+    };
+    let parsed = match sonarium_themes::ThemeFile::parse(&raw) {
+        Ok(tf) => tf,
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "registry".to_string(),
+                message: format!("Theme validation failed: {err}"),
+                tone: Tone::Error,
+            });
+            return;
+        }
+    };
+    let themes_dir = data_dir.join("themes");
+    let _ = fs::create_dir_all(&themes_dir);
+    let out_path = themes_dir.join(format!("{}.json", sanitize_cache_id(id)));
+    if let Err(err) = fs::write(&out_path, &raw) {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "registry".to_string(),
+            message: format!("Failed to save theme: {err}"),
+            tone: Tone::Error,
+        });
+        return;
+    }
+    let _ = tx.send(PluginHostEvent::ThemeInstalled {
+        name: parsed.name,
+    });
+}
+
+async fn run_registry_fetch_plugins(client: &reqwest::Client, tx: &Sender<PluginHostEvent>) {
+    let payload = match fetch_with_forge_fallback(client, "sonarium-plugins", "plugins.json").await {
+        Ok(t) => t,
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "registry".to_string(),
+                message: format!("Plugin registry fetch failed: {err}"),
+                tone: Tone::Error,
+            });
+            let _ = tx.send(PluginHostEvent::PluginRegistryLoaded {
+                verified: false,
+                items: Vec::new(),
+            });
+            return;
+        }
+    };
+    let sig_text =
+        match fetch_with_forge_fallback(client, "sonarium-plugins", "plugins.json.sig").await {
+            Ok(t) => t,
+            Err(err) => {
+                let _ = tx.send(PluginHostEvent::Status {
+                    plugin_id: "registry".to_string(),
+                    message: format!("Registry signature missing: {err}"),
+                    tone: Tone::Error,
+                });
+                let _ = tx.send(PluginHostEvent::PluginRegistryLoaded {
+                    verified: false,
+                    items: Vec::new(),
+                });
+                return;
+            }
+        };
+    let sig_json: Value = match serde_json::from_str(&sig_text) {
+        Ok(v) => v,
+        Err(_) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "registry".to_string(),
+                message: "Plugin registry signature is malformed".to_string(),
+                tone: Tone::Error,
+            });
+            let _ = tx.send(PluginHostEvent::PluginRegistryLoaded {
+                verified: false,
+                items: Vec::new(),
+            });
+            return;
+        }
+    };
+    let pubkey = sig_json
+        .get("publicKey")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let sig_hex = sig_json
+        .get("signature")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    if pubkey != REGISTRY_PUBLIC_KEY {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "registry".to_string(),
+            message: "Refused plugin registry: unknown signing key".to_string(),
+            tone: Tone::Error,
+        });
+        let _ = tx.send(PluginHostEvent::PluginRegistryLoaded {
+            verified: false,
+            items: Vec::new(),
+        });
+        return;
+    }
+    match sonarium_plugins::verify_registry_signature(&payload, sig_hex, REGISTRY_PUBLIC_KEY) {
+        Ok(true) => {}
+        _ => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "registry".to_string(),
+                message: "Refused plugin registry: Ed25519 signature did not verify".to_string(),
+                tone: Tone::Error,
+            });
+            let _ = tx.send(PluginHostEvent::PluginRegistryLoaded {
+                verified: false,
+                items: Vec::new(),
+            });
+            return;
+        }
+    }
+    let json: Value = match serde_json::from_str(&payload) {
+        Ok(v) => v,
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "registry".to_string(),
+                message: format!("Invalid plugin registry JSON: {err}"),
+                tone: Tone::Error,
+            });
+            return;
+        }
+    };
+    let mut items = Vec::new();
+    if let Some(arr) = json.get("plugins").and_then(Value::as_array) {
+        for entry in arr {
+            let id = entry
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if id.is_empty() {
+                continue;
+            }
+            let name = entry
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or(&id)
+                .trim()
+                .to_string();
+            let author = entry
+                .get("author")
+                .and_then(Value::as_str)
+                .unwrap_or("community")
+                .trim()
+                .to_string();
+            let description = entry
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            let version = entry
+                .get("version")
+                .and_then(Value::as_str)
+                .unwrap_or("—")
+                .trim()
+                .to_string();
+            let categories = entry
+                .get("categories")
+                .and_then(Value::as_array)
+                .map(|cs| {
+                    cs.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_else(|| {
+                    entry
+                        .get("category")
+                        .and_then(Value::as_str)
+                        .map(|c| vec![c.to_string()])
+                        .unwrap_or_default()
+                });
+            let download_url = entry
+                .get("downloadUrl")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            let sha256 = entry
+                .get("sha256")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            items.push(RegistryPluginEntry {
+                id,
+                name,
+                author,
+                description,
+                version,
+                categories,
+                download_url,
+                sha256,
+            });
+        }
+    }
+    let _ = tx.send(PluginHostEvent::PluginRegistryLoaded {
+        verified: true,
+        items,
+    });
+}
+
+async fn fetch_youtube_thumbnail(
+    client: &reqwest::Client,
+    id: &str,
+    cache_dir: &Path,
+    safe_id: &str,
+) -> Option<PathBuf> {
+    let thumb_path = cache_dir.join(format!("thumb_{safe_id}.jpg"));
+    if thumb_path.is_file() {
+        return Some(thumb_path);
+    }
+    if sonarium_core::offline::check_network().is_err() {
+        return None;
+    }
+    let url = format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg");
+    let resp = client
+        .get(&url)
+        .timeout(Duration::from_secs(6))
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let bytes = resp.bytes().await.ok()?;
+    if bytes.is_empty() {
+        return None;
+    }
+    let art_cache = ArtworkCache::new(crate::library::data_dir().join("artwork"));
+    let stored = art_cache.store(&bytes);
+    let _ = fs::write(&thumb_path, &bytes);
+    stored.or(Some(thumb_path))
+}
+
+fn verify_sha256_hex(bytes: &[u8], expected_hex: &str) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+    let expected = expected_hex.trim().to_ascii_lowercase();
+    if expected.is_empty() {
+        return Ok(());
+    }
+    let digest = Sha256::digest(bytes);
+    let actual: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    if actual != expected {
+        return Err(format!("SHA-256 mismatch (expected {expected}, got {actual})"));
+    }
+    Ok(())
+}
+
+fn extract_plugin_zip_safely(bytes: &[u8], target_dir: &Path) -> Result<usize, String> {
+    let reader = std::io::Cursor::new(bytes);
+    let mut archive = zip::ZipArchive::new(reader).map_err(|e| format!("Invalid zip: {e}"))?;
+    let mut entries_to_write: Vec<(PathBuf, Vec<u8>)> = Vec::new();
+    for i in 0..archive.len() {
+        let mut file = archive
+            .by_index(i)
+            .map_err(|e| format!("Zip read error: {e}"))?;
+        let Some(rel) = file.enclosed_name().map(PathBuf::from) else {
+            return Err("Refused plugin archive containing unsafe path traversal".to_string());
+        };
+        if file.is_dir() {
+            continue;
+        }
+        let mut buf = Vec::new();
+        std::io::Read::read_to_end(&mut file, &mut buf)
+            .map_err(|e| format!("Zip entry read error: {e}"))?;
+        entries_to_write.push((rel, buf));
+    }
+    if entries_to_write.is_empty() {
+        return Err("Plugin archive contains no files".to_string());
+    }
+    let _ = fs::remove_dir_all(target_dir);
+    fs::create_dir_all(target_dir).map_err(|e| format!("Failed to create plugin dir: {e}"))?;
+    let mut count = 0usize;
+    for (rel, buf) in entries_to_write {
+        let dest = target_dir.join(rel);
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("mkdir failed: {e}"))?;
+        }
+        fs::write(&dest, buf).map_err(|e| format!("write failed: {e}"))?;
+        count += 1;
+    }
+    Ok(count)
+}
+
+async fn run_registry_install_plugin(
+    client: &reqwest::Client,
+    params: &Value,
+    tx: &Sender<PluginHostEvent>,
+) {
+    let id = params.get("id").and_then(Value::as_str).unwrap_or("").trim();
+    let name = params
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or(id)
+        .trim();
+    let download_url = params
+        .get("download_url")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    let expected_sha = params
+        .get("sha256")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    let Some(data_dir) = params
+        .get("data_dir")
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+    else {
+        return;
+    };
+    if id.is_empty() || download_url.is_empty() {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "registry".to_string(),
+            message: "Plugin has no download URL in registry".to_string(),
+            tone: Tone::Warning,
+        });
+        return;
+    }
+    let Ok(parsed) = url::Url::parse(download_url) else {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "registry".to_string(),
+            message: format!("Invalid plugin download URL: {download_url}"),
+            tone: Tone::Error,
+        });
+        return;
+    };
+    if let Err(err) = sonarium_core::net::validate_http_url(&parsed, true) {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "registry".to_string(),
+            message: err,
+            tone: Tone::Error,
+        });
+        return;
+    }
+    let resp = match client
+        .get(parsed)
+        .timeout(Duration::from_secs(30))
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "registry".to_string(),
+                message: format!("Plugin download failed: HTTP {}", r.status().as_u16()),
+                tone: Tone::Error,
+            });
+            return;
+        }
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "registry".to_string(),
+                message: format!("Plugin download failed: {}", err.without_url()),
+                tone: Tone::Error,
+            });
+            return;
+        }
+    };
+    let bytes = match resp.bytes().await {
+        Ok(b) => b,
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "registry".to_string(),
+                message: format!("Failed reading plugin bytes: {}", err.without_url()),
+                tone: Tone::Error,
+            });
+            return;
+        }
+    };
+    if let Err(err) = verify_sha256_hex(&bytes, expected_sha) {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "registry".to_string(),
+            message: format!("Plugin verification failed: {err}"),
+            tone: Tone::Error,
+        });
+        return;
+    }
+    let target_dir = data_dir.join("plugins").join(sanitize_cache_id(id));
+    if let Err(err) = extract_plugin_zip_safely(&bytes, &target_dir) {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "registry".to_string(),
+            message: format!("Plugin install failed: {err}"),
+            tone: Tone::Error,
+        });
+        return;
+    }
+    let _ = tx.send(PluginHostEvent::PluginInstalled {
+        name: name.to_string(),
+    });
+}
+
+fn run_registry_uninstall_plugin(params: &Value, tx: &Sender<PluginHostEvent>) {
+    let id = params.get("id").and_then(Value::as_str).unwrap_or("").trim();
+    let Some(data_dir) = params
+        .get("data_dir")
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+    else {
+        return;
+    };
+    if id.is_empty() {
+        return;
+    }
+    let target_dir = data_dir.join("plugins").join(sanitize_cache_id(id));
+    if target_dir.is_dir() {
+        if let Err(err) = fs::remove_dir_all(&target_dir) {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "registry".to_string(),
+                message: format!("Failed to uninstall plugin: {err}"),
+                tone: Tone::Error,
+            });
+            return;
+        }
+    }
+    let _ = tx.send(PluginHostEvent::PluginUninstalled { id: id.to_string() });
+}
+
+fn run_dialog_pick_folder(params: &Value, tx: &Sender<PluginHostEvent>) {
+    let purpose = params
+        .get("purpose")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let title = params
+        .get("title")
+        .and_then(Value::as_str)
+        .unwrap_or("Select Folder");
+    match crate::file_dialog::pick_folder(title) {
+        Ok(Some(path)) => {
+            let _ = tx.send(PluginHostEvent::DialogPicked { purpose, path });
+        }
+        Ok(None) => {}
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "dialog".to_string(),
+                message: err,
+                tone: Tone::Warning,
+            });
+        }
+    }
+}
+
+fn run_dialog_pick_file(params: &Value, tx: &Sender<PluginHostEvent>) {
+    let purpose = params
+        .get("purpose")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let title = params
+        .get("title")
+        .and_then(Value::as_str)
+        .unwrap_or("Select File");
+    let filter_label = params
+        .get("filter_label")
+        .and_then(Value::as_str)
+        .unwrap_or("All Files");
+    let ext_glob = params
+        .get("ext_glob")
+        .and_then(Value::as_str)
+        .unwrap_or("*");
+    match crate::file_dialog::pick_file(title, filter_label, ext_glob) {
+        Ok(Some(path)) => {
+            let _ = tx.send(PluginHostEvent::DialogPicked { purpose, path });
+        }
+        Ok(None) => {}
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "dialog".to_string(),
+                message: err,
+                tone: Tone::Warning,
+            });
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn verify_sha256_hex_checks_digest() {
+        let data = b"sonarium";
+        use sha2::{Digest, Sha256};
+        let hex: String = Sha256::digest(data)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert!(verify_sha256_hex(data, &hex).is_ok());
+        assert!(verify_sha256_hex(data, "").is_ok());
+        assert!(verify_sha256_hex(data, &"0".repeat(64)).is_err());
+    }
+
+    #[test]
+    fn extract_plugin_zip_safely_accepts_valid_and_rejects_traversal() {
+        use std::io::Write;
+        let dir = tempfile::tempdir().unwrap();
+        let mut buf = Vec::new();
+        {
+            let mut zw = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));
+            zw.start_file("manifest.json", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zw.write_all(b"{}").unwrap();
+            zw.finish().unwrap();
+        }
+        let target = dir.path().join("ok");
+        assert_eq!(extract_plugin_zip_safely(&buf, &target).unwrap(), 1);
+        assert!(target.join("manifest.json").is_file());
+
+        let mut bad_buf = Vec::new();
+        {
+            let mut zw = zip::ZipWriter::new(std::io::Cursor::new(&mut bad_buf));
+            zw.start_file("../evil.js", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zw.write_all(b"evil").unwrap();
+            zw.finish().unwrap();
+        }
+        assert!(extract_plugin_zip_safely(&bad_buf, &dir.path().join("bad")).is_err());
+    }
 
     #[test]
     fn parse_ytdlp_search_json_extracts_entries() {

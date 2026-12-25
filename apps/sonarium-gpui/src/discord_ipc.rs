@@ -121,10 +121,12 @@ impl Connection {
         })
     }
 
+    #[allow(dead_code)]
     pub fn client(&self) -> &str {
         &self.client
     }
 
+    #[allow(dead_code)]
     pub fn socket(&self) -> &Path {
         &self.socket
     }

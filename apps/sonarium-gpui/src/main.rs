@@ -1,77 +1,104 @@
 
 mod discord;
 mod dsp;
+mod file_dialog;
+mod health;
+mod icons;
 mod history_store;
 mod jam;
 mod library;
 mod lyrics;
 mod metadata;
+mod mpd;
 mod mpris;
 mod player;
 mod plugin_host;
 mod slider;
+mod stream_overrides;
 mod text_input;
+mod ytdlp_setup;
+mod ytdlp_verify;
+mod views;
 
 use std::collections::{BTreeMap, HashSet};
+use icons::*;
+use views::browse::*;
+use views::chrome::*;
+use views::utility::*;
+use views::{action_button, gpui_color, icon, mix, tone_color};
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui::{
-    div, img, linear_color_stop, linear_gradient, prelude::*, px, rgba, svg, App, Bounds, Context,
-    FocusHandle, FontWeight, KeyDownEvent, MouseButton, ObjectFit, SharedString, Window,
-    WindowBounds, WindowOptions,
+    div, prelude::*, px, App, Bounds, Context, FocusHandle, FontWeight, KeyDownEvent, MouseButton,
+    NavigationDirection, SharedString, Window, WindowBounds, WindowOptions,
 };
 use gpui_platform::application;
 use library::{AlbumGroup, Playlist, Track};
 use player::AudioEngine;
-use plugin_host::{OnlineTrack, PluginHost, PluginHostEvent};
-use sonarium_plugin_ui::{
-    ActionKind, InputKind, TextEmphasis, Tone, UiActionEvent, UiDocument, UiListItem, UiNode,
+use plugin_host::{
+    OnlineAlbum, OnlineTrack, PluginHost, PluginHostEvent, RegistryPluginEntry, RegistryThemeEntry,
 };
-use sonarium_plugins::{core_plugins, set_archive_results, NativePlugin, PluginEffect};
-use sonarium_themes::{Color, Theme, ThemeFile, ThemeMode};
+use sonarium_plugin_ui::{ActionKind, Tone, UiActionEvent, UiListItem};
+use sonarium_plugins::{core_plugins, NativePlugin, PluginEffect};
+use sonarium_themes::{Theme, ThemeFile, ThemeMode};
 
 const THEME_JSON: &str = include_str!("../assets/sonarium-void.json");
+const BUILTIN_THEMES: &[&str] = &[
+    THEME_JSON,
+    include_str!("../assets/spotify.json"),
+    include_str!("../assets/apple-music.json"),
+    include_str!("../assets/aurora.json"),
+    include_str!("../assets/ember.json"),
+    include_str!("../assets/lagoon.json"),
+    include_str!("../assets/arctic-moss.json"),
+];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum View {
+pub(crate) enum View {
     Home,
     Search,
     Library,
+    Artists,
     Albums,
     Favorites,
     Playlists,
     History,
+    Health,
     Lyrics,
     Plugins,
     Settings,
 }
 
 impl View {
-    fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             View::Home => "Home",
             View::Search => "Search",
             View::Library => "Library",
+            View::Artists => "Artists",
             View::Albums => "Albums",
             View::Favorites => "Favorites",
             View::Playlists => "Playlists",
             View::History => "History",
+            View::Health => "Health",
             View::Lyrics => "Lyrics",
             View::Plugins => "Plugins",
             View::Settings => "Settings",
         }
     }
 
-    fn icon_svg(self) -> &'static str {
+    pub(crate) fn icon_svg(self) -> &'static str {
         match self {
             View::Home => ICON_HOME,
             View::Search => ICON_SEARCH,
             View::Library => ICON_LIBRARY,
+            View::Artists => ICON_ARTISTS,
             View::Albums => ICON_ALBUMS,
             View::Favorites => ICON_HEART,
             View::Playlists => ICON_PLAYLISTS,
             View::History => ICON_HISTORY,
+            View::Health => ICON_HEALTH,
             View::Lyrics => ICON_LYRICS,
             View::Plugins => ICON_PLUGINS,
             View::Settings => ICON_SETTINGS,
@@ -79,36 +106,77 @@ impl View {
     }
 }
 
-const ICON_HOME: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>"##;
-const ICON_SEARCH: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>"##;
-const ICON_LIBRARY: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>"##;
-const ICON_ALBUMS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>"##;
-const ICON_HEART: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-8-4.9-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6.1-8 11-8 11z"/></svg>"##;
-const ICON_HEART_FILLED: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="black" stroke="none"><path d="M12 20s-8-4.9-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6.1-8 11-8 11z"/></svg>"##;
-const ICON_PLAYLISTS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>"##;
-const ICON_PLUGINS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>"##;
-const ICON_SETTINGS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>"##;
-const ICON_PLAY: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><path d="M3 1.5 L12.5 7 L3 12.5 Z" fill="black"/></svg>"##;
-const ICON_PAUSE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><path d="M3 2h3v10H3zM8 2h3v10H8z" fill="black"/></svg>"##;
-const ICON_PREV: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><path d="M2 2h2v10H2zM12.5 2 5 7l7.5 5z" fill="black"/></svg>"##;
-const ICON_NEXT: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><path d="M10 2h2v10h-2zM1.5 2 9 7l-7.5 5z" fill="black"/></svg>"##;
-const ICON_VOLUME: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6"/></svg>"##;
-const ICON_VOLUME_MUTE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6"/></svg>"##;
-const ICON_SHUFFLE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>"##;
-const ICON_REPEAT: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>"##;
-const ICON_LYRICS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h11M4 18h7"/><circle cx="18" cy="16" r="2.5"/><path d="M20.5 16V9l2.5-1"/></svg>"##;
-const ICON_QUEUE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h12M4 18h8M17 15l4 3-4 3z"/></svg>"##;
-const ICON_HISTORY: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>"##;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum PlaylistPickerTarget {
+    Local(usize),
+    Remote(library::RemoteTrackRef),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum TrackMenuTarget {
+    Local(usize),
+    Remote(library::RemoteTrackRef),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HistoryRange {
+    Today,
+    Days7,
+    Days30,
+    AllTime,
+}
+
+impl HistoryRange {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            HistoryRange::Today => "Today",
+            HistoryRange::Days7 => "7d",
+            HistoryRange::Days30 => "30d",
+            HistoryRange::AllTime => "All-Time",
+        }
+    }
+
+    pub(crate) fn from_ms(self) -> i64 {
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        match self {
+            HistoryRange::Today => now_ms.saturating_sub(24 * 3600 * 1000),
+            HistoryRange::Days7 => now_ms.saturating_sub(7 * 24 * 3600 * 1000),
+            HistoryRange::Days30 => now_ms.saturating_sub(30 * 24 * 3600 * 1000),
+            HistoryRange::AllTime => 0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SortBy {
+    Artist,
+    Title,
+    Album,
+    Duration,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct NavEntry {
+    view: View,
+    album: Option<(String, String)>,
+    playlist: Option<String>,
+    artist: Option<String>,
+}
+
+
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum LoopMode {
+pub(crate) enum LoopMode {
     Off,
     All,
     One,
 }
 
 impl LoopMode {
-    fn cycle(self) -> Self {
+    pub(crate) fn cycle(self) -> Self {
         match self {
             LoopMode::Off => LoopMode::All,
             LoopMode::All => LoopMode::One,
@@ -117,86 +185,161 @@ impl LoopMode {
     }
 }
 
-struct StreamTrack {
-    title: String,
-    artist: String,
-    album: String,
-    duration_ms: u64,
-    path: Option<PathBuf>,
+pub(crate) struct ToastItem {
+    pub(crate) id: u64,
+    pub(crate) message: String,
+    pub(crate) tone: Tone,
+    pub(crate) expires_at: Instant,
 }
 
-struct SonariumApp {
-    plugins: Vec<Box<dyn NativePlugin>>,
-    selected_plugin: usize,
-    plugin_inputs: BTreeMap<String, BTreeMap<String, serde_json::Value>>,
-    plugin_host: PluginHost,
-    plugin_focus: FocusHandle,
-    active_plugin_input: Option<(String, String)>,
-    archive_results_override: Option<Vec<UiListItem>>,
-    plugin_status_override: BTreeMap<String, (String, Tone)>,
-    stream_now_playing: Option<StreamTrack>,
-    online_results: Vec<OnlineTrack>,
-    online_searching: bool,
-    shuffle_enabled: bool,
-    unshuffled_queue: Vec<usize>,
-    loop_mode: LoopMode,
-    queue_open: bool,
-    muted_volume: Option<f32>,
-    lyrics_doc: Option<lyrics::LyricsDocument>,
-    lyrics_loading_key: Option<String>,
-    lyrics_error: Option<String>,
-    lyrics_offsets: BTreeMap<String, i64>,
-    seek_bounds: slider::SliderBounds,
-    volume_bounds: slider::SliderBounds,
-    dsp_preamp_bounds: slider::SliderBounds,
-    dsp_band_bounds: [slider::SliderBounds; 5],
-    selected_album: Option<(String, String)>,
-    selected_playlist: Option<String>,
-    confirm_delete_playlist: Option<String>,
-    root_focus: FocusHandle,
-    mpris: mpris::MprisHandle,
-    history: history_store::HistoryStore,
-    history_snapshot: history_store::HistorySnapshot,
-    history_artwork: BTreeMap<String, PathBuf>,
-    dsp_config: dsp::DspConfig,
-    strict_offline: bool,
-    available_themes: Vec<ThemeFile>,
-    selected_theme: usize,
-    theme: Theme,
-    theme_mode: ThemeMode,
-    effect_log: Vec<String>,
-    view: View,
-    library: Vec<Track>,
-    favorites: HashSet<PathBuf>,
-    playlists: Vec<Playlist>,
-    queue: Vec<usize>,
-    queue_pos: usize,
-    current_track: Option<usize>,
-    playing: bool,
-    engine: AudioEngine,
-    volume: f32,
-    search_query: String,
-    search_input: text_input::TextState,
-    search_focus: FocusHandle,
-    playlist_name_input: text_input::TextState,
-    playlist_name_focus: FocusHandle,
-    backup_pass_input: text_input::TextState,
-    backup_pass_focus: FocusHandle,
-    remote_queue: Vec<library::RemoteTrackRef>,
-    remote_queue_pos: usize,
-    jam: jam::JamServer,
-    quickjs_plugins_count: usize,
-    data_dir: PathBuf,
-    music_dirs: Vec<PathBuf>,
-    status_message: String,
-    discord: discord::DiscordPresence,
+pub(crate) struct StreamTrack {
+    pub(crate) title: String,
+    pub(crate) artist: String,
+    pub(crate) album: String,
+    pub(crate) duration_ms: u64,
+    pub(crate) path: Option<PathBuf>,
+    pub(crate) artwork_path: Option<PathBuf>,
+}
+
+pub(crate) struct SonariumApp {
+    pub(crate) plugins: Vec<Box<dyn NativePlugin>>,
+    pub(crate) selected_plugin: usize,
+    pub(crate) plugin_inputs: BTreeMap<String, BTreeMap<String, serde_json::Value>>,
+    pub(crate) plugin_host: PluginHost,
+    pub(crate) plugin_focus: FocusHandle,
+    pub(crate) active_plugin_input: Option<(String, String)>,
+    pub(crate) archive_results_override: Option<Vec<UiListItem>>,
+    pub(crate) plugin_status_override: BTreeMap<String, (String, Tone)>,
+    pub(crate) stream_now_playing: Option<StreamTrack>,
+    pub(crate) play_generation: u64,
+    pub(crate) crossfade_triggered_gen: u64,
+    pub(crate) dragging_queue_pos: Option<usize>,
+    pub(crate) dragging_playlist_pos: Option<(String, usize)>,
+    pub(crate) online_results: Vec<OnlineTrack>,
+    pub(crate) online_searching: bool,
+    pub(crate) shuffle_enabled: bool,
+    pub(crate) unshuffled_queue: Vec<usize>,
+    pub(crate) unshuffled_remote_queue: Vec<library::RemoteTrackRef>,
+    pub(crate) loop_mode: LoopMode,
+    pub(crate) queue_open: bool,
+    pub(crate) muted_volume: Option<f32>,
+    pub(crate) playback_prefs: library::PlaybackPrefs,
+    pub(crate) stream_picker_target: Option<(String, String)>,
+    pub(crate) stream_candidates: Vec<OnlineTrack>,
+    pub(crate) stream_candidates_loading: bool,
+    pub(crate) stream_overrides: BTreeMap<String, stream_overrides::StreamOverride>,
+    pub(crate) remote_favorites: Vec<library::RemoteTrackRef>,
+    pub(crate) online_artist_data: Option<(String, Vec<OnlineAlbum>, Vec<OnlineTrack>)>,
+    pub(crate) online_artist_loading: bool,
+    pub(crate) selected_online_album: Option<(String, String, String)>,
+    pub(crate) online_album_tracks: Vec<OnlineTrack>,
+    pub(crate) online_album_loading: bool,
+    pub(crate) track_menu: Option<TrackMenuTarget>,
+    pub(crate) shortcuts_open: bool,
+    pub(crate) history_range: HistoryRange,
+    pub(crate) health_report: Option<health::LibraryHealthReport>,
+    pub(crate) registry_themes: Vec<RegistryThemeEntry>,
+    pub(crate) registry_themes_loading: bool,
+    pub(crate) registry_plugins: Vec<RegistryPluginEntry>,
+    pub(crate) registry_plugins_verified: bool,
+    pub(crate) registry_plugins_loading: bool,
+    pub(crate) playlist_url_input: text_input::TextState,
+    pub(crate) playlist_url_focus: FocusHandle,
+    pub(crate) source_dir_input: text_input::TextState,
+    pub(crate) source_dir_focus: FocusHandle,
+    pub(crate) restore_path_input: text_input::TextState,
+    pub(crate) restore_path_focus: FocusHandle,
+    pub(crate) lyrics_doc: Option<lyrics::LyricsDocument>,
+    pub(crate) lyrics_loading_key: Option<String>,
+    pub(crate) lyrics_error: Option<String>,
+    pub(crate) lyrics_offsets: BTreeMap<String, i64>,
+    pub(crate) seek_bounds: slider::SliderBounds,
+    pub(crate) seek_scrub_ratio: Option<f32>,
+    pub(crate) volume_bounds: slider::SliderBounds,
+    pub(crate) dsp_preamp_bounds: slider::SliderBounds,
+    pub(crate) dsp_band_bounds: [slider::SliderBounds; 5],
+    pub(crate) selected_album: Option<(String, String)>,
+    pub(crate) selected_playlist: Option<String>,
+    pub(crate) selected_artist: Option<String>,
+    pub(crate) confirm_delete_playlist: Option<String>,
+    pub(crate) playlist_picker_track: Option<PlaylistPickerTarget>,
+    pub(crate) renaming_playlist: Option<String>,
+    pub(crate) rename_playlist_input: text_input::TextState,
+    pub(crate) rename_playlist_focus: FocusHandle,
+    pub(crate) editing_track: Option<usize>,
+    pub(crate) edit_title_input: text_input::TextState,
+    pub(crate) edit_title_focus: FocusHandle,
+    pub(crate) edit_artist_input: text_input::TextState,
+    pub(crate) edit_artist_focus: FocusHandle,
+    pub(crate) edit_album_input: text_input::TextState,
+    pub(crate) edit_album_focus: FocusHandle,
+    pub(crate) cached_albums: Vec<AlbumGroup>,
+    pub(crate) library_sort: SortBy,
+    pub(crate) nav_back: Vec<NavEntry>,
+    pub(crate) nav_forward: Vec<NavEntry>,
+    pub(crate) root_focus: FocusHandle,
+    pub(crate) mpris: mpris::MprisHandle,
+    pub(crate) history: history_store::HistoryStore,
+    pub(crate) history_snapshot: history_store::HistorySnapshot,
+    pub(crate) history_artwork: BTreeMap<String, PathBuf>,
+    pub(crate) dsp_config: dsp::DspConfig,
+    pub(crate) strict_offline: bool,
+    pub(crate) available_themes: Vec<ThemeFile>,
+    pub(crate) selected_theme: usize,
+    pub(crate) theme: Theme,
+    pub(crate) theme_mode: ThemeMode,
+    pub(crate) effect_log: Vec<String>,
+    pub(crate) view: View,
+    pub(crate) library: Vec<Track>,
+    pub(crate) favorites: HashSet<PathBuf>,
+    pub(crate) playlists: Vec<Playlist>,
+    pub(crate) queue: Vec<usize>,
+    pub(crate) queue_pos: usize,
+    pub(crate) current_track: Option<usize>,
+    pub(crate) playing: bool,
+    pub(crate) engine: AudioEngine,
+    pub(crate) volume: f32,
+    pub(crate) search_query: String,
+    pub(crate) search_input: text_input::TextState,
+    pub(crate) search_focus: FocusHandle,
+    pub(crate) playlist_name_input: text_input::TextState,
+    pub(crate) playlist_name_focus: FocusHandle,
+    pub(crate) backup_pass_input: text_input::TextState,
+    pub(crate) backup_pass_focus: FocusHandle,
+    pub(crate) remote_queue: Vec<library::RemoteTrackRef>,
+    pub(crate) remote_queue_pos: usize,
+    pub(crate) jam: jam::JamServer,
+    pub(crate) mpd: Option<mpd::MpdServerHandle>,
+    pub(crate) quickjs_plugins_count: usize,
+    pub(crate) data_dir: PathBuf,
+    pub(crate) music_dirs: Vec<PathBuf>,
+    pub(crate) status_message: String,
+    pub(crate) last_toasted_status: String,
+    pub(crate) toasts: Vec<ToastItem>,
+    pub(crate) next_toast_id: u64,
+    pub(crate) discord: discord::DiscordPresence,
 }
 
 impl SonariumApp {
-    fn new(cx: &mut Context<Self>) -> Self {
-        let embedded_theme = ThemeFile::parse(THEME_JSON).expect("embedded theme is valid");
+    pub(crate) fn new(cx: &mut Context<Self>) -> Self {
         let data_dir = library::data_dir();
-        let mut available_themes = vec![embedded_theme];
+        let _ = std::fs::create_dir_all(&data_dir);
+        let logo_bytes = include_bytes!("../assets/sonarium-logo.png");
+        let logo_path = data_dir.join("sonarium-logo.png");
+        if std::fs::metadata(&logo_path).map(|m| m.len()).ok() != Some(logo_bytes.len() as u64) {
+            let _ = std::fs::write(&logo_path, logo_bytes);
+        }
+        let mut available_themes = Vec::new();
+        for raw in BUILTIN_THEMES {
+            if let Ok(tf) = ThemeFile::parse(raw) {
+                if !available_themes.iter().any(|t: &ThemeFile| t.name == tf.name) {
+                    available_themes.push(tf);
+                }
+            }
+        }
+        if available_themes.is_empty() {
+            available_themes.push(ThemeFile::parse(THEME_JSON).expect("embedded theme is valid"));
+        }
         for path in library::discover_theme_files(&data_dir) {
             if let Ok(raw) = std::fs::read_to_string(&path) {
                 if let Ok(tf) = ThemeFile::parse(&raw) {
@@ -217,10 +360,13 @@ impl SonariumApp {
             .or_else(|_| available_themes[0].resolve(theme_mode))
             .expect("embedded dark theme resolves");
 
-        let music_dirs = library::music_dirs();
+        let music_dirs = library::effective_music_dirs(&data_dir);
         let library = library::scan_library(&music_dirs);
         let mut favorites = library::load_favorites(&data_dir);
         let mut playlists = library::load_playlists(&data_dir);
+        let remote_favorites = library::load_remote_favorites(&data_dir);
+        let stream_overrides = stream_overrides::load_overrides(&data_dir);
+        let playback_prefs = library::load_playback_prefs(&data_dir);
 
         let mut import_note = String::new();
         if favorites.is_empty() && playlists.is_empty() {
@@ -289,18 +435,50 @@ impl SonariumApp {
             archive_results_override: None,
             plugin_status_override: BTreeMap::new(),
             stream_now_playing: None,
+            play_generation: 0,
+            crossfade_triggered_gen: u64::MAX,
+            dragging_queue_pos: None,
+            dragging_playlist_pos: None,
             online_results: Vec::new(),
             online_searching: false,
             shuffle_enabled: false,
             unshuffled_queue: Vec::new(),
+            unshuffled_remote_queue: Vec::new(),
             loop_mode: LoopMode::Off,
             queue_open: false,
             muted_volume: None,
+            playback_prefs: playback_prefs.clone(),
+            stream_picker_target: None,
+            stream_candidates: Vec::new(),
+            stream_candidates_loading: false,
+            stream_overrides,
+            remote_favorites,
+            online_artist_data: None,
+            online_artist_loading: false,
+            selected_online_album: None,
+            online_album_tracks: Vec::new(),
+            online_album_loading: false,
+            track_menu: None,
+            shortcuts_open: false,
+            history_range: HistoryRange::AllTime,
+            health_report: None,
+            registry_themes: Vec::new(),
+            registry_themes_loading: false,
+            registry_plugins: Vec::new(),
+            registry_plugins_verified: false,
+            registry_plugins_loading: false,
+            playlist_url_input: text_input::TextState::default(),
+            playlist_url_focus: cx.focus_handle(),
+            source_dir_input: text_input::TextState::default(),
+            source_dir_focus: cx.focus_handle(),
+            restore_path_input: text_input::TextState::default(),
+            restore_path_focus: cx.focus_handle(),
             lyrics_doc: None,
             lyrics_loading_key: None,
             lyrics_error: None,
             lyrics_offsets,
             seek_bounds: slider::new_slider_bounds(),
+            seek_scrub_ratio: None,
             volume_bounds: slider::new_slider_bounds(),
             dsp_preamp_bounds: slider::new_slider_bounds(),
             dsp_band_bounds: [
@@ -312,7 +490,23 @@ impl SonariumApp {
             ],
             selected_album: None,
             selected_playlist: None,
+            selected_artist: None,
             confirm_delete_playlist: None,
+            playlist_picker_track: None,
+            renaming_playlist: None,
+            rename_playlist_input: text_input::TextState::default(),
+            rename_playlist_focus: cx.focus_handle(),
+            editing_track: None,
+            edit_title_input: text_input::TextState::default(),
+            edit_title_focus: cx.focus_handle(),
+            edit_artist_input: text_input::TextState::default(),
+            edit_artist_focus: cx.focus_handle(),
+            edit_album_input: text_input::TextState::default(),
+            edit_album_focus: cx.focus_handle(),
+            cached_albums: library::album_groups(&library),
+            library_sort: SortBy::Artist,
+            nav_back: Vec::new(),
+            nav_forward: Vec::new(),
             root_focus: cx.focus_handle(),
             mpris: mpris::MprisHandle::new(),
             history,
@@ -345,18 +539,96 @@ impl SonariumApp {
             remote_queue: Vec::new(),
             remote_queue_pos: 0,
             jam: jam::JamServer::new(),
+            mpd: None,
             quickjs_plugins_count: count_quickjs_plugins(&data_dir),
             data_dir,
             music_dirs,
+            last_toasted_status: status_message.clone(),
+            toasts: Vec::new(),
+            next_toast_id: 1,
             status_message,
             discord: discord::DiscordPresence::new(discord_enabled),
         };
         app.engine.set_volume(volume);
+        app.engine.set_speed(playback_prefs.speed);
+        app.engine.set_crossfade_secs(playback_prefs.crossfade_secs);
         app.start_ticker(cx);
         app
     }
 
-    fn start_ticker(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn push_toast(&mut self, message: String, tone: Tone) {
+        self.toasts.retain(|t| t.message != message);
+        let ttl_ms = if matches!(tone, Tone::Error | Tone::Warning) {
+            5000
+        } else {
+            3500
+        };
+        let id = self.next_toast_id;
+        self.next_toast_id = self.next_toast_id.wrapping_add(1);
+        self.toasts.push(ToastItem {
+            id,
+            message,
+            tone,
+            expires_at: Instant::now() + Duration::from_millis(ttl_ms),
+        });
+        if self.toasts.len() > 3 {
+            let excess = self.toasts.len() - 3;
+            self.toasts.drain(..excess);
+        }
+    }
+
+    pub(crate) fn sync_toasts(&mut self) -> bool {
+        let mut changed = false;
+        if !self.status_message.is_empty() && self.status_message != self.last_toasted_status {
+            let msg = self.status_message.clone();
+            self.last_toasted_status = msg.clone();
+            let skip = msg.starts_with("Playing ")
+                || msg.starts_with("Streaming ")
+                || msg.starts_with("Library ready");
+            if !skip {
+                let lower = msg.to_ascii_lowercase();
+                let tone = if lower.contains("failed")
+                    || lower.contains("error")
+                    || lower.contains("could not")
+                    || lower.contains("refused")
+                    || lower.contains("invalid")
+                {
+                    Tone::Error
+                } else if lower.contains("offline")
+                    || lower.contains("nothing in queue")
+                    || lower.starts_with("no ")
+                    || lower.contains("unsupported")
+                    || lower.contains("already in")
+                {
+                    Tone::Warning
+                } else if lower.contains("saved")
+                    || lower.contains("installed")
+                    || lower.contains("imported")
+                    || lower.contains("restored")
+                    || lower.contains("copied")
+                    || lower.contains("added")
+                    || lower.contains("pruned")
+                    || lower.contains("shuffled")
+                    || lower.contains("uninstalled")
+                {
+                    Tone::Success
+                } else {
+                    Tone::Info
+                };
+                self.push_toast(msg, tone);
+                changed = true;
+            }
+        }
+        let now = Instant::now();
+        let before = self.toasts.len();
+        self.toasts.retain(|t| t.expires_at > now);
+        if self.toasts.len() != before {
+            changed = true;
+        }
+        changed
+    }
+
+    pub(crate) fn start_ticker(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| loop {
             cx.background_executor()
                 .timer(Duration::from_millis(250))
@@ -369,10 +641,37 @@ impl SonariumApp {
                 if this.poll_jam() {
                     changed = true;
                 }
+                if this.poll_mpd() {
+                    changed = true;
+                }
                 if this.poll_history() {
                     changed = true;
                 }
+                if this.sync_toasts() {
+                    changed = true;
+                }
                 if this.playing {
+                    this.engine.tick_crossfade();
+                    let cf_secs = this.engine.crossfade_secs();
+                    if cf_secs > 0
+                        && this.loop_mode != LoopMode::One
+                        && this.crossfade_triggered_gen != this.play_generation
+                        && this.stream_now_playing.is_none()
+                    {
+                        let total_ms = this
+                            .current_track
+                            .and_then(|i| this.library.get(i))
+                            .map(|t| t.duration_ms)
+                            .unwrap_or(0);
+                        let pos_ms = this.engine.position().as_millis() as u64;
+                        let cf_ms = (cf_secs as u64) * 1000;
+                        let has_next = this.queue_pos + 1 < this.queue.len()
+                            || (this.loop_mode == LoopMode::All && this.queue.len() > 1);
+                        if has_next && total_ms > cf_ms + 2500 && total_ms.saturating_sub(pos_ms) <= cf_ms {
+                            this.crossfade_triggered_gen = this.play_generation;
+                            this.advance_internal(this.loop_mode == LoopMode::All);
+                        }
+                    }
                     if this.engine.is_finished() {
                         if let Some(stream) = this.stream_now_playing.as_ref() {
                             if this.loop_mode == LoopMode::One {
@@ -399,6 +698,7 @@ impl SonariumApp {
                 }
                 this.sync_mpris();
                 this.sync_jam();
+                this.sync_mpd();
                 if changed {
                     cx.notify();
                 }
@@ -413,7 +713,7 @@ impl SonariumApp {
         .detach();
     }
 
-    fn poll_plugin_host(&mut self) -> bool {
+    pub(crate) fn poll_plugin_host(&mut self) -> bool {
         let events = self.plugin_host.poll();
         if events.is_empty() {
             return false;
@@ -457,6 +757,7 @@ impl SonariumApp {
                             album,
                             duration_ms: 0,
                             path: None,
+                            artwork_path: None,
                         });
                         self.playing = true;
                         self.status_message = format!("Streaming {title} — {artist}");
@@ -478,13 +779,39 @@ impl SonariumApp {
                     }
                 },
                 PluginHostEvent::StreamFileReady {
+                    gen,
                     title,
                     artist,
                     album,
                     path,
                     duration_ms,
-                } => match self.engine.play(&path) {
+                    artwork_path,
+                } => {
+                    if gen != 0 && gen != self.play_generation {
+                        continue;
+                    }
+                    match self.engine.play(&path) {
                     Ok(()) => {
+                        if let Some(ref art) = artwork_path {
+                            let nt: String = title
+                                .chars()
+                                .filter(|c| c.is_alphanumeric())
+                                .flat_map(|c| c.to_lowercase())
+                                .collect();
+                            let na: String = artist
+                                .chars()
+                                .filter(|c| c.is_alphanumeric())
+                                .flat_map(|c| c.to_lowercase())
+                                .collect();
+                            self.history_artwork
+                                .insert(format!("{nt}::{na}"), art.clone());
+                            if let Ok(json) = serde_json::to_string_pretty(&self.history_artwork) {
+                                let _ = std::fs::write(
+                                    self.data_dir.join("history-artwork.json"),
+                                    json,
+                                );
+                            }
+                        }
                         self.current_track = None;
                         self.stream_now_playing = Some(StreamTrack {
                             title: title.clone(),
@@ -492,6 +819,7 @@ impl SonariumApp {
                             album,
                             duration_ms,
                             path: Some(path),
+                            artwork_path,
                         });
                         self.playing = true;
                         self.status_message = format!("Streaming {title} — {artist}");
@@ -511,7 +839,8 @@ impl SonariumApp {
                         self.status_message = err.clone();
                         self.effect_log.push(format!("stream error: {err}"));
                     }
-                },
+                }
+                }
                 PluginHostEvent::LyricsLoaded {
                     key,
                     document,
@@ -555,7 +884,105 @@ impl SonariumApp {
                             "Enriched metadata: {} — {}",
                             track.title, track.artist
                         );
+                        self.cached_albums = library::album_groups(&self.library);
                     }
+                }
+                PluginHostEvent::TrackDownloaded {
+                    title,
+                    artist,
+                    path,
+                } => {
+                    let art_key = format!(
+                        "{}::{}",
+                        artist.trim().to_ascii_lowercase(),
+                        title.trim().to_ascii_lowercase()
+                    );
+                    let existing_art = self.history_artwork.get(&art_key).cloned();
+                    let mut overrides = metadata::load_overrides(&self.data_dir);
+                    let key = metadata::path_key(&path);
+                    let mut ov = overrides.remove(&key).unwrap_or_default();
+                    ov.title = Some(title.clone());
+                    ov.artist = Some(artist.clone());
+                    if ov.artwork_path.is_none() {
+                        ov.artwork_path = existing_art.clone();
+                    }
+                    let needs_art = ov.artwork_path.is_none();
+                    overrides.insert(key, ov);
+                    metadata::save_overrides(&self.data_dir, &overrides);
+                    self.rescan();
+                    if needs_art {
+                        self.plugin_host.enqueue(
+                            "metadata".to_string(),
+                            "metadata.enrich".to_string(),
+                            serde_json::json!({
+                                "path": path.to_string_lossy().to_string(),
+                                "title": title,
+                                "artist": artist,
+                                "data_dir": self.data_dir.to_string_lossy().to_string(),
+                            }),
+                        );
+                    }
+                    self.status_message = format!("Downloaded “{title}” to {}", path.display());
+                }
+                PluginHostEvent::PlaylistTrackDownloaded {
+                    playlist_id,
+                    title,
+                    artist,
+                    path,
+                } => {
+                    let mut preserved_album: Option<String> = None;
+                    let art_key = format!(
+                        "{}::{}",
+                        artist.trim().to_ascii_lowercase(),
+                        title.trim().to_ascii_lowercase()
+                    );
+                    let existing_art = self.history_artwork.get(&art_key).cloned();
+                    if let Some(pl) = self.playlists.iter_mut().find(|p| p.id == playlist_id) {
+                        if let Some(r) = pl.remote_tracks.iter().find(|r| {
+                            r.title.eq_ignore_ascii_case(&title)
+                                && r.artist.eq_ignore_ascii_case(&artist)
+                        }) {
+                            if !r.album.is_empty() {
+                                preserved_album = Some(r.album.clone());
+                            }
+                        }
+                        if !pl.tracks.contains(&path) {
+                            pl.tracks.push(path.clone());
+                        }
+                        pl.remote_tracks.retain(|r| {
+                            !(r.title.eq_ignore_ascii_case(&title)
+                                && r.artist.eq_ignore_ascii_case(&artist))
+                        });
+                        library::save_playlists(&self.data_dir, &self.playlists);
+                    }
+                    let mut overrides = metadata::load_overrides(&self.data_dir);
+                    let key = metadata::path_key(&path);
+                    let mut ov = overrides.remove(&key).unwrap_or_default();
+                    ov.title = Some(title.clone());
+                    ov.artist = Some(artist.clone());
+                    if preserved_album.is_some() {
+                        ov.album = preserved_album;
+                    }
+                    if ov.artwork_path.is_none() {
+                        ov.artwork_path = existing_art;
+                    }
+                    let needs_art = ov.artwork_path.is_none();
+                    overrides.insert(key, ov);
+                    metadata::save_overrides(&self.data_dir, &overrides);
+                    self.rescan();
+                    if needs_art {
+                        self.plugin_host.enqueue(
+                            "metadata".to_string(),
+                            "metadata.enrich".to_string(),
+                            serde_json::json!({
+                                "path": path.to_string_lossy().to_string(),
+                                "title": title,
+                                "artist": artist,
+                                "data_dir": self.data_dir.to_string_lossy().to_string(),
+                            }),
+                        );
+                    }
+                    self.status_message = format!("Saved “{title}” offline");
                 }
                 PluginHostEvent::SpotifyPlaylist { name, tracks } => {
                     let total = tracks.len();
@@ -612,6 +1039,117 @@ impl SonariumApp {
                     self.effect_log.push(msg.clone());
                     self.status_message = msg;
                 }
+                PluginHostEvent::StreamCandidates {
+                    key,
+                    title,
+                    artist,
+                    items,
+                } => {
+                    self.stream_candidates_loading = false;
+                    if let Some((ta, tt)) = &self.stream_picker_target {
+                        if stream_overrides::track_key(ta, tt) == key {
+                            self.stream_candidates = items;
+                        }
+                    } else {
+                        self.stream_candidates = items;
+                    }
+                    self.status_message =
+                        format!("Found {} alternate stream(s) for {title} — {artist}", self.stream_candidates.len());
+                }
+                PluginHostEvent::OnlineArtistLoaded {
+                    artist,
+                    albums,
+                    top_tracks,
+                } => {
+                    self.online_artist_loading = false;
+                    let alb_count = albums.len();
+                    let tr_count = top_tracks.len();
+                    self.online_artist_data = Some((artist.clone(), albums, top_tracks));
+                    self.status_message = format!("Loaded {alb_count} albums & {tr_count} streams for {artist}");
+                }
+                PluginHostEvent::OnlineAlbumLoaded {
+                    album,
+                    artist,
+                    tracks,
+                } => {
+                    self.online_album_loading = false;
+                    let count = tracks.len();
+                    self.online_album_tracks = tracks;
+                    self.status_message = format!("Loaded {count} tracks for {album} — {artist}");
+                }
+                PluginHostEvent::BackupRestored { summary } => {
+                    self.favorites = library::load_favorites(&self.data_dir);
+                    self.playlists = library::load_playlists(&self.data_dir);
+                    self.remote_favorites = library::load_remote_favorites(&self.data_dir);
+                    self.stream_overrides = stream_overrides::load_overrides(&self.data_dir);
+                    self.playback_prefs = library::load_playback_prefs(&self.data_dir);
+                    self.engine.set_speed(self.playback_prefs.speed);
+                    self.engine.set_crossfade_secs(self.playback_prefs.crossfade_secs);
+                    self.reload_themes();
+                    self.rescan();
+                    self.history.refresh_range(self.history_range.from_ms());
+                    self.status_message = summary;
+                }
+                PluginHostEvent::ThemeRegistryLoaded { items } => {
+                    self.registry_themes_loading = false;
+                    self.status_message = format!("Loaded {} community theme(s)", items.len());
+                    self.registry_themes = items;
+                }
+                PluginHostEvent::ThemeInstalled { name } => {
+                    self.reload_themes();
+                    if let Some(pos) = self
+                        .available_themes
+                        .iter()
+                        .position(|t| t.name.eq_ignore_ascii_case(&name))
+                    {
+                        self.select_theme(pos);
+                    } else {
+                        self.status_message = format!("Installed theme “{name}”");
+                    }
+                }
+                PluginHostEvent::PluginRegistryLoaded { verified, items } => {
+                    self.registry_plugins_loading = false;
+                    self.registry_plugins_verified = verified;
+                    let count = items.len();
+                    self.registry_plugins = items;
+                    if verified {
+                        self.status_message =
+                            format!("Verified Ed25519 plugin registry ({count} plugins)");
+                    }
+                }
+                PluginHostEvent::PluginInstalled { name } => {
+                    self.quickjs_plugins_count = count_quickjs_plugins(&self.data_dir);
+                    self.status_message = format!("Installed plugin “{name}”");
+                }
+                PluginHostEvent::PluginUninstalled { id } => {
+                    self.quickjs_plugins_count = count_quickjs_plugins(&self.data_dir);
+                    self.status_message = format!("Uninstalled plugin “{id}”");
+                }
+                PluginHostEvent::DialogPicked { purpose, path } => {
+                    match purpose.as_str() {
+                        "source_dir" => {
+                            let mut custom = library::load_custom_music_dirs(&self.data_dir);
+                            if !custom.contains(&path) {
+                                custom.push(path);
+                                library::save_custom_music_dirs(&self.data_dir, &custom);
+                            }
+                            self.rescan();
+                        }
+                        "restore_backup" => {
+                            self.restore_path_input.set(path.to_string_lossy().to_string());
+                            self.status_message = format!(
+                                "Selected backup: {}",
+                                path.file_name()
+                                    .and_then(|n| n.to_str())
+                                    .unwrap_or("backup.snrb")
+                            );
+                        }
+                        "import_m3u8" => {
+                            self.import_m3u8_from_path(&path);
+                        }
+                        _ => {}
+                    }
+                }
             }
         }
         if self.effect_log.len() > 8 {
@@ -621,7 +1159,7 @@ impl SonariumApp {
         true
     }
 
-    fn handle_plugin_input_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+    pub(crate) fn handle_plugin_input_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
         let Some((plugin_id, input_id)) = self.active_plugin_input.clone() else {
             return;
         };
@@ -667,7 +1205,7 @@ impl SonariumApp {
         *entry = serde_json::Value::String(text);
     }
 
-    fn toggle_plugin_bool_input(&mut self, plugin_id: &str, input_id: &str) {
+    pub(crate) fn toggle_plugin_bool_input(&mut self, plugin_id: &str, input_id: &str) {
         let entry = self
             .plugin_inputs
             .entry(plugin_id.to_string())
@@ -678,7 +1216,7 @@ impl SonariumApp {
         *entry = serde_json::Value::Bool(next);
     }
 
-    fn cycle_plugin_select_input(&mut self, plugin_id: &str, input_id: &str, options: &[String]) {
+    pub(crate) fn cycle_plugin_select_input(&mut self, plugin_id: &str, input_id: &str, options: &[String]) {
         if options.is_empty() {
             return;
         }
@@ -697,7 +1235,7 @@ impl SonariumApp {
         *entry = serde_json::Value::String(options[next_idx].clone());
     }
 
-    fn seek_to(&mut self, target_ms: u64) {
+    pub(crate) fn seek_to(&mut self, target_ms: u64) {
         if let Err(err) = self.engine.seek(Duration::from_millis(target_ms)) {
             self.status_message = err;
         } else {
@@ -705,7 +1243,7 @@ impl SonariumApp {
         }
     }
 
-    fn import_from_desktop_now(&mut self) {
+    pub(crate) fn import_from_desktop_now(&mut self) {
         let Some(desktop) = library::desktop_data_dir() else {
             self.status_message = "No Sonarium Desktop data directory found".to_string();
             return;
@@ -724,7 +1262,7 @@ impl SonariumApp {
         );
     }
 
-    fn select_theme(&mut self, index: usize) {
+    pub(crate) fn select_theme(&mut self, index: usize) {
         let Some(file) = self.available_themes.get(index) else {
             return;
         };
@@ -736,19 +1274,19 @@ impl SonariumApp {
         }
     }
 
-    fn set_volume(&mut self, volume: f32) {
+    pub(crate) fn set_volume(&mut self, volume: f32) {
         self.volume = library::clamp_volume(volume);
         self.engine.set_volume(self.volume);
         library::save_volume(&self.data_dir, self.volume);
     }
 
-    fn sync_discord_presence(&self) {
+    pub(crate) fn sync_discord_presence(&self) {
         let track = self.current_track.and_then(|index| self.library.get(index));
         let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
         self.discord.update(track, self.playing, pos_ms);
     }
 
-    fn toggle_discord_rpc(&mut self) {
+    pub(crate) fn toggle_discord_rpc(&mut self) {
         let enabled = !self.discord.enabled;
         self.discord.set_enabled(enabled);
         library::save_discord_enabled(&self.data_dir, enabled);
@@ -760,11 +1298,12 @@ impl SonariumApp {
         }
     }
 
-    fn set_view(&mut self, view: View) {
+    pub(crate) fn set_view(&mut self, view: View) {
         self.view = view;
     }
 
-    fn handle_search_key(&mut self, event: &KeyDownEvent) {
+    #[allow(dead_code)]
+    pub(crate) fn handle_search_key(&mut self, event: &KeyDownEvent) {
         let key = event.keystroke.key.as_str();
         let modifiers = &event.keystroke.modifiers;
         match key {
@@ -803,7 +1342,7 @@ impl SonariumApp {
         }
     }
 
-    fn dispatch(&mut self, action: String, node_id: Option<String>, item_id: Option<String>) {
+    pub(crate) fn dispatch(&mut self, action: String, node_id: Option<String>, item_id: Option<String>) {
         let Some(plugin) = self.plugins.get_mut(self.selected_plugin) else {
             return;
         };
@@ -860,7 +1399,7 @@ impl SonariumApp {
         }
     }
 
-    fn configured_ytdlp_binary(&self) -> String {
+    pub(crate) fn configured_ytdlp_binary(&self) -> String {
         self.plugin_inputs
             .get("youtube")
             .and_then(|m| m.get("ytdlp"))
@@ -870,7 +1409,156 @@ impl SonariumApp {
             .to_string()
     }
 
-    fn search_online_youtube(&mut self) {
+    pub(crate) fn search_online(&mut self) {
+        let query = self.search_query.trim().to_string();
+        if query.is_empty() {
+            return;
+        }
+        self.online_searching = true;
+        self.status_message = format!("Searching online for “{query}”…");
+        self.plugin_host.enqueue(
+            "online".to_string(),
+            "online.search".to_string(),
+            serde_json::json!({
+                "query": query,
+                "binary": self.configured_ytdlp_binary(),
+            }),
+        );
+    }
+
+    pub(crate) fn current_nav(&self) -> NavEntry {
+        NavEntry {
+            view: self.view,
+            album: self.selected_album.clone(),
+            playlist: self.selected_playlist.clone(),
+            artist: self.selected_artist.clone(),
+        }
+    }
+
+    pub(crate) fn navigate_to(
+        &mut self,
+        view: View,
+        album: Option<(String, String)>,
+        playlist: Option<String>,
+        artist: Option<String>,
+    ) {
+        let prev = self.current_nav();
+        let next = NavEntry {
+            view,
+            album,
+            playlist,
+            artist,
+        };
+        if prev == next {
+            return;
+        }
+        self.nav_back.push(prev);
+        if self.nav_back.len() > 40 {
+            self.nav_back.remove(0);
+        }
+        self.nav_forward.clear();
+        self.apply_nav(next);
+    }
+
+    pub(crate) fn apply_nav(&mut self, entry: NavEntry) {
+        self.view = entry.view;
+        self.selected_album = entry.album;
+        self.selected_playlist = entry.playlist;
+        self.selected_artist = entry.artist;
+        self.confirm_delete_playlist = None;
+        self.playlist_picker_track = None;
+        self.track_menu = None;
+        self.stream_picker_target = None;
+        if self.view != View::Artists {
+            self.selected_online_album = None;
+        }
+        if self.view == View::Lyrics {
+            self.request_lyrics_for_current(false);
+        } else if self.view == View::History {
+            self.history.refresh_range(self.history_range.from_ms());
+        } else if self.view == View::Health {
+            self.refresh_health();
+        } else if self.view == View::Artists {
+            if let Some(artist) = self.selected_artist.clone() {
+                let already = self
+                    .online_artist_data
+                    .as_ref()
+                    .is_some_and(|(a, _, _)| a.eq_ignore_ascii_case(&artist));
+                if !already && !self.strict_offline {
+                    self.browse_online_artist(artist);
+                }
+            }
+        }
+    }
+
+    pub(crate) fn go_back(&mut self) {
+        if let Some(target) = self.nav_back.pop() {
+            let cur = self.current_nav();
+            self.nav_forward.push(cur);
+            self.apply_nav(target);
+        }
+    }
+
+    pub(crate) fn go_forward(&mut self) {
+        if let Some(target) = self.nav_forward.pop() {
+            let cur = self.current_nav();
+            self.nav_back.push(cur);
+            self.apply_nav(target);
+        }
+    }
+
+    pub(crate) fn sorted_library_indices(&self) -> Vec<usize> {
+        let mut indices: Vec<usize> = (0..self.library.len()).collect();
+        match self.library_sort {
+            SortBy::Artist => {}
+            SortBy::Title => {
+                indices.sort_by(|&a, &b| {
+                    self.library[a]
+                        .title
+                        .to_ascii_lowercase()
+                        .cmp(&self.library[b].title.to_ascii_lowercase())
+                });
+            }
+            SortBy::Album => {
+                indices.sort_by(|&a, &b| {
+                    self.library[a]
+                        .album
+                        .to_ascii_lowercase()
+                        .cmp(&self.library[b].album.to_ascii_lowercase())
+                        .then_with(|| self.library[a].track_no.cmp(&self.library[b].track_no))
+                });
+            }
+            SortBy::Duration => {
+                indices.sort_by(|&a, &b| {
+                    self.library[b]
+                        .duration_ms
+                        .cmp(&self.library[a].duration_ms)
+                });
+            }
+        }
+        indices
+    }
+
+    pub(crate) fn add_track_to_specific_playlist(&mut self, track_index: usize, playlist_id: &str) {
+        let Some(track) = self.library.get(track_index) else {
+            return;
+        };
+        let path = track.path.clone();
+        let title = track.title.clone();
+        if let Some(pl) = self.playlists.iter_mut().find(|p| p.id == playlist_id) {
+            let pl_name = pl.name.clone();
+            if !pl.tracks.contains(&path) {
+                pl.tracks.push(path);
+                library::save_playlists(&self.data_dir, &self.playlists);
+                self.status_message = format!("Added “{title}” to {pl_name}");
+            } else {
+                self.status_message = format!("Already in {pl_name}");
+            }
+        }
+        self.playlist_picker_track = None;
+    }
+
+    pub(crate) fn search_online_youtube(&mut self) {
         let query = self.search_query.trim().to_string();
         if query.is_empty() {
             return;
@@ -887,7 +1575,8 @@ impl SonariumApp {
         );
     }
 
-    fn search_online_archive(&mut self) {
+    #[allow(dead_code)]
+    pub(crate) fn search_online_archive(&mut self) {
         let query = self.search_query.trim().to_string();
         if query.is_empty() {
             return;
@@ -903,16 +1592,21 @@ impl SonariumApp {
         );
     }
 
-    fn play_online_track(&mut self, idx: usize) {
+    pub(crate) fn play_online_track(&mut self, idx: usize) {
         let Some(track) = self.online_results.get(idx).cloned() else {
             return;
         };
+        self.play_generation = self.play_generation.wrapping_add(1);
+        let gen = self.play_generation;
+        self.engine.stop();
+        self.playing = false;
         let cache_dir = self.data_dir.join("stream-cache");
         self.status_message = format!("Loading {} stream: {}…", track.provider, track.title);
         self.plugin_host.enqueue(
             track.provider.clone(),
             "online.play".to_string(),
             serde_json::json!({
+                "gen": gen,
                 "provider": track.provider,
                 "id": track.id,
                 "title": track.title,
@@ -924,7 +1618,7 @@ impl SonariumApp {
         );
     }
 
-    fn play_list(&mut self, indices: Vec<usize>, start: usize) {
+    pub(crate) fn play_list(&mut self, indices: Vec<usize>, start: usize) {
         if indices.is_empty() {
             return;
         }
@@ -951,7 +1645,7 @@ impl SonariumApp {
         }
     }
 
-    fn toggle_shuffle(&mut self) {
+    pub(crate) fn toggle_shuffle(&mut self) {
         self.shuffle_enabled = !self.shuffle_enabled;
         if self.shuffle_enabled {
             if self.queue.len() > 1 {
@@ -972,10 +1666,32 @@ impl SonariumApp {
                 self.queue.extend(rest);
                 self.queue_pos = 0;
             }
-            self.status_message = "Shuffle: On".to_string();
+            if self.remote_queue.len() > 1 {
+                self.unshuffled_remote_queue = self.remote_queue.clone();
+                let cur_remote = self.remote_queue.get(self.remote_queue_pos).cloned();
+                let mut rest: Vec<library::RemoteTrackRef> = self
+                    .remote_queue
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| *i != self.remote_queue_pos)
+                    .map(|(_, r)| r.clone())
+                    .collect();
+                let mut order: Vec<usize> = (0..rest.len()).collect();
+                shuffle(&mut order);
+                rest = order.into_iter().map(|i| rest[i].clone()).collect();
+                self.remote_queue.clear();
+                if let Some(cur) = cur_remote {
+                    self.remote_queue.push(cur);
+                }
+                self.remote_queue.extend(rest);
+                self.remote_queue_pos = 0;
+            }
+            self.status_message = "Shuffle: On (queue shuffled)".to_string();
         } else {
             if !self.unshuffled_queue.is_empty() {
-                let current_idx = self.current_track.or_else(|| self.queue.get(self.queue_pos).copied());
+                let current_idx = self
+                    .current_track
+                    .or_else(|| self.queue.get(self.queue_pos).copied());
                 self.queue = std::mem::take(&mut self.unshuffled_queue);
                 if let Some(cur) = current_idx {
                     if let Some(pos) = self.queue.iter().position(|&i| i == cur) {
@@ -983,11 +1699,62 @@ impl SonariumApp {
                     }
                 }
             }
-            self.status_message = "Shuffle: Off".to_string();
+            if !self.unshuffled_remote_queue.is_empty() {
+                let cur_remote = self.remote_queue.get(self.remote_queue_pos).cloned();
+                self.remote_queue = std::mem::take(&mut self.unshuffled_remote_queue);
+                if let Some(cur) = cur_remote {
+                    if let Some(pos) = self
+                        .remote_queue
+                        .iter()
+                        .position(|r| r.title == cur.title && r.artist == cur.artist)
+                    {
+                        self.remote_queue_pos = pos;
+                    }
+                }
+            }
+            self.status_message = "Shuffle: Off (original order restored)".to_string();
         }
     }
 
-    fn cycle_loop_mode(&mut self) {
+    pub(crate) fn shuffle_queue_now(&mut self) {
+        let mut changed = false;
+        if self.queue.len() > 1 {
+            if self.unshuffled_queue.is_empty() {
+                self.unshuffled_queue = self.queue.clone();
+            }
+            let keep = (self.queue_pos + 1).min(self.queue.len());
+            let mut rest = self.queue.split_off(keep);
+            if rest.len() > 1 {
+                shuffle(&mut rest);
+                changed = true;
+            }
+            self.queue.extend(rest);
+        }
+        if self.remote_queue.len() > 1 {
+            if self.unshuffled_remote_queue.is_empty() {
+                self.unshuffled_remote_queue = self.remote_queue.clone();
+            }
+            let keep = if self.stream_now_playing.is_some() {
+                (self.remote_queue_pos + 1).min(self.remote_queue.len())
+            } else {
+                0
+            };
+            let mut rest = self.remote_queue.split_off(keep);
+            if rest.len() > 1 {
+                let mut order: Vec<usize> = (0..rest.len()).collect();
+                shuffle(&mut order);
+                rest = order.into_iter().map(|i| rest[i].clone()).collect();
+                changed = true;
+            }
+            self.remote_queue.extend(rest);
+        }
+        if changed {
+            self.shuffle_enabled = true;
+            self.status_message = "Shuffled upcoming queue".to_string();
+        }
+    }
+
+    pub(crate) fn cycle_loop_mode(&mut self) {
         self.loop_mode = self.loop_mode.cycle();
         self.status_message = match self.loop_mode {
             LoopMode::Off => "Loop: Off".to_string(),
@@ -996,11 +1763,11 @@ impl SonariumApp {
         };
     }
 
-    fn toggle_queue_sidebar(&mut self) {
+    pub(crate) fn toggle_queue_sidebar(&mut self) {
         self.queue_open = !self.queue_open;
     }
 
-    fn remove_from_queue(&mut self, pos: usize) {
+    pub(crate) fn remove_from_queue(&mut self, pos: usize) {
         if pos >= self.queue.len() {
             return;
         }
@@ -1017,14 +1784,16 @@ impl SonariumApp {
         }
     }
 
-    fn clear_queue(&mut self) {
+    pub(crate) fn clear_queue(&mut self) {
         self.queue.clear();
         self.unshuffled_queue.clear();
         self.queue_pos = 0;
+        self.remote_queue.clear();
+        self.remote_queue_pos = 0;
         self.status_message = "Queue cleared".to_string();
     }
 
-    fn toggle_mute(&mut self) {
+    pub(crate) fn toggle_mute(&mut self) {
         if self.volume > 0.001 {
             self.muted_volume = Some(self.volume);
             self.set_volume(0.0);
@@ -1034,7 +1803,7 @@ impl SonariumApp {
         }
     }
 
-    fn current_lyrics_key(&self) -> Option<String> {
+    pub(crate) fn current_lyrics_key(&self) -> Option<String> {
         if let Some(track) = self.current_track.and_then(|i| self.library.get(i)) {
             return Some(lyrics::track_key(&track.artist, &track.title));
         }
@@ -1044,7 +1813,7 @@ impl SonariumApp {
         None
     }
 
-    fn request_lyrics_for_current(&mut self, force: bool) {
+    pub(crate) fn request_lyrics_for_current(&mut self, force: bool) {
         let (title, artist, album, duration_ms, track_path) =
             if let Some(track) = self.current_track.and_then(|i| self.library.get(i)) {
                 (
@@ -1095,7 +1864,7 @@ impl SonariumApp {
         );
     }
 
-    fn adjust_lyrics_offset(&mut self, delta_ms: i64) {
+    pub(crate) fn adjust_lyrics_offset(&mut self, delta_ms: i64) {
         let Some(key) = self.current_lyrics_key() else {
             return;
         };
@@ -1110,7 +1879,7 @@ impl SonariumApp {
         lyrics::save_offsets(&self.data_dir, &self.lyrics_offsets);
     }
 
-    fn reset_lyrics_offset(&mut self) {
+    pub(crate) fn reset_lyrics_offset(&mut self) {
         let Some(key) = self.current_lyrics_key() else {
             return;
         };
@@ -1118,7 +1887,7 @@ impl SonariumApp {
         lyrics::save_offsets(&self.data_dir, &self.lyrics_offsets);
     }
 
-    fn poll_history(&mut self) -> bool {
+    pub(crate) fn poll_history(&mut self) -> bool {
         if let Some(snap) = self.history.poll() {
             self.history_snapshot = snap;
             true
@@ -1127,7 +1896,7 @@ impl SonariumApp {
         }
     }
 
-    fn poll_mpris(&mut self) -> bool {
+    pub(crate) fn poll_mpris(&mut self) -> bool {
         let cmds = self.mpris.poll_commands();
         if cmds.is_empty() {
             return false;
@@ -1183,7 +1952,7 @@ impl SonariumApp {
         true
     }
 
-    fn sync_mpris(&mut self) {
+    pub(crate) fn sync_mpris(&mut self) {
         let current = self.current_track.and_then(|i| self.library.get(i));
         let stream = self.stream_now_playing.as_ref();
         let (has_track, track_id, title, artist, album, duration_ms, artwork_path) =
@@ -1242,7 +2011,7 @@ impl SonariumApp {
         });
     }
 
-    fn handle_global_key(
+    pub(crate) fn handle_global_key(
         &mut self,
         event: &KeyDownEvent,
         window: &mut Window,
@@ -1252,6 +2021,13 @@ impl SonariumApp {
             || self.plugin_focus.is_focused(window)
             || self.playlist_name_focus.is_focused(window)
             || self.backup_pass_focus.is_focused(window)
+            || self.rename_playlist_focus.is_focused(window)
+            || self.edit_title_focus.is_focused(window)
+            || self.edit_artist_focus.is_focused(window)
+            || self.edit_album_focus.is_focused(window)
+            || self.playlist_url_focus.is_focused(window)
+            || self.source_dir_focus.is_focused(window)
+            || self.restore_path_focus.is_focused(window)
         {
             return;
         }
@@ -1261,10 +2037,23 @@ impl SonariumApp {
             window.focus(&self.search_focus, cx);
             return;
         }
+        if key == "?" || (key == "/" && mods.shift) {
+            self.shortcuts_open = !self.shortcuts_open;
+            return;
+        }
         if mods.control || mods.alt || mods.platform {
             return;
         }
         match key {
+            "escape" => {
+                self.playlist_picker_track = None;
+                self.track_menu = None;
+                self.stream_picker_target = None;
+                self.shortcuts_open = false;
+                self.confirm_delete_playlist = None;
+                self.renaming_playlist = None;
+                self.editing_track = None;
+            }
             "space" => self.toggle_playback(),
             "left" => {
                 if mods.shift {
@@ -1311,7 +2100,7 @@ impl SonariumApp {
         }
     }
 
-    fn enqueue_track(&mut self, track_index: usize) {
+    pub(crate) fn enqueue_track(&mut self, track_index: usize) {
         let Some(track) = self.library.get(track_index) else {
             return;
         };
@@ -1323,7 +2112,410 @@ impl SonariumApp {
         self.status_message = format!("Added “{title}” to queue");
     }
 
-    fn move_queue_item(&mut self, pos: usize, delta: isize) {
+    pub(crate) fn play_next(&mut self, track_index: usize) {
+        let Some(track) = self.library.get(track_index) else {
+            return;
+        };
+        let title = track.title.clone();
+        if self.queue.is_empty() {
+            self.queue.push(track_index);
+            self.queue_pos = 0;
+        } else {
+            let insert_at = (self.queue_pos + 1).min(self.queue.len());
+            self.queue.insert(insert_at, track_index);
+        }
+        if self.shuffle_enabled {
+            self.unshuffled_queue.push(track_index);
+        }
+        self.status_message = format!("Up next: “{title}”");
+    }
+
+    pub(crate) fn build_share_text(title: &str, artist: &str) -> String {
+        let query = if artist.is_empty() || artist.eq_ignore_ascii_case("unknown artist") {
+            title.to_string()
+        } else {
+            format!("{artist} - {title}")
+        };
+        let encoded: String = query
+            .bytes()
+            .map(|b| match b {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                    (b as char).to_string()
+                }
+                b' ' => "+".to_string(),
+                _ => format!("%{b:02X}"),
+            })
+            .collect();
+        format!("{title} — {artist}\nhttps://www.youtube.com/results?search_query={encoded}")
+    }
+
+    pub(crate) fn share_track(&mut self, track_index: usize, cx: &mut Context<Self>) {
+        let Some(track) = self.library.get(track_index) else {
+            return;
+        };
+        let text = Self::build_share_text(&track.title, &track.artist);
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        self.status_message = format!("Copied share link for “{}”", track.title);
+    }
+
+    pub(crate) fn share_current_track(&mut self, cx: &mut Context<Self>) {
+        if let Some(idx) = self.current_track {
+            self.share_track(idx, cx);
+            return;
+        }
+        if let Some(stream) = &self.stream_now_playing {
+            let text = Self::build_share_text(&stream.title, &stream.artist);
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+            self.status_message = format!("Copied share link for “{}”", stream.title);
+        }
+    }
+
+    pub(crate) fn reveal_in_folder(&mut self, track_index: usize) {
+        let Some(track) = self.library.get(track_index) else {
+            return;
+        };
+        let target = track
+            .path
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| track.path.clone());
+        let title = track.title.clone();
+        #[cfg(target_os = "linux")]
+        let cmd = std::process::Command::new("xdg-open").arg(&target).spawn();
+        #[cfg(target_os = "macos")]
+        let cmd = std::process::Command::new("open").arg(&target).spawn();
+        #[cfg(target_os = "windows")]
+        let cmd = std::process::Command::new("explorer").arg(&target).spawn();
+        match cmd {
+            Ok(_) => self.status_message = format!("Opened folder for “{title}”"),
+            Err(err) => self.status_message = format!("Could not open folder: {err}"),
+        }
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn start_rename_playlist(
+        &mut self,
+        playlist_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(pl) = self.playlists.iter().find(|p| p.id == playlist_id) {
+            self.rename_playlist_input.set(pl.name.clone());
+            self.renaming_playlist = Some(playlist_id.to_string());
+            window.focus(&self.rename_playlist_focus, cx);
+        }
+    }
+
+    pub(crate) fn commit_rename_playlist(&mut self) {
+        let Some(id) = self.renaming_playlist.take() else {
+            return;
+        };
+        let new_name = self.rename_playlist_input.value.trim().to_string();
+        if new_name.is_empty() {
+            return;
+        }
+        if let Some(pl) = self.playlists.iter_mut().find(|p| p.id == id) {
+            pl.name = new_name.clone();
+            library::save_playlists(&self.data_dir, &self.playlists);
+            self.status_message = format!("Renamed playlist to “{new_name}”");
+        }
+    }
+
+    pub(crate) fn move_playlist_track(&mut self, playlist_id: &str, pos: usize, delta: isize) {
+        let Some(pl) = self.playlists.iter_mut().find(|p| p.id == playlist_id) else {
+            return;
+        };
+        let target = pos as isize + delta;
+        if pos >= pl.tracks.len() || target < 0 || (target as usize) >= pl.tracks.len() {
+            return;
+        }
+        pl.tracks.swap(pos, target as usize);
+        library::save_playlists(&self.data_dir, &self.playlists);
+    }
+
+    pub(crate) fn export_playlist_m3u8(&mut self, playlist_id: &str) {
+        let Some(pl) = self.playlists.iter().find(|p| p.id == playlist_id) else {
+            return;
+        };
+        let exports_dir = self.data_dir.join("exports");
+        let _ = std::fs::create_dir_all(&exports_dir);
+        let safe: String = pl
+            .name
+            .chars()
+            .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' { c } else { '_' })
+            .collect();
+        let file_path = exports_dir.join(format!("{}.m3u8", safe.trim()));
+        let mut out = String::from("#EXTM3U\n");
+        for path in &pl.tracks {
+            if let Some(t) = self.library.iter().find(|t| &t.path == path) {
+                let secs = t.duration_ms / 1000;
+                out.push_str(&format!("#EXTINF:{secs},{} - {}\n", t.artist, t.title));
+            }
+            out.push_str(&format!("{}\n", path.display()));
+        }
+        match std::fs::write(&file_path, out) {
+            Ok(()) => {
+                self.status_message = format!("Exported M3U8 to {}", file_path.display());
+            }
+            Err(err) => {
+                self.status_message = format!("M3U8 export failed: {err}");
+            }
+        }
+    }
+
+    pub(crate) fn import_m3u8_playlists(&mut self) {
+        let mut dirs = vec![self.data_dir.join("exports")];
+        dirs.extend(self.music_dirs.iter().cloned());
+        let mut imported = 0usize;
+        for dir in dirs {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let ext = path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(|e| e.to_ascii_lowercase());
+                if !matches!(ext.as_deref(), Some("m3u") | Some("m3u8")) {
+                    continue;
+                }
+                let Ok(raw) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
+                let name = path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("Imported Playlist")
+                    .to_string();
+                if self.playlists.iter().any(|p| p.name.eq_ignore_ascii_case(&name)) {
+                    continue;
+                }
+                let mut tracks = Vec::new();
+                let parent = path.parent().unwrap_or(&dir);
+                for line in raw.lines() {
+                    let trimmed = line.trim();
+                    if trimmed.is_empty() || trimmed.starts_with('#') {
+                        continue;
+                    }
+                    let candidate = {
+                        let p = PathBuf::from(trimmed);
+                        if p.is_absolute() { p } else { parent.join(p) }
+                    };
+                    if candidate.is_file() {
+                        tracks.push(candidate);
+                    }
+                }
+                if !tracks.is_empty() {
+                    let stamp = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map(|d| d.as_nanos())
+                        .unwrap_or(0);
+                    self.playlists.push(Playlist {
+                        id: format!("m3u-{stamp}-{imported}"),
+                        name,
+                        tracks,
+                        remote_tracks: Vec::new(),
+                        artwork_path: None,
+                    });
+                    imported += 1;
+                }
+            }
+        }
+        if imported > 0 {
+            library::save_playlists(&self.data_dir, &self.playlists);
+            self.status_message = format!("Imported {imported} M3U8 playlist(s)");
+        } else {
+            self.status_message = format!(
+                "No new .m3u8 files found in ~/Music or {}/exports",
+                self.data_dir.display()
+            );
+        }
+    }
+
+    pub(crate) fn open_tag_editor(
+        &mut self,
+        track_index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(track) = self.library.get(track_index) else {
+            return;
+        };
+        self.edit_title_input.set(track.title.clone());
+        self.edit_artist_input.set(track.artist.clone());
+        self.edit_album_input.set(track.album.clone());
+        self.editing_track = Some(track_index);
+        window.focus(&self.edit_title_focus, cx);
+    }
+
+    pub(crate) fn save_tag_editor(&mut self) {
+        let Some(idx) = self.editing_track.take() else {
+            return;
+        };
+        let Some(track) = self.library.get_mut(idx) else {
+            return;
+        };
+        let title = self.edit_title_input.value.trim().to_string();
+        let artist = self.edit_artist_input.value.trim().to_string();
+        let album = self.edit_album_input.value.trim().to_string();
+        if !title.is_empty() {
+            track.title = title.clone();
+        }
+        if !artist.is_empty() {
+            track.artist = artist.clone();
+        }
+        if !album.is_empty() {
+            track.album = album.clone();
+        }
+        let path = track.path.clone();
+        let final_title = track.title.clone();
+        let final_artist = track.artist.clone();
+        let final_album = track.album.clone();
+        let art = track.artwork_path.clone();
+
+        let mut overrides = metadata::load_overrides(&self.data_dir);
+        let key = metadata::path_key(&path);
+        let mut entry = overrides.remove(&key).unwrap_or_default();
+        entry.title = Some(final_title.clone());
+        entry.artist = Some(final_artist);
+        entry.album = Some(final_album);
+        if entry.artwork_path.is_none() {
+            entry.artwork_path = art;
+        }
+        overrides.insert(key, entry);
+        metadata::save_overrides(&self.data_dir, &overrides);
+        self.cached_albums = library::album_groups(&self.library);
+        self.status_message = format!("Saved tags for “{final_title}”");
+    }
+
+    pub(crate) fn move_queue_item_to(&mut self, from: usize, to: usize) {
+        if from >= self.queue.len() || to >= self.queue.len() || from == to {
+            return;
+        }
+        let item = self.queue.remove(from);
+        self.queue.insert(to, item);
+        if self.queue_pos == from {
+            self.queue_pos = to;
+        } else if from < self.queue_pos && to >= self.queue_pos {
+            self.queue_pos -= 1;
+        } else if from > self.queue_pos && to <= self.queue_pos {
+            self.queue_pos += 1;
+        }
+    }
+
+    pub(crate) fn move_playlist_track_to(&mut self, playlist_id: &str, from: usize, to: usize) {
+        if let Some(pl) = self.playlists.iter_mut().find(|p| p.id == playlist_id) {
+            if from >= pl.tracks.len() || to >= pl.tracks.len() || from == to {
+                return;
+            }
+            let item = pl.tracks.remove(from);
+            pl.tracks.insert(to, item);
+            library::save_playlists(&self.data_dir, &self.playlists);
+        }
+    }
+
+    pub(crate) fn import_m3u8_from_path(&mut self, path: &std::path::Path) {
+        let Ok(raw) = std::fs::read_to_string(path) else {
+            self.status_message = format!("Could not read {}", path.display());
+            return;
+        };
+        let name = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Imported Playlist")
+            .to_string();
+        let parent = path.parent().unwrap_or_else(|| std::path::Path::new("."));
+        let mut tracks = Vec::new();
+        for line in raw.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            let candidate = {
+                let p = PathBuf::from(trimmed);
+                if p.is_absolute() { p } else { parent.join(p) }
+            };
+            if candidate.is_file() {
+                tracks.push(candidate);
+            }
+        }
+        if tracks.is_empty() {
+            self.status_message = format!("No valid local tracks found in {name}.m3u8");
+            return;
+        }
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let count = tracks.len();
+        self.playlists.push(Playlist {
+            id: format!("m3u-{stamp}"),
+            name: name.clone(),
+            tracks,
+            remote_tracks: Vec::new(),
+            artwork_path: None,
+        });
+        library::save_playlists(&self.data_dir, &self.playlists);
+        self.status_message = format!("Imported “{name}” ({count} tracks)");
+    }
+
+    pub(crate) fn pick_folder_dialog(&self, purpose: &str, title: &str) {
+        self.plugin_host.enqueue(
+            "dialog".to_string(),
+            "dialog.pick_folder".to_string(),
+            serde_json::json!({
+                "purpose": purpose,
+                "title": title,
+            }),
+        );
+    }
+
+    pub(crate) fn pick_file_dialog(&self, purpose: &str, title: &str, filter_label: &str, ext_glob: &str) {
+        self.plugin_host.enqueue(
+            "dialog".to_string(),
+            "dialog.pick_file".to_string(),
+            serde_json::json!({
+                "purpose": purpose,
+                "title": title,
+                "filter_label": filter_label,
+                "ext_glob": ext_glob,
+            }),
+        );
+    }
+
+    pub(crate) fn install_registry_plugin(&mut self, entry: RegistryPluginEntry) {
+        let Some(url) = entry.download_url else {
+            self.status_message = format!("{} has no downloadable archive", entry.name);
+            return;
+        };
+        self.status_message = format!("Installing plugin “{}”…", entry.name);
+        self.plugin_host.enqueue(
+            "registry".to_string(),
+            "registry.install_plugin".to_string(),
+            serde_json::json!({
+                "id": entry.id,
+                "name": entry.name,
+                "download_url": url,
+                "sha256": entry.sha256.unwrap_or_default(),
+                "data_dir": self.data_dir.to_string_lossy().to_string(),
+            }),
+        );
+    }
+
+    pub(crate) fn uninstall_registry_plugin(&mut self, id: String) {
+        self.status_message = format!("Uninstalling plugin “{id}”…");
+        self.plugin_host.enqueue(
+            "registry".to_string(),
+            "registry.uninstall_plugin".to_string(),
+            serde_json::json!({
+                "id": id,
+                "data_dir": self.data_dir.to_string_lossy().to_string(),
+            }),
+        );
+    }
+
+    pub(crate) fn move_queue_item(&mut self, pos: usize, delta: isize) {
         let target = pos as isize + delta;
         if pos >= self.queue.len() || target < 0 || (target as usize) >= self.queue.len() {
             return;
@@ -1337,7 +2529,7 @@ impl SonariumApp {
         }
     }
 
-    fn add_track_to_playlist(&mut self, track_index: usize) {
+    pub(crate) fn add_track_to_playlist(&mut self, track_index: usize) {
         let Some(track) = self.library.get(track_index) else {
             return;
         };
@@ -1375,20 +2567,25 @@ impl SonariumApp {
         }
     }
 
-    fn remove_track_from_playlist(&mut self, playlist_id: &str, track_path: &std::path::Path) {
+    pub(crate) fn remove_track_from_playlist(&mut self, playlist_id: &str, track_path: &std::path::Path) {
         if let Some(pl) = self.playlists.iter_mut().find(|p| p.id == playlist_id) {
             pl.tracks.retain(|p| p != track_path);
             library::save_playlists(&self.data_dir, &self.playlists);
         }
     }
 
-    fn stream_remote_track(&mut self, title: String, artist: String) {
+    pub(crate) fn stream_remote_track(&mut self, title: String, artist: String) {
+        self.play_generation = self.play_generation.wrapping_add(1);
+        let gen = self.play_generation;
+        self.engine.stop();
+        self.playing = false;
         let cache_dir = self.data_dir.join("stream-cache");
         self.status_message = format!("Streaming {title} — {artist}…");
         self.plugin_host.enqueue(
             "youtube".to_string(),
             "online.youtube.play_query".to_string(),
             serde_json::json!({
+                "gen": gen,
                 "title": title,
                 "artist": artist,
                 "binary": self.configured_ytdlp_binary(),
@@ -1397,7 +2594,7 @@ impl SonariumApp {
         );
     }
 
-    fn play_remote_queue(&mut self, tracks: Vec<library::RemoteTrackRef>, start: usize) {
+    pub(crate) fn play_remote_queue(&mut self, tracks: Vec<library::RemoteTrackRef>, start: usize) {
         if tracks.is_empty() {
             return;
         }
@@ -1406,7 +2603,7 @@ impl SonariumApp {
         self.play_remote_queue_pos(pos);
     }
 
-    fn play_remote_queue_pos(&mut self, pos: usize) {
+    pub(crate) fn play_remote_queue_pos(&mut self, pos: usize) {
         let Some(track) = self.remote_queue.get(pos).cloned() else {
             self.playing = false;
             return;
@@ -1416,7 +2613,7 @@ impl SonariumApp {
         self.prefetch_next_remote();
     }
 
-    fn advance_remote_queue(&mut self, wrap: bool) {
+    pub(crate) fn advance_remote_queue(&mut self, wrap: bool) {
         if self.remote_queue.is_empty() {
             self.playing = false;
             self.stream_now_playing = None;
@@ -1434,11 +2631,14 @@ impl SonariumApp {
         }
     }
 
-    fn prefetch_next_remote(&self) {
+    pub(crate) fn prefetch_next_remote(&self) {
+        self.prefetch_remote_at(self.remote_queue_pos + 1);
+    }
+
+    pub(crate) fn prefetch_remote_at(&self, next: usize) {
         if self.strict_offline {
             return;
         }
-        let next = self.remote_queue_pos + 1;
         let Some(track) = self.remote_queue.get(next) else {
             return;
         };
@@ -1455,7 +2655,7 @@ impl SonariumApp {
         );
     }
 
-    fn create_named_playlist(&mut self) {
+    pub(crate) fn create_named_playlist(&mut self) {
         let name = self.playlist_name_input.as_str().trim().to_string();
         if name.is_empty() {
             self.status_message = "Enter a playlist name first".to_string();
@@ -1479,7 +2679,7 @@ impl SonariumApp {
         self.status_message = format!("Created playlist “{name}”");
     }
 
-    fn export_encrypted_backup(&mut self) {
+    pub(crate) fn export_encrypted_backup(&mut self) {
         let pass = self.backup_pass_input.as_str().trim().to_string();
         self.status_message = "Creating encrypted backup…".to_string();
         self.plugin_host.enqueue(
@@ -1493,7 +2693,7 @@ impl SonariumApp {
         self.backup_pass_input.clear();
     }
 
-    fn toggle_jam(&mut self) {
+    pub(crate) fn toggle_jam(&mut self) {
         if self.jam.is_enabled() {
             self.jam.stop();
             self.status_message = "Sonarium Jam stopped".to_string();
@@ -1506,7 +2706,166 @@ impl SonariumApp {
         }
     }
 
-    fn poll_jam(&mut self) -> bool {
+    pub(crate) fn toggle_mpd(&mut self) {
+        if let Some(handle) = self.mpd.take() {
+            handle.stop();
+            self.status_message = "MPD server stopped".to_string();
+        } else {
+            match mpd::MpdServerHandle::start() {
+                Ok(handle) => {
+                    let port = handle.port;
+                    self.mpd = Some(handle);
+                    self.sync_mpd();
+                    self.status_message = format!("MPD server listening on 127.0.0.1:{port}");
+                }
+                Err(err) => {
+                    self.status_message = format!("MPD server failed: {err}");
+                }
+            }
+        }
+    }
+
+    pub(crate) fn install_managed_ytdlp(&mut self) {
+        self.plugin_host.enqueue(
+            "youtube".to_string(),
+            "ytdlp.install".to_string(),
+            serde_json::json!({
+                "data_dir": self.data_dir.to_string_lossy().to_string(),
+            }),
+        );
+    }
+
+    pub(crate) fn poll_mpd(&mut self) -> bool {
+        let Some(cmds) = self.mpd.as_ref().map(|m| m.drain_commands()) else {
+            return false;
+        };
+        if cmds.is_empty() {
+            return false;
+        }
+        for cmd in cmds {
+            match cmd {
+                mpd::MpdCommand::Play(Some(pos)) => {
+                    if pos < self.queue.len() {
+                        self.play_queue_pos(pos);
+                    }
+                }
+                mpd::MpdCommand::Play(None) => {
+                    if !self.playing {
+                        self.toggle_playback();
+                    }
+                }
+                mpd::MpdCommand::Pause(Some(true)) => {
+                    if self.playing {
+                        self.toggle_playback();
+                    }
+                }
+                mpd::MpdCommand::Pause(Some(false)) => {
+                    if !self.playing {
+                        self.toggle_playback();
+                    }
+                }
+                mpd::MpdCommand::Pause(None) => self.toggle_playback(),
+                mpd::MpdCommand::Stop => {
+                    self.engine.stop();
+                    self.playing = false;
+                }
+                mpd::MpdCommand::Next => self.next_track(),
+                mpd::MpdCommand::Previous => self.previous_track(),
+                mpd::MpdCommand::SeekMs(ms) => self.seek_to(ms),
+                mpd::MpdCommand::Volume(v) => {
+                    self.muted_volume = None;
+                    self.set_volume(v);
+                }
+                mpd::MpdCommand::SetRandom(on) => {
+                    self.shuffle_enabled = on;
+                }
+                mpd::MpdCommand::SetRepeat(on) => {
+                    self.loop_mode = if on { LoopMode::All } else { LoopMode::Off };
+                }
+                mpd::MpdCommand::SetSingle(on) => {
+                    self.loop_mode = if on { LoopMode::One } else { LoopMode::Off };
+                }
+                mpd::MpdCommand::ClearQueue => {
+                    self.queue.clear();
+                    self.queue_pos = 0;
+                    self.engine.stop();
+                    self.playing = false;
+                }
+            }
+        }
+        true
+    }
+
+    pub(crate) fn sync_mpd(&self) {
+        let Some(handle) = self.mpd.as_ref() else {
+            return;
+        };
+        let current = self.current_track.and_then(|i| self.library.get(i));
+        let stream = self.stream_now_playing.as_ref();
+        let (cur_info, duration_secs) = if let Some(t) = current {
+            let dur = t.duration_ms as f64 / 1000.0;
+            (
+                Some(mpd::MpdTrackInfo {
+                    file: t.path.to_string_lossy().to_string(),
+                    title: t.title.clone(),
+                    artist: t.artist.clone(),
+                    album: t.album.clone(),
+                    duration_secs: dur,
+                    pos: self.queue_pos,
+                }),
+                dur,
+            )
+        } else if let Some(s) = stream {
+            let dur = s.duration_ms as f64 / 1000.0;
+            (
+                Some(mpd::MpdTrackInfo {
+                    file: s
+                        .path
+                        .as_ref()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .unwrap_or_else(|| s.title.clone()),
+                    title: s.title.clone(),
+                    artist: s.artist.clone(),
+                    album: s.album.clone(),
+                    duration_secs: dur,
+                    pos: 0,
+                }),
+                dur,
+            )
+        } else {
+            (None, 0.0)
+        };
+        let queue = self
+            .queue
+            .iter()
+            .enumerate()
+            .filter_map(|(pos, &idx)| {
+                let t = self.library.get(idx)?;
+                Some(mpd::MpdTrackInfo {
+                    file: t.path.to_string_lossy().to_string(),
+                    title: t.title.clone(),
+                    artist: t.artist.clone(),
+                    album: t.album.clone(),
+                    duration_secs: t.duration_ms as f64 / 1000.0,
+                    pos,
+                })
+            })
+            .collect();
+        handle.update_snapshot(mpd::MpdStateSnapshot {
+            playing: self.playing,
+            stopped: cur_info.is_none(),
+            volume_pct: (self.volume.clamp(0.0, 1.0) * 100.0).round() as u8,
+            random: self.shuffle_enabled,
+            repeat: self.loop_mode != LoopMode::Off,
+            single: self.loop_mode == LoopMode::One,
+            position_secs: self.engine.position().as_secs_f64(),
+            duration_secs,
+            current: cur_info,
+            queue,
+        });
+    }
+
+    pub(crate) fn poll_jam(&mut self) -> bool {
         let cmds = self.jam.poll_commands();
         if cmds.is_empty() {
             return false;
@@ -1536,7 +2895,7 @@ impl SonariumApp {
         true
     }
 
-    fn sync_jam(&self) {
+    pub(crate) fn sync_jam(&self) {
         if !self.jam.is_enabled() {
             return;
         }
@@ -1567,7 +2926,7 @@ impl SonariumApp {
         });
     }
 
-    fn toggle_strict_offline(&mut self) {
+    pub(crate) fn toggle_strict_offline(&mut self) {
         self.strict_offline = !self.strict_offline;
         sonarium_core::offline::set_strict_offline(self.strict_offline);
         let _ = std::fs::create_dir_all(&self.data_dir);
@@ -1582,7 +2941,7 @@ impl SonariumApp {
         };
     }
 
-    fn toggle_dsp_enabled(&mut self) {
+    pub(crate) fn toggle_dsp_enabled(&mut self) {
         self.dsp_config.enabled = !self.dsp_config.enabled;
         self.engine.dsp().set_enabled(self.dsp_config.enabled);
         dsp::save_dsp_config(&self.data_dir, &self.dsp_config);
@@ -1593,7 +2952,7 @@ impl SonariumApp {
         };
     }
 
-    fn set_dsp_preamp_db(&mut self, db: f32) {
+    pub(crate) fn set_dsp_preamp_db(&mut self, db: f32) {
         let snapped = (db.clamp(-12.0, 12.0) * 2.0).round() / 2.0;
         self.dsp_config.enabled = true;
         self.dsp_config.preamp_db = snapped;
@@ -1602,7 +2961,7 @@ impl SonariumApp {
         dsp::save_dsp_config(&self.data_dir, &self.dsp_config);
     }
 
-    fn set_dsp_band_db(&mut self, band: usize, db: f32) {
+    pub(crate) fn set_dsp_band_db(&mut self, band: usize, db: f32) {
         if band < 5 {
             let snapped = (db.clamp(-12.0, 12.0) * 2.0).round() / 2.0;
             self.dsp_config.enabled = true;
@@ -1613,7 +2972,7 @@ impl SonariumApp {
         }
     }
 
-    fn apply_dsp_preset(&mut self, name: &str, preamp: f32, bands: [f32; 5], enabled: bool) {
+    pub(crate) fn apply_dsp_preset(&mut self, name: &str, preamp: f32, bands: [f32; 5], enabled: bool) {
         self.dsp_config.enabled = enabled;
         self.dsp_config.preamp_db = preamp;
         self.dsp_config.bands_db = bands;
@@ -1622,7 +2981,7 @@ impl SonariumApp {
         self.status_message = format!("EQ preset: {name}");
     }
 
-    fn enrich_track_metadata(&self, track: &Track) {
+    pub(crate) fn enrich_track_metadata(&self, track: &Track) {
         self.plugin_host.enqueue(
             "metadata".to_string(),
             "metadata.enrich".to_string(),
@@ -1635,7 +2994,7 @@ impl SonariumApp {
         );
     }
 
-    fn enrich_missing_metadata(&mut self) {
+    pub(crate) fn enrich_missing_metadata(&mut self) {
         let targets: Vec<Track> = self
             .library
             .iter()
@@ -1658,7 +3017,7 @@ impl SonariumApp {
         self.status_message = format!("Enriching metadata & cover art for {count} tracks…");
     }
 
-    fn save_current_stream_to_library(&mut self) {
+    pub(crate) fn save_current_stream_to_library(&mut self) {
         let Some(stream) = self.stream_now_playing.as_ref() else {
             return;
         };
@@ -1693,15 +3052,105 @@ impl SonariumApp {
         match std::fs::copy(src_path, &dest_path) {
             Ok(_) => {
                 self.rescan();
-                self.status_message = format!("Saved to {}", dest_path.display());
+                self.status_message = format!("Downloaded to {}", dest_path.display());
             }
             Err(err) => {
-                self.status_message = format!("Save failed: {err}");
+                self.status_message = format!("Download failed: {err}");
             }
         }
     }
 
-    fn play_queue_pos(&mut self, pos: usize) -> bool {
+    pub(crate) fn download_online_track(&mut self, idx: usize) {
+        let Some(track) = self.online_results.get(idx).cloned() else {
+            return;
+        };
+        let dest_dir = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir)
+            .join("Downloads/Sonarium");
+        self.plugin_host.enqueue(
+            track.provider.clone(),
+            "online.download".to_string(),
+            serde_json::json!({
+                "provider": track.provider,
+                "id": track.id,
+                "title": track.title,
+                "artist": track.artist,
+                "dest_dir": dest_dir.to_string_lossy().to_string(),
+            }),
+        );
+        self.status_message = format!("Downloading “{}”…", track.title);
+    }
+
+    pub(crate) fn download_remote_track(&mut self, rtrack: &library::RemoteTrackRef) {
+        let dest_dir = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir)
+            .join("Downloads/Sonarium");
+        let query = format!("{} - {}", rtrack.artist, rtrack.title);
+        self.plugin_host.enqueue(
+            "youtube".to_string(),
+            "online.download".to_string(),
+            serde_json::json!({
+                "provider": "Query",
+                "query": query,
+                "title": rtrack.title,
+                "artist": rtrack.artist,
+                "dest_dir": dest_dir.to_string_lossy().to_string(),
+            }),
+        );
+        self.status_message = format!("Downloading “{}”…", rtrack.title);
+    }
+
+    pub(crate) fn download_playlist_all(&mut self, playlist_id: &str) {
+        let Some(pl) = self.playlists.iter().find(|p| p.id == playlist_id) else {
+            return;
+        };
+        if pl.remote_tracks.is_empty() {
+            self.status_message = "All tracks in this playlist are already local".to_string();
+            return;
+        }
+        let safe_pl: String = pl
+            .name
+            .chars()
+            .map(|c| match c {
+                '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+                _ => c,
+            })
+            .collect::<String>()
+            .trim()
+            .to_string();
+        let dest_dir = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir)
+            .join("Downloads/Sonarium")
+            .join(if safe_pl.is_empty() { "Playlist" } else { &safe_pl });
+        let tracks_json: Vec<serde_json::Value> = pl
+            .remote_tracks
+            .iter()
+            .map(|r| {
+                serde_json::json!({
+                    "title": r.title,
+                    "artist": r.artist,
+                })
+            })
+            .collect();
+        let count = tracks_json.len();
+        let pl_name = pl.name.clone();
+        self.plugin_host.enqueue(
+            "youtube".to_string(),
+            "playlist.download_all".to_string(),
+            serde_json::json!({
+                "playlist_id": playlist_id,
+                "playlist_name": pl_name,
+                "dest_dir": dest_dir.to_string_lossy().to_string(),
+                "tracks": tracks_json,
+            }),
+        );
+        self.status_message = format!("Queued {count} tracks from “{pl_name}” for download…");
+    }
+
+    pub(crate) fn play_queue_pos(&mut self, pos: usize) -> bool {
         let Some(&track_index) = self.queue.get(pos) else {
             self.playing = false;
             return false;
@@ -1710,7 +3159,8 @@ impl SonariumApp {
         self.load_track(track_index)
     }
 
-    fn load_track(&mut self, track_index: usize) -> bool {
+    pub(crate) fn load_track(&mut self, track_index: usize) -> bool {
+        self.play_generation = self.play_generation.wrapping_add(1);
         self.stream_now_playing = None;
         let Some(track) = self.library.get(track_index).cloned() else {
             self.playing = false;
@@ -1748,7 +3198,7 @@ impl SonariumApp {
         }
     }
 
-    fn play_album(&mut self, album: &str, artist: &str) {
+    pub(crate) fn play_album(&mut self, album: &str, artist: &str) {
         let indices: Vec<usize> = self
             .library
             .iter()
@@ -1759,7 +3209,7 @@ impl SonariumApp {
         self.play_list(indices, 0);
     }
 
-    fn shuffle_album(&mut self, album: &str, artist: &str) {
+    pub(crate) fn shuffle_album(&mut self, album: &str, artist: &str) {
         let mut indices: Vec<usize> = self
             .library
             .iter()
@@ -1771,14 +3221,21 @@ impl SonariumApp {
         self.play_list(indices, 0);
     }
 
-    fn advance_internal(&mut self, wrap: bool) -> bool {
+    pub(crate) fn advance_internal(&mut self, wrap: bool) -> bool {
         if self.queue.is_empty() {
+            if !self.remote_queue.is_empty() {
+                self.play_remote_queue_pos(0);
+                return true;
+            }
             self.playing = false;
             return false;
         }
         let next = self.queue_pos + 1;
         if next < self.queue.len() {
             self.play_queue_pos(next)
+        } else if !self.remote_queue.is_empty() {
+            self.play_remote_queue_pos(0);
+            true
         } else if wrap {
             self.play_queue_pos(0)
         } else {
@@ -1790,18 +3247,25 @@ impl SonariumApp {
         }
     }
 
-    fn next_track(&mut self) {
+    pub(crate) fn next_track(&mut self) {
         if self.stream_now_playing.is_some() && !self.remote_queue.is_empty() {
             self.advance_remote_queue(true);
             return;
         }
         if !self.queue.is_empty() {
-            let next = (self.queue_pos + 1) % self.queue.len();
-            self.play_queue_pos(next);
+            if self.queue_pos + 1 < self.queue.len() {
+                self.play_queue_pos(self.queue_pos + 1);
+            } else if !self.remote_queue.is_empty() {
+                self.play_remote_queue_pos(0);
+            } else {
+                self.play_queue_pos(0);
+            }
+        } else if !self.remote_queue.is_empty() {
+            self.play_remote_queue_pos(0);
         }
     }
 
-    fn previous_track(&mut self) {
+    pub(crate) fn previous_track(&mut self) {
         if self.stream_now_playing.is_some() && !self.remote_queue.is_empty() {
             let prev = if self.remote_queue_pos == 0 {
                 self.remote_queue.len() - 1
@@ -1826,7 +3290,7 @@ impl SonariumApp {
         self.play_queue_pos(previous);
     }
 
-    fn toggle_playback(&mut self) {
+    pub(crate) fn toggle_playback(&mut self) {
         if self.playing {
             self.engine.pause();
             self.playing = false;
@@ -1853,13 +3317,15 @@ impl SonariumApp {
         if !self.queue.is_empty() {
             let pos = self.queue_pos.min(self.queue.len() - 1);
             self.play_queue_pos(pos);
-        } else if !self.library.is_empty() {
-            let all: Vec<usize> = (0..self.library.len()).collect();
-            self.play_list(all, 0);
+        } else if !self.remote_queue.is_empty() {
+            let pos = self.remote_queue_pos.min(self.remote_queue.len() - 1);
+            self.play_remote_queue_pos(pos);
+        } else {
+            self.status_message = "Nothing in queue — pick a track or playlist to play".to_string();
         }
     }
 
-    fn toggle_favorite(&mut self, track_index: usize) {
+    pub(crate) fn toggle_favorite(&mut self, track_index: usize) {
         let Some(track) = self.library.get(track_index) else {
             return;
         };
@@ -1873,7 +3339,7 @@ impl SonariumApp {
         library::save_favorites(&self.data_dir, &self.favorites);
     }
 
-    fn favorites_indices(&self) -> Vec<usize> {
+    pub(crate) fn favorites_indices(&self) -> Vec<usize> {
         self.library
             .iter()
             .enumerate()
@@ -1882,7 +3348,7 @@ impl SonariumApp {
             .collect()
     }
 
-    fn play_favorites(&mut self) {
+    pub(crate) fn play_favorites(&mut self) {
         let indices = self.favorites_indices();
         if indices.is_empty() {
             self.status_message = "No favorites yet — tap the heart on a track".to_string();
@@ -1891,7 +3357,7 @@ impl SonariumApp {
         self.play_list(indices, 0);
     }
 
-    fn save_queue_as_playlist(&mut self) {
+    pub(crate) fn save_queue_as_playlist(&mut self) {
         if self.queue.is_empty() {
             self.status_message = "Queue is empty — play something first".to_string();
             return;
@@ -1921,23 +3387,39 @@ impl SonariumApp {
         self.status_message = format!("Saved {} tracks as {name}", self.queue.len());
     }
 
-    fn play_playlist(&mut self, playlist_id: &str) {
+    pub(crate) fn play_playlist(&mut self, playlist_id: &str) {
         let Some(playlist) = self.playlists.iter().find(|item| item.id == playlist_id) else {
             return;
         };
         let paths = playlist.tracks.clone();
+        let mut remote = playlist.remote_tracks.clone();
         let indices: Vec<usize> = paths
             .iter()
             .filter_map(|path| self.library.iter().position(|track| &track.path == path))
             .collect();
+        if indices.is_empty() && remote.is_empty() {
+            self.status_message = "Playlist is empty".to_string();
+            return;
+        }
+        if self.shuffle_enabled && remote.len() > 1 {
+            self.unshuffled_remote_queue = remote.clone();
+            let mut order: Vec<usize> = (0..remote.len()).collect();
+            shuffle(&mut order);
+            remote = order.into_iter().map(|i| remote[i].clone()).collect();
+        } else {
+            self.unshuffled_remote_queue.clear();
+        }
         if indices.is_empty() {
-            self.status_message = "Playlist tracks are not in the current library".to_string();
+            self.play_remote_queue(remote, 0);
             return;
         }
         self.play_list(indices, 0);
+        self.remote_queue = remote;
+        self.remote_queue_pos = 0;
+        self.prefetch_remote_at(0);
     }
 
-    fn delete_playlist(&mut self, playlist_id: &str) {
+    pub(crate) fn delete_playlist(&mut self, playlist_id: &str) {
         let before = self.playlists.len();
         self.playlists.retain(|playlist| playlist.id != playlist_id);
         if self.playlists.len() != before {
@@ -1946,18 +3428,18 @@ impl SonariumApp {
         }
     }
 
-    fn play_all(&mut self) {
+    pub(crate) fn play_all(&mut self) {
         let all: Vec<usize> = (0..self.library.len()).collect();
         self.play_list(all, 0);
     }
 
-    fn shuffle_all(&mut self) {
+    pub(crate) fn shuffle_all(&mut self) {
         let mut indices: Vec<usize> = (0..self.library.len()).collect();
         shuffle(&mut indices);
         self.play_list(indices, 0);
     }
 
-    fn toggle_theme(&mut self) {
+    pub(crate) fn toggle_theme(&mut self) {
         self.theme_mode = match self.theme_mode {
             ThemeMode::Dark => ThemeMode::Light,
             ThemeMode::Light => ThemeMode::Dark,
@@ -1969,7 +3451,402 @@ impl SonariumApp {
         }
     }
 
-    fn rescan(&mut self) {
+    pub(crate) fn open_stream_picker(&mut self, title: String, artist: String) {
+        self.stream_picker_target = Some((artist.clone(), title.clone()));
+        self.stream_candidates.clear();
+        self.stream_candidates_loading = true;
+        self.status_message = format!("Searching alternate streams for {title}…");
+        self.plugin_host.enqueue(
+            "youtube".to_string(),
+            "stream.candidates".to_string(),
+            serde_json::json!({
+                "title": title,
+                "artist": artist,
+                "binary": self.configured_ytdlp_binary(),
+            }),
+        );
+    }
+
+    pub(crate) fn select_stream_override(&mut self, candidate: OnlineTrack) {
+        let Some((artist, title)) = self.stream_picker_target.take() else {
+            return;
+        };
+        let key = stream_overrides::track_key(&artist, &title);
+        let ov = stream_overrides::StreamOverride {
+            provider: candidate.provider.clone(),
+            id: candidate.id.clone(),
+            title: candidate.title.clone(),
+            channel: candidate.artist.clone(),
+            duration_ms: candidate.duration_ms,
+        };
+        self.stream_overrides.insert(key, ov);
+        stream_overrides::save_overrides(&self.data_dir, &self.stream_overrides);
+        self.play_online_track_direct(OnlineTrack {
+            provider: candidate.provider,
+            id: candidate.id,
+            title,
+            artist,
+            duration_ms: candidate.duration_ms,
+        });
+    }
+
+    pub(crate) fn clear_stream_override(&mut self) {
+        let Some((artist, title)) = self.stream_picker_target.take() else {
+            return;
+        };
+        let key = stream_overrides::track_key(&artist, &title);
+        self.stream_overrides.remove(&key);
+        stream_overrides::save_overrides(&self.data_dir, &self.stream_overrides);
+        self.status_message = format!("Reset stream override for {title}");
+        self.stream_remote_track(title, artist);
+    }
+
+    pub(crate) fn play_online_track_direct(&mut self, track: OnlineTrack) {
+        if track.provider == "query" {
+            self.stream_remote_track(track.title, track.artist);
+            return;
+        }
+        self.play_generation = self.play_generation.wrapping_add(1);
+        let gen = self.play_generation;
+        self.engine.stop();
+        self.playing = false;
+        let cache_dir = self.data_dir.join("stream-cache");
+        self.status_message = format!("Loading {} stream: {}…", track.provider, track.title);
+        self.plugin_host.enqueue(
+            track.provider.clone(),
+            "online.play".to_string(),
+            serde_json::json!({
+                "gen": gen,
+                "provider": track.provider,
+                "id": track.id,
+                "title": track.title,
+                "artist": track.artist,
+                "duration_ms": track.duration_ms,
+                "binary": self.configured_ytdlp_binary(),
+                "cache_dir": cache_dir.to_string_lossy().to_string(),
+            }),
+        );
+    }
+
+    pub(crate) fn is_remote_favorite(&self, title: &str, artist: &str) -> bool {
+        self.remote_favorites.iter().any(|r| {
+            r.title.eq_ignore_ascii_case(title) && r.artist.eq_ignore_ascii_case(artist)
+        })
+    }
+
+    pub(crate) fn toggle_remote_favorite(&mut self, track: library::RemoteTrackRef) {
+        if let Some(pos) = self.remote_favorites.iter().position(|r| {
+            r.title.eq_ignore_ascii_case(&track.title)
+                && r.artist.eq_ignore_ascii_case(&track.artist)
+        }) {
+            let removed = self.remote_favorites.remove(pos);
+            self.status_message = format!("Removed “{}” from favorites", removed.title);
+        } else {
+            self.status_message = format!("Added “{}” to favorites", track.title);
+            self.remote_favorites.push(track);
+        }
+        library::save_remote_favorites(&self.data_dir, &self.remote_favorites);
+    }
+
+    pub(crate) fn add_remote_to_specific_playlist(
+        &mut self,
+        track: library::RemoteTrackRef,
+        playlist_id: &str,
+    ) {
+        let title = track.title.clone();
+        if let Some(pl) = self.playlists.iter_mut().find(|p| p.id == playlist_id) {
+            let pl_name = pl.name.clone();
+            let exists = pl.remote_tracks.iter().any(|r| {
+                r.title.eq_ignore_ascii_case(&track.title)
+                    && r.artist.eq_ignore_ascii_case(&track.artist)
+            });
+            if !exists {
+                pl.remote_tracks.push(track);
+                library::save_playlists(&self.data_dir, &self.playlists);
+                self.status_message = format!("Added stream “{title}” to {pl_name}");
+            } else {
+                self.status_message = format!("Already in {pl_name}");
+            }
+        }
+        self.playlist_picker_track = None;
+    }
+
+    pub(crate) fn add_remote_to_new_playlist(&mut self, track: library::RemoteTrackRef) {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let title = track.title.clone();
+        self.playlists.push(Playlist {
+            id: format!("playlist-{stamp}"),
+            name: "My Playlist".to_string(),
+            tracks: Vec::new(),
+            remote_tracks: vec![track],
+            artwork_path: None,
+        });
+        library::save_playlists(&self.data_dir, &self.playlists);
+        self.playlist_picker_track = None;
+        self.status_message = format!("Added stream “{title}” to My Playlist");
+    }
+
+    pub(crate) fn enqueue_remote_track(&mut self, track: library::RemoteTrackRef, play_next: bool) {
+        let title = track.title.clone();
+        if play_next && !self.remote_queue.is_empty() {
+            let insert_at = (self.remote_queue_pos + 1).min(self.remote_queue.len());
+            self.remote_queue.insert(insert_at, track.clone());
+            if self.shuffle_enabled {
+                self.unshuffled_remote_queue.push(track);
+            }
+            self.status_message = format!("Queued next: “{title}”");
+        } else {
+            self.remote_queue.push(track.clone());
+            if self.shuffle_enabled {
+                self.unshuffled_remote_queue.push(track);
+            }
+            self.status_message = format!("Added stream “{title}” to queue");
+        }
+    }
+
+    pub(crate) fn save_playback_prefs_now(&self) {
+        library::save_playback_prefs(&self.data_dir, &self.playback_prefs);
+    }
+
+    pub(crate) fn set_playback_speed(&mut self, speed: f32) {
+        let clamped = speed.clamp(0.5, 2.0);
+        self.playback_prefs.speed = clamped;
+        self.engine.set_speed(clamped);
+        self.save_playback_prefs_now();
+        self.status_message = format!("Playback speed: {:.2}x", clamped);
+    }
+
+    pub(crate) fn set_crossfade_secs(&mut self, secs: u8) {
+        let clamped = secs.clamp(0, 10);
+        self.playback_prefs.crossfade_secs = clamped;
+        self.engine.set_crossfade_secs(clamped);
+        self.save_playback_prefs_now();
+        if clamped == 0 {
+            self.status_message = "Crossfade: Off".to_string();
+        } else {
+            self.status_message = format!("Crossfade: {clamped}s");
+        }
+    }
+
+    pub(crate) fn toggle_lyric_ticker(&mut self) {
+        self.playback_prefs.show_lyric_ticker = !self.playback_prefs.show_lyric_ticker;
+        self.save_playback_prefs_now();
+        self.status_message = if self.playback_prefs.show_lyric_ticker {
+            "Live lyric ticker enabled".to_string()
+        } else {
+            "Live lyric ticker hidden".to_string()
+        };
+    }
+
+    pub(crate) fn browse_online_artist(&mut self, artist: String) {
+        self.online_artist_loading = true;
+        self.status_message = format!("Loading online discography for {artist}…");
+        self.plugin_host.enqueue(
+            "musicbrainz".to_string(),
+            "online.artist.browse".to_string(),
+            serde_json::json!({
+                "artist": artist,
+                "binary": self.configured_ytdlp_binary(),
+            }),
+        );
+    }
+
+    pub(crate) fn browse_online_album(&mut self, id: String, album: String, artist: String) {
+        self.selected_online_album = Some((id.clone(), album.clone(), artist.clone()));
+        self.online_album_tracks.clear();
+        self.online_album_loading = true;
+        self.status_message = format!("Loading tracklist for {album}…");
+        self.plugin_host.enqueue(
+            "musicbrainz".to_string(),
+            "online.album.browse".to_string(),
+            serde_json::json!({
+                "id": id,
+                "album": album,
+                "artist": artist,
+            }),
+        );
+    }
+
+    pub(crate) fn import_playlist_url(&mut self) {
+        let url = self.playlist_url_input.value.trim().to_string();
+        if url.is_empty() {
+            self.status_message = "Paste a YouTube or Spotify playlist URL first".to_string();
+            return;
+        }
+        self.playlist_url_input.clear();
+        self.status_message = "Importing playlist from URL…".to_string();
+        self.plugin_host.enqueue(
+            "playlist".to_string(),
+            "playlist.import_url".to_string(),
+            serde_json::json!({
+                "url": url,
+                "binary": self.configured_ytdlp_binary(),
+            }),
+        );
+    }
+
+    pub(crate) fn add_source_dir(&mut self) {
+        let raw = self.source_dir_input.value.trim().to_string();
+        if raw.is_empty() {
+            return;
+        }
+        let expanded = if let Some(rest) = raw.strip_prefix("~/") {
+            std::env::var_os("HOME")
+                .map(|h| PathBuf::from(h).join(rest))
+                .unwrap_or_else(|| PathBuf::from(&raw))
+        } else {
+            PathBuf::from(&raw)
+        };
+        if !expanded.is_dir() {
+            self.status_message = format!("Folder does not exist: {}", expanded.display());
+            return;
+        }
+        let mut custom = library::load_custom_music_dirs(&self.data_dir);
+        if !custom.contains(&expanded) {
+            custom.push(expanded.clone());
+            library::save_custom_music_dirs(&self.data_dir, &custom);
+        }
+        self.source_dir_input.clear();
+        self.rescan();
+    }
+
+    pub(crate) fn remove_source_dir(&mut self, path: &std::path::Path) {
+        let mut custom = library::load_custom_music_dirs(&self.data_dir);
+        custom.retain(|p| p != path);
+        library::save_custom_music_dirs(&self.data_dir, &custom);
+        self.rescan();
+    }
+
+    pub(crate) fn restore_encrypted_backup(&mut self) {
+        let path = self.restore_path_input.value.trim().to_string();
+        let passphrase = self.backup_pass_input.value.trim().to_string();
+        if path.is_empty() || passphrase.is_empty() {
+            self.status_message = "Select/enter a .snrb backup file and passphrase".to_string();
+            return;
+        }
+        self.status_message = "Restoring encrypted backup…".to_string();
+        self.plugin_host.enqueue(
+            "backup".to_string(),
+            "backup.restore".to_string(),
+            serde_json::json!({
+                "data_dir": self.data_dir.to_string_lossy().to_string(),
+                "path": path,
+                "passphrase": passphrase,
+            }),
+        );
+    }
+
+    pub(crate) fn refresh_health(&mut self) {
+        self.health_report = Some(health::audit_library(&self.library, &self.playlists));
+    }
+
+    pub(crate) fn prune_broken_playlist_refs(&mut self) {
+        let mut removed = 0usize;
+        for pl in &mut self.playlists {
+            let before = pl.tracks.len();
+            pl.tracks.retain(|p| p.is_file());
+            removed += before - pl.tracks.len();
+        }
+        if removed > 0 {
+            library::save_playlists(&self.data_dir, &self.playlists);
+        }
+        self.refresh_health();
+        self.status_message = format!("Pruned {removed} missing file reference(s) from playlists");
+    }
+
+    pub(crate) fn enrich_health_missing_artwork(&mut self) {
+        let mut queued = 0usize;
+        for track in &self.library {
+            if track.artwork_path.is_none() && queued < 25 {
+                self.plugin_host.enqueue(
+                    "metadata".to_string(),
+                    "metadata.enrich".to_string(),
+                    serde_json::json!({
+                        "path": track.path.to_string_lossy().to_string(),
+                        "title": track.title,
+                        "artist": track.artist,
+                        "data_dir": self.data_dir.to_string_lossy().to_string(),
+                    }),
+                );
+                queued += 1;
+            }
+        }
+        self.status_message = format!("Queued metadata & artwork fetch for {queued} track(s)");
+    }
+
+    pub(crate) fn set_history_range(&mut self, range: HistoryRange) {
+        self.history_range = range;
+        self.history.refresh_range(range.from_ms());
+    }
+
+    pub(crate) fn fetch_theme_registry(&mut self) {
+        self.registry_themes_loading = true;
+        self.status_message = "Fetching community themes…".to_string();
+        self.plugin_host.enqueue(
+            "registry".to_string(),
+            "registry.fetch_themes".to_string(),
+            serde_json::json!({}),
+        );
+    }
+
+    pub(crate) fn install_registry_theme(&mut self, entry: RegistryThemeEntry) {
+        self.status_message = format!("Installing theme “{}”…", entry.name);
+        self.plugin_host.enqueue(
+            "registry".to_string(),
+            "registry.install_theme".to_string(),
+            serde_json::json!({
+                "id": entry.id,
+                "path": entry.path,
+                "data_dir": self.data_dir.to_string_lossy().to_string(),
+            }),
+        );
+    }
+
+    pub(crate) fn fetch_plugin_registry(&mut self) {
+        self.registry_plugins_loading = true;
+        self.status_message = "Fetching signed plugin registry…".to_string();
+        self.plugin_host.enqueue(
+            "registry".to_string(),
+            "registry.fetch_plugins".to_string(),
+            serde_json::json!({}),
+        );
+    }
+
+    pub(crate) fn reload_themes(&mut self) {
+        let mut available_themes = Vec::new();
+        for raw in BUILTIN_THEMES {
+            if let Ok(tf) = ThemeFile::parse(raw) {
+                if !available_themes.iter().any(|t: &ThemeFile| t.name == tf.name) {
+                    available_themes.push(tf);
+                }
+            }
+        }
+        for path in library::discover_theme_files(&self.data_dir) {
+            if let Ok(raw) = std::fs::read_to_string(&path) {
+                if let Ok(tf) = ThemeFile::parse(&raw) {
+                    if !available_themes.iter().any(|t| t.name == tf.name) {
+                        available_themes.push(tf);
+                    }
+                }
+            }
+        }
+        if !available_themes.is_empty() {
+            self.available_themes = available_themes;
+        }
+    }
+
+    pub(crate) fn share_remote_track(&mut self, title: &str, artist: &str, cx: &mut Context<Self>) {
+        let query = url::form_urlencoded::byte_serialize(format!("{artist} {title}").as_bytes())
+            .collect::<String>();
+        let text = format!("{title} — {artist}\nhttps://www.youtube.com/results?search_query={query}");
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        self.status_message = format!("Copied share link for “{title}”");
+    }
+
+    pub(crate) fn rescan(&mut self) {
         let old_queue_paths: Vec<PathBuf> = self
             .queue
             .iter()
@@ -1979,8 +3856,12 @@ impl SonariumApp {
             .current_track
             .and_then(|index| self.library.get(index))
             .map(|track| track.path.clone());
-        self.music_dirs = library::music_dirs();
+        self.music_dirs = library::effective_music_dirs(&self.data_dir);
         self.library = library::scan_library(&self.music_dirs);
+        self.cached_albums = library::album_groups(&self.library);
+        if self.view == View::Health {
+            self.refresh_health();
+        }
         self.queue = old_queue_paths
             .iter()
             .filter_map(|path| self.library.iter().position(|track| &track.path == path))
@@ -2002,7 +3883,7 @@ impl SonariumApp {
         );
     }
 
-    fn filtered_indices(&self) -> Vec<usize> {
+    pub(crate) fn filtered_indices(&self) -> Vec<usize> {
         self.library
             .iter()
             .enumerate()
@@ -2012,7 +3893,7 @@ impl SonariumApp {
     }
 
     #[allow(dead_code)]
-    fn recent_indices(&self) -> Vec<usize> {
+    pub(crate) fn recent_indices(&self) -> Vec<usize> {
         let mut indices: Vec<usize> = (0..self.library.len()).collect();
         indices.sort_by(|&a, &b| {
             self.library[b]
@@ -2024,7 +3905,7 @@ impl SonariumApp {
     }
 }
 
-fn shuffle(indices: &mut [usize]) {
+pub(crate) fn shuffle(indices: &mut [usize]) {
     if indices.len() < 2 {
         return;
     }
@@ -2042,5048 +3923,6 @@ fn shuffle(indices: &mut [usize]) {
     }
 }
 
-fn gpui_color(color: Color) -> gpui::Rgba {
-    rgba(color.to_rgba_u32())
-}
-
-fn mix(a: Color, b: Color, t: f32) -> Color {
-    let t = t.clamp(0.0, 1.0);
-    Color::new(
-        a.r + (b.r - a.r) * t,
-        a.g + (b.g - a.g) * t,
-        a.b + (b.b - a.b) * t,
-        a.a + (b.a - a.a) * t,
-    )
-}
-
-fn icon(svg_data: &'static str, size: f32, color: Color) -> gpui::AnyElement {
-    svg()
-        .size(px(size))
-        .flex_shrink_0()
-        .data(svg_data.as_bytes())
-        .text_color(gpui_color(color))
-        .into_any_element()
-}
-
-fn tone_color(theme: &Theme, tone: Tone) -> Color {
-    match tone {
-        Tone::Neutral => theme.colors.muted_foreground,
-        Tone::Info => theme.colors.accent_blue,
-        Tone::Success => theme.colors.accent_green,
-        Tone::Warning => theme.colors.accent_yellow,
-        Tone::Error => theme.colors.accent_red,
-    }
-}
-
-fn button_color(theme: &Theme, kind: ActionKind) -> (Color, Color) {
-    match kind {
-        ActionKind::Primary => (theme.colors.primary, theme.colors.primary_foreground),
-        ActionKind::Secondary => (theme.colors.popover, theme.colors.foreground),
-        ActionKind::Quiet => (theme.colors.card, theme.colors.muted_foreground),
-        ActionKind::Destructive => (theme.colors.accent_red, theme.colors.accent_red_foreground),
-    }
-}
-
-fn action_button(
-    id: impl Into<SharedString>,
-    label: impl Into<SharedString>,
-    kind: ActionKind,
-    theme: &Theme,
-    enabled: bool,
-    cx: &mut Context<SonariumApp>,
-    on_click: impl Fn(&mut SonariumApp, &mut Context<SonariumApp>) + 'static,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let (background, foreground) = button_color(theme, kind);
-    let border = match kind {
-        ActionKind::Primary => colors.primary,
-        ActionKind::Secondary => colors.primary.with_alpha(0.5),
-        ActionKind::Quiet => colors.border,
-        ActionKind::Destructive => colors.accent_red,
-    };
-    let id: SharedString = id.into();
-    let label: SharedString = label.into();
-    div()
-        .id(id)
-        .flex()
-        .flex_row()
-        .items_center()
-        .justify_center()
-        .gap(px(8.0))
-        .h(px(40.0))
-        .px(px(18.0))
-        .rounded(px(8.0))
-        .bg(gpui_color(if enabled { background } else { colors.muted }))
-        .border(px(1.0))
-        .border_color(gpui_color(if enabled { border } else { colors.border }))
-        .text_color(gpui_color(if enabled {
-            foreground
-        } else {
-            colors.muted_foreground
-        }))
-        .text_size(px(13.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .when(enabled, |element| element.cursor_pointer())
-        .child(label)
-        .on_click(cx.listener(move |this, _, _, cx| {
-            if !enabled {
-                return;
-            }
-            on_click(this, cx);
-            cx.notify();
-        }))
-        .into_any_element()
-}
-
-#[allow(dead_code, clippy::too_many_arguments)]
-fn hero_button(
-    id: &'static str,
-    label: &'static str,
-    icon_data: Option<&'static str>,
-    filled: bool,
-    theme: &Theme,
-    enabled: bool,
-    cx: &mut Context<SonariumApp>,
-    on_click: impl Fn(&mut SonariumApp, &mut Context<SonariumApp>) + 'static,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let foreground = if filled {
-        colors.primary_foreground
-    } else if enabled {
-        colors.foreground
-    } else {
-        colors.muted_foreground
-    };
-    let mut button = div()
-        .id(id)
-        .flex()
-        .flex_row()
-        .items_center()
-        .justify_center()
-        .gap(px(8.0))
-        .h(px(44.0))
-        .px(px(22.0))
-        .rounded(px(8.0))
-        .border(px(1.0))
-        .border_color(gpui_color(if enabled {
-            colors.primary.with_alpha(0.7)
-        } else {
-            colors.border
-        }))
-        .text_size(px(14.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(gpui_color(foreground));
-    if filled && enabled {
-        button = button.bg(gpui_color(colors.primary));
-    }
-    if let Some(icon_data) = icon_data {
-        button = button.child(icon(icon_data, 14.0, foreground));
-    }
-    button
-        .when(enabled, |element| element.cursor_pointer())
-        .child(label)
-        .on_click(cx.listener(move |this, _, _, cx| {
-            if !enabled {
-                return;
-            }
-            on_click(this, cx);
-            cx.notify();
-        }))
-        .into_any_element()
-}
-
-#[allow(dead_code, clippy::too_many_arguments)]
-fn square_button(
-    id: impl Into<SharedString>,
-    child: gpui::AnyElement,
-    width: f32,
-    height: f32,
-    background: Option<Color>,
-    border: Color,
-    enabled: bool,
-    cx: &mut Context<SonariumApp>,
-    on_click: impl Fn(&mut SonariumApp, &mut Context<SonariumApp>) + 'static,
-) -> gpui::AnyElement {
-    let id: SharedString = id.into();
-    let mut button = div()
-        .id(id)
-        .flex()
-        .items_center()
-        .justify_center()
-        .w(px(width))
-        .h(px(height))
-        .flex_shrink_0()
-        .rounded(px(8.0))
-        .border(px(1.0))
-        .border_color(gpui_color(border));
-    if let Some(background) = background {
-        button = button.bg(gpui_color(background));
-    }
-    button
-        .when(enabled, |element| element.cursor_pointer())
-        .child(child)
-        .on_click(cx.listener(move |this, _, _, cx| {
-            if !enabled {
-                return;
-            }
-            on_click(this, cx);
-            cx.notify();
-        }))
-        .into_any_element()
-}
-
-fn section_title(title: &str, subtitle: Option<&str>, theme: &Theme) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let mut column = div().flex().flex_col().gap(px(4.0)).child(
-        div()
-            .text_size(px(20.0))
-            .font_weight(FontWeight::BOLD)
-            .text_color(gpui_color(colors.foreground))
-            .child(SharedString::from(title.to_string())),
-    );
-    if let Some(subtitle) = subtitle {
-        column = column.child(
-            div()
-                .text_size(px(13.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .child(SharedString::from(subtitle.to_string())),
-        );
-    }
-    column.into_any_element()
-}
-
-fn info_card(theme: &Theme) -> gpui::Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(12.0))
-        .p(px(20.0))
-        .rounded(px(10.0))
-        .bg(gpui_color(theme.colors.card))
-        .border(px(theme.border_width))
-        .border_color(gpui_color(theme.colors.border))
-}
-
-#[allow(dead_code)]
-fn stat_card(label: &str, value: String, accent: Color, theme: &Theme) -> gpui::AnyElement {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(4.0))
-        .flex_grow(1.0)
-        .flex_basis(px(140.0))
-        .min_w(px(120.0))
-        .p(px(16.0))
-        .rounded(px(10.0))
-        .bg(gpui_color(theme.colors.card))
-        .border(px(theme.border_width))
-        .border_color(gpui_color(theme.colors.border))
-        .child(
-            div()
-                .text_size(px(11.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(gpui_color(accent))
-                .child(SharedString::from(label.to_ascii_uppercase())),
-        )
-        .child(
-            div()
-                .text_size(px(28.0))
-                .font_weight(FontWeight::BOLD)
-                .text_color(gpui_color(theme.colors.foreground))
-                .child(SharedString::from(value)),
-        )
-        .into_any_element()
-}
-
-fn album_accent(theme: &Theme, name: &str) -> Color {
-    let palette = [
-        theme.colors.primary,
-        theme.colors.accent_cyan,
-        theme.colors.accent_purple,
-        theme.colors.accent_green,
-        theme.colors.accent_yellow,
-        theme.colors.accent_orange,
-        theme.colors.accent_blue,
-    ];
-    let sum: usize = name.bytes().map(|byte| byte as usize).sum();
-    palette[sum % palette.len()]
-}
-
-fn cover_initial(title: &str) -> String {
-    title
-        .chars()
-        .find(|character| character.is_alphanumeric())
-        .map(|character| character.to_uppercase().to_string())
-        .unwrap_or_else(|| "♪".to_string())
-}
-
-fn cover_art(theme: &Theme, title: &str, size: f32, accent: Color, artwork: Option<&std::path::Path>) -> gpui::Div {
-    let colors = &theme.colors;
-    let top = mix(accent, colors.background, 0.18);
-    let bottom = mix(accent, colors.background, 0.84);
-    let mut frame = div()
-        .relative()
-        .flex()
-        .items_center()
-        .justify_center()
-        .size(px(size))
-        .flex_shrink_0()
-        .rounded(px(8.0))
-        .overflow_hidden()
-        .border(px(2.0))
-        .border_color(gpui_color(accent.with_alpha(0.7)))
-        .bg(linear_gradient(
-            135.0,
-            linear_color_stop(gpui_color(top), 0.0),
-            linear_color_stop(gpui_color(bottom), 1.0),
-        ));
-
-    if let Some(path) = artwork {
-        frame = frame.child(
-            img(path.to_path_buf())
-                .absolute()
-                .top_0()
-                .left_0()
-                .size(px(size))
-                .object_fit(ObjectFit::Cover),
-        );
-    } else {
-        frame = frame
-            .child(
-                div()
-                    .absolute()
-                    .top(px(-size * 0.2))
-                    .right(px(-size * 0.14))
-                    .size(px(size * 0.64))
-                    .rounded(px(size * 0.32))
-                    .bg(gpui_color(colors.background.with_alpha(0.32))),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .bottom(px(-size * 0.3))
-                    .left(px(-size * 0.1))
-                    .size(px(size * 0.82))
-                    .rounded(px(size * 0.14))
-                    .bg(gpui_color(colors.background.with_alpha(0.42))),
-            )
-            .child(
-                div()
-                    .text_size(px(size * 0.4))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(gpui_color(mix(colors.foreground, accent, 0.25)))
-                    .child(SharedString::from(cover_initial(title))),
-            );
-    }
-    frame
-}
-
-fn album_artwork<'a>(app: &'a SonariumApp, album: &AlbumGroup) -> Option<&'a std::path::Path> {
-    album
-        .track_indices
-        .iter()
-        .filter_map(|&index| app.library.get(index))
-        .find_map(|track| track.artwork_path.as_deref())
-}
-
-fn track_row(
-    theme: &Theme,
-    track: &Track,
-    track_index: usize,
-    number: usize,
-    row_key: &str,
-    current: bool,
-    playing: bool,
-    favorite: bool,
-    queue: Vec<usize>,
-    queue_pos: usize,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let row_id = SharedString::from(format!("row-{row_key}-{number}-{track_index}"));
-    let fav_id = SharedString::from(format!("fav-{row_key}-{number}-{track_index}"));
-    let active = current;
-    let show_pause = current && playing;
-    let title_color = if active {
-        colors.primary
-    } else {
-        colors.foreground
-    };
-    let hover_bg = mix(colors.background, colors.foreground, 0.06);
-    let active_bg = mix(colors.background, colors.primary, 0.14);
-    let heart_color = if favorite {
-        colors.primary
-    } else {
-        colors.muted_foreground.with_alpha(0.6)
-    };
-    let accent = album_accent(theme, &track.album);
-
-    div()
-        .id(row_id)
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(12.0))
-        .h(px(52.0))
-        .px(px(12.0))
-        .rounded(px(8.0))
-        .bg(gpui_color(if active {
-            active_bg
-        } else {
-            colors.background.with_alpha(0.0)
-        }))
-        .hover(move |s| {
-            s.bg(gpui_color(if active {
-                active_bg
-            } else {
-                hover_bg
-            }))
-        })
-        .cursor_pointer()
-        .on_click(cx.listener(move |this, _, _, cx| {
-            if this.current_track == Some(track_index) {
-                this.toggle_playback();
-            } else {
-                this.play_list(queue.clone(), queue_pos);
-            }
-            cx.notify();
-        }))
-        .child(
-            div()
-                .w(px(26.0))
-                .flex_shrink_0()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(if active {
-                    icon(
-                        if show_pause { ICON_PAUSE } else { ICON_PLAY },
-                        12.0,
-                        colors.primary,
-                    )
-                } else {
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child(SharedString::from(number.to_string()))
-                        .into_any_element()
-                }),
-        )
-        .child(cover_art(
-            theme,
-            &track.album,
-            36.0,
-            accent,
-            track.artwork_path.as_deref(),
-        ))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.0))
-                .flex_grow(1.0)
-                .flex_basis(px(200.0))
-                .min_w(px(0.0))
-                .overflow_hidden()
-                .child(
-                    div()
-                        .text_size(px(14.0))
-                        .font_weight(if active {
-                            FontWeight::SEMIBOLD
-                        } else {
-                            FontWeight::MEDIUM
-                        })
-                        .text_color(gpui_color(title_color))
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .whitespace_nowrap()
-                        .child(SharedString::from(track.title.clone())),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .whitespace_nowrap()
-                        .child(SharedString::from(track.artist.clone())),
-                ),
-        )
-        .child(
-            div()
-                .flex_grow(1.0)
-                .flex_basis(px(140.0))
-                .min_w(px(0.0))
-                .overflow_hidden()
-                .text_size(px(13.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .text_ellipsis()
-                .whitespace_nowrap()
-                .child(SharedString::from(track.album.clone())),
-        )
-        .child(
-            div()
-                .w(px(48.0))
-                .flex_shrink_0()
-                .text_size(px(12.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .child(SharedString::from(library::format_duration(
-                    track.duration_ms,
-                ))),
-        )
-        // row btns
-        .child(
-            div()
-                .id(SharedString::from(format!("enq-{row_key}-{number}-{track_index}")))
-                .flex()
-                .items_center()
-                .justify_center()
-                .h(px(26.0))
-                .px(px(6.0))
-                .flex_shrink_0()
-                .rounded(px(6.0))
-                .hover(move |s| s.bg(gpui_color(hover_bg)))
-                .text_size(px(11.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .cursor_pointer()
-                .child("+Q")
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.enqueue_track(track_index);
-                    cx.notify();
-                })),
-        )
-        .child(
-            div()
-                .id(SharedString::from(format!("addpl-{row_key}-{number}-{track_index}")))
-                .flex()
-                .items_center()
-                .justify_center()
-                .h(px(26.0))
-                .px(px(6.0))
-                .flex_shrink_0()
-                .rounded(px(6.0))
-                .hover(move |s| s.bg(gpui_color(hover_bg)))
-                .text_size(px(11.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .cursor_pointer()
-                .child("+P")
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.add_track_to_playlist(track_index);
-                    cx.notify();
-                })),
-        )
-        .child(
-            div()
-                .id(fav_id)
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(32.0))
-                .flex_shrink_0()
-                .rounded(px(16.0))
-                .hover(move |s| s.bg(gpui_color(hover_bg)))
-                .cursor_pointer()
-                .child(icon(
-                    if favorite {
-                        ICON_HEART_FILLED
-                    } else {
-                        ICON_HEART
-                    },
-                    16.0,
-                    heart_color,
-                ))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.toggle_favorite(track_index);
-                    cx.notify();
-                })),
-        )
-        .into_any_element()
-}
-
-fn render_sidebar(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let hover_bg = mix(colors.card, colors.foreground, 0.07);
-    let active_bg = mix(colors.card, colors.primary, 0.18);
-
-    let mut sidebar = div()
-        .flex()
-        .flex_col()
-        .w(px(224.0))
-        .h_full()
-        .flex_shrink_0()
-        .px(px(12.0))
-        .py(px(16.0))
-        .gap(px(4.0))
-        .bg(gpui_color(colors.card))
-        .border_r(px(1.0))
-        .border_color(gpui_color(colors.border));
-
-    sidebar = sidebar.child(
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(10.0))
-            .px(px(10.0))
-            .pb(px(14.0))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(28.0))
-                    .rounded(px(8.0))
-                    .bg(gpui_color(colors.primary))
-                    .text_size(px(15.0))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(gpui_color(colors.primary_foreground))
-                    .child("S"),
-            )
-            .child(
-                div()
-                    .text_size(px(15.0))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(gpui_color(colors.foreground))
-                    .child("Sonarium"),
-            ),
-    );
-
-    let section_label = |label: &'static str| -> gpui::AnyElement {
-        div()
-            .px(px(10.0))
-            .pt(px(10.0))
-            .pb(px(4.0))
-            .text_size(px(11.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(gpui_color(colors.muted_foreground.with_alpha(0.7)))
-            .child(label)
-            .into_any_element()
-    };
-
-    let nav_item = |view: View, label_override: Option<&'static str>| -> gpui::AnyElement {
-        let selected = app.view == view;
-        let foreground = if selected {
-            colors.foreground
-        } else {
-            colors.sidebar_left_foreground
-        };
-        let icon_color = if selected {
-            colors.primary
-        } else {
-            colors.muted_foreground
-        };
-        let id = SharedString::from(format!("nav-{}", view.label().to_ascii_lowercase()));
-        let text = label_override.unwrap_or_else(|| view.label());
-        div()
-            .id(id)
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(12.0))
-            .h(px(36.0))
-            .px(px(10.0))
-            .rounded(px(8.0))
-            .bg(gpui_color(if selected {
-                active_bg
-            } else {
-                colors.card.with_alpha(0.0)
-            }))
-            .hover(move |s| {
-                s.bg(gpui_color(if selected { active_bg } else { hover_bg }))
-            })
-            .cursor_pointer()
-            .child(icon(view.icon_svg(), 18.0, icon_color))
-            .child(
-                div()
-                    .text_size(px(13.0))
-                    .font_weight(if selected {
-                        FontWeight::SEMIBOLD
-                    } else {
-                        FontWeight::MEDIUM
-                    })
-                    .text_color(gpui_color(foreground))
-                    .child(SharedString::from(text)),
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.selected_album = None;
-                this.selected_playlist = None;
-                this.confirm_delete_playlist = None;
-                this.set_view(view);
-                if view == View::Lyrics {
-                    this.request_lyrics_for_current(false);
-                } else if view == View::History {
-                    this.history.refresh();
-                }
-                cx.notify();
-            }))
-            .into_any_element()
-    };
-
-    sidebar = sidebar.child(section_label("DISCOVER"));
-    for view in [View::Home, View::Search, View::Lyrics] {
-        sidebar = sidebar.child(nav_item(view, None));
-    }
-
-    sidebar = sidebar.child(section_label("LIBRARY"));
-    sidebar = sidebar.child(nav_item(View::Library, Some("Songs")));
-    sidebar = sidebar.child(nav_item(View::Albums, None));
-    sidebar = sidebar.child(nav_item(View::Favorites, None));
-    sidebar = sidebar.child(nav_item(View::Playlists, None));
-    sidebar = sidebar.child(nav_item(View::History, None));
-
-    // sidebar playlists
-    if !app.playlists.is_empty() {
-        sidebar = sidebar.child(section_label("YOUR PLAYLISTS"));
-        let mut pl_scroll = div()
-            .id("sidebar-playlists-scroll")
-            .flex()
-            .flex_col()
-            .flex_grow(1.0)
-            .min_h(px(0.0))
-            .gap(px(2.0))
-            .overflow_y_scroll();
-        for pl in &app.playlists {
-            let pl_id = pl.id.clone();
-            pl_scroll = pl_scroll.child(
-                div()
-                    .id(SharedString::from(format!("sidebar-pl-{}", pl.id)))
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .justify_between()
-                    .h(px(32.0))
-                    .px(px(10.0))
-                    .rounded(px(6.0))
-                    .hover(move |s| s.bg(gpui_color(hover_bg)))
-                    .cursor_pointer()
-                    .child(
-                        div()
-                            .flex_grow(1.0)
-                            .min_w(px(0.0))
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .whitespace_nowrap()
-                            .text_size(px(13.0))
-                            .text_color(gpui_color(colors.muted_foreground))
-                            .child(SharedString::from(pl.name.clone())),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(11.0))
-                            .text_color(gpui_color(colors.muted_foreground.with_alpha(0.6)))
-                            .child(SharedString::from(
-                                (pl.tracks.len() + pl.remote_tracks.len()).to_string(),
-                            )),
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.selected_album = None;
-                        this.selected_playlist = Some(pl_id.clone());
-                        this.set_view(View::Playlists);
-                        cx.notify();
-                    })),
-            );
-        }
-        sidebar = sidebar.child(pl_scroll);
-    } else {
-        sidebar = sidebar.child(div().flex_grow(1.0).min_h(px(6.0)));
-    }
-
-    sidebar = sidebar.child(
-        div()
-            .h(px(1.0))
-            .w_full()
-            .my(px(6.0))
-            .bg(gpui_color(colors.border)),
-    );
-    for view in [View::Plugins, View::Settings] {
-        sidebar = sidebar.child(nav_item(view, None));
-    }
-    sidebar.into_any_element()
-}
-
-fn render_header(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let hover_bg = mix(colors.background, colors.foreground, 0.08);
-    let placeholder = app.search_query.is_empty();
-    let query_text = if placeholder {
-        "Search songs, artists, YouTube…".to_string()
-    } else {
-        app.search_query.clone()
-    };
-    let query_color = if placeholder {
-        colors.muted_foreground
-    } else {
-        colors.input_foreground
-    };
-    let mut search_box = div()
-        .id("header-search")
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(8.0))
-        .w(px(300.0))
-        .h(px(36.0))
-        .px(px(14.0))
-        .flex_shrink_0()
-        .rounded(px(18.0))
-        .bg(gpui_color(colors.input))
-        .border(px(1.0))
-        .border_color(gpui_color(colors.border))
-        .track_focus(&app.search_focus)
-        .cursor_pointer()
-        .child(icon(ICON_SEARCH, 15.0, colors.muted_foreground))
-        .child(
-            div()
-                .flex_grow(1.0)
-                .min_w(px(0.0))
-                .overflow_hidden()
-                .text_ellipsis()
-                .whitespace_nowrap()
-                .text_size(px(13.0))
-                .text_color(gpui_color(query_color))
-                .child(SharedString::from(query_text)),
-        )
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(|this, _, window, cx| {
-                window.focus(&this.search_focus, cx);
-                cx.notify();
-            }),
-        )
-        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-            let enter = this.search_input.handle_key(event, cx);
-            this.search_query = this.search_input.value.clone();
-            if !this.search_query.is_empty() {
-                this.view = View::Search;
-            }
-            if enter {
-                let results = this.filtered_indices();
-                if let Some((start, _)) = results.iter().enumerate().next() {
-                    this.play_list(results, start);
-                } else if !this.search_query.trim().is_empty() {
-                    this.search_online_youtube();
-                }
-            }
-            cx.notify();
-        }));
-    if !app.search_query.is_empty() {
-        search_box = search_box.child(
-            div()
-                .id("header-search-clear")
-                .px(px(6.0))
-                .py(px(1.0))
-                .rounded(px(10.0))
-                .hover(move |s| s.bg(gpui_color(hover_bg)))
-                .text_color(gpui_color(colors.muted_foreground))
-                .text_size(px(13.0))
-                .cursor_pointer()
-                .child("×")
-                .on_click(cx.listener(|this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.search_query.clear();
-                    this.search_input.clear();
-                    cx.notify();
-                })),
-        );
-    }
-
-    let heading_text = if let Some((album, _)) = &app.selected_album {
-        album.clone()
-    } else if let Some(pl_id) = &app.selected_playlist {
-        app.playlists
-            .iter()
-            .find(|p| &p.id == pl_id)
-            .map(|p| p.name.clone())
-            .unwrap_or_else(|| "Playlist".to_string())
-    } else if app.view == View::Library {
-        "Songs".to_string()
-    } else {
-        app.view.label().to_string()
-    };
-    let can_go_back = app.selected_album.is_some() || app.selected_playlist.is_some();
-
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .justify_between()
-        .gap(px(16.0))
-        .w_full()
-        .h(px(58.0))
-        .px(px(28.0))
-        .flex_shrink_0()
-        .border_b(px(1.0))
-        .border_color(gpui_color(colors.border.with_alpha(0.6)))
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(12.0))
-                .min_w(px(0.0))
-                .flex_grow(1.0)
-                .when(can_go_back, |el| {
-                    el.child(
-                        div()
-                            .id("header-back-btn")
-                            .px(px(10.0))
-                            .py(px(5.0))
-                            .rounded(px(8.0))
-                            .bg(gpui_color(colors.card))
-                            .hover(move |s| s.bg(gpui_color(hover_bg)))
-                            .text_size(px(13.0))
-                            .text_color(gpui_color(colors.foreground))
-                            .cursor_pointer()
-                            .child("← Back")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.selected_album = None;
-                                this.selected_playlist = None;
-                                cx.notify();
-                            })),
-                    )
-                })
-                .child(
-                    div()
-                        .text_size(px(20.0))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(gpui_color(colors.foreground))
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .whitespace_nowrap()
-                        .child(SharedString::from(heading_text)),
-                ),
-        )
-        .child(search_box)
-        .into_any_element()
-}
-
-fn render_track_rows(
-    app: &SonariumApp,
-    theme: &Theme,
-    indices: &[usize],
-    row_key: &str,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let queue = indices.to_vec();
-    let mut list = div().flex().flex_col().gap(px(2.0));
-    // table cols
-    list = list.child(
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(12.0))
-            .px(px(12.0))
-            .pb(px(8.0))
-            .mb(px(4.0))
-            .border_b(px(1.0))
-            .border_color(gpui_color(colors.border.with_alpha(0.6)))
-            .text_size(px(11.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(gpui_color(colors.muted_foreground.with_alpha(0.75)))
-            .child(div().w(px(26.0)).flex_shrink_0().text_center().child("#"))
-            .child(div().w(px(36.0)).flex_shrink_0())
-            .child(div().flex_grow(1.0).flex_basis(px(200.0)).min_w(px(0.0)).child("TITLE"))
-            .child(div().flex_grow(1.0).flex_basis(px(140.0)).min_w(px(0.0)).child("ALBUM"))
-            .child(div().w(px(48.0)).flex_shrink_0().child("TIME"))
-            .child(div().w(px(108.0)).flex_shrink_0()),
-    );
-    for (pos, &index) in indices.iter().enumerate() {
-        let Some(track) = app.library.get(index) else {
-            continue;
-        };
-        list = list.child(track_row(
-            theme,
-            track,
-            index,
-            pos + 1,
-            row_key,
-            app.current_track == Some(index),
-            app.playing,
-            app.favorites.contains(&track.path),
-            queue.clone(),
-            pos,
-            cx,
-        ));
-    }
-    list.into_any_element()
-}
-
-fn album_card(
-    theme: &Theme,
-    album: &AlbumGroup,
-    artwork: Option<&std::path::Path>,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let accent = album_accent(theme, &album.album);
-    let hover_bg = mix(colors.card, colors.foreground, 0.06);
-    let album_open = album.album.clone();
-    let artist_open = album.artist.clone();
-    let album_play = album.album.clone();
-    let artist_play = album.artist.clone();
-    div()
-        .id(SharedString::from(format!(
-            "album-card-{}-{}",
-            album.album, album.artist
-        )))
-        .flex()
-        .flex_col()
-        .gap(px(8.0))
-        .w(px(176.0))
-        .p(px(10.0))
-        .rounded(px(12.0))
-        .bg(gpui_color(colors.card))
-        .hover(move |s| s.bg(gpui_color(hover_bg)))
-        .cursor_pointer()
-        .on_click(cx.listener(move |this, _, _, cx| {
-            this.selected_album = Some((album_open.clone(), artist_open.clone()));
-            this.set_view(View::Albums);
-            cx.notify();
-        }))
-        .child(
-            div()
-                .relative()
-                .child(cover_art(theme, &album.album, 156.0, accent, artwork))
-                .child(
-                    div()
-                        .id(SharedString::from(format!(
-                            "album-play-{}-{}",
-                            album.album, album.artist
-                        )))
-                        .absolute()
-                        .right(px(8.0))
-                        .bottom(px(8.0))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(38.0))
-                        .rounded(px(19.0))
-                        .bg(gpui_color(colors.primary))
-                        .cursor_pointer()
-                        .child(icon(ICON_PLAY, 14.0, colors.primary_foreground))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            this.play_album(&album_play, &artist_play);
-                            cx.notify();
-                        })),
-                ),
-        )
-        .child(
-            div()
-                .text_size(px(14.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(gpui_color(colors.foreground))
-                .overflow_hidden()
-                .text_ellipsis()
-                .whitespace_nowrap()
-                .child(SharedString::from(album.album.clone())),
-        )
-        .child(
-            div()
-                .text_size(px(12.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .overflow_hidden()
-                .text_ellipsis()
-                .whitespace_nowrap()
-                .child(SharedString::from(format!(
-                    "{} · {} tracks",
-                    album.artist,
-                    album.track_indices.len()
-                ))),
-        )
-        .into_any_element()
-}
-
-fn render_album_grid(
-    app: &SonariumApp,
-    theme: &Theme,
-    albums: &[AlbumGroup],
-    empty_message: &str,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    if albums.is_empty() {
-        return info_card(theme)
-            .child(
-                div()
-                    .text_size(px(13.0))
-                    .text_color(gpui_color(theme.colors.muted_foreground))
-                    .child(SharedString::from(empty_message.to_string())),
-            )
-            .into_any_element();
-    }
-    let mut grid = div().flex().flex_row().flex_wrap().gap(px(16.0));
-    for album in albums {
-        let artwork = album_artwork(app, album);
-        grid = grid.child(album_card(theme, album, artwork, cx));
-    }
-    grid.into_any_element()
-}
-
-fn render_home(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let hover_bg = mix(colors.card, colors.foreground, 0.08);
-    let album_groups = library::album_groups(&app.library);
-    let mut content = div().flex().flex_col().gap(px(28.0));
-
-    // top greeting row
-    let hour = (SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-        / 3600)
-        % 24;
-    let greeting = if hour < 12 {
-        "Good morning"
-    } else if hour < 18 {
-        "Good afternoon"
-    } else {
-        "Good evening"
-    };
-
-    content = content.child(
-        div()
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .items_center()
-            .justify_between()
-            .gap(px(12.0))
-            .child(
-                div()
-                    .text_size(px(28.0))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(gpui_color(colors.foreground))
-                    .child(greeting),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(8.0))
-                    .child(action_button(
-                        "home-shuffle-all",
-                        "Shuffle Library",
-                        ActionKind::Primary,
-                        theme,
-                        !app.library.is_empty(),
-                        cx,
-                        |this, _| this.shuffle_all(),
-                    ))
-                    .child(action_button(
-                        "home-play-favs",
-                        format!("Liked Songs ({})", app.favorites.len()),
-                        ActionKind::Secondary,
-                        theme,
-                        !app.favorites.is_empty(),
-                        cx,
-                        |this, _| this.play_favorites(),
-                    )),
-            ),
-    );
-
-    // quick grid thing
-    let mut quick_grid = div().flex().flex_row().flex_wrap().gap(px(10.0));
-    quick_grid = quick_grid.child(
-        div()
-            .id("home-quick-liked")
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(12.0))
-            .flex_grow(1.0)
-            .flex_basis(px(250.0))
-            .min_w(px(220.0))
-            .h(px(58.0))
-            .pr(px(12.0))
-            .rounded(px(10.0))
-            .overflow_hidden()
-            .bg(gpui_color(colors.card))
-            .hover(move |s| s.bg(gpui_color(hover_bg)))
-            .cursor_pointer()
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.set_view(View::Favorites);
-                cx.notify();
-            }))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(58.0))
-                    .flex_shrink_0()
-                    .bg(linear_gradient(
-                        135.0,
-                        linear_color_stop(gpui_color(colors.primary), 0.0),
-                        linear_color_stop(gpui_color(colors.accent_purple), 1.0),
-                    ))
-                    .child(icon(ICON_HEART_FILLED, 22.0, colors.primary_foreground)),
-            )
-            .child(
-                div()
-                    .flex_grow(1.0)
-                    .min_w(px(0.0))
-                    .overflow_hidden()
-                    .text_ellipsis()
-                    .whitespace_nowrap()
-                    .text_size(px(14.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(gpui_color(colors.foreground))
-                    .child("Liked Songs"),
-            )
-            .child(
-                div()
-                    .id("home-quick-liked-play")
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(34.0))
-                    .rounded(px(17.0))
-                    .bg(gpui_color(colors.primary))
-                    .child(icon(ICON_PLAY, 12.0, colors.primary_foreground))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.play_favorites();
-                        cx.notify();
-                    })),
-            ),
-    );
-
-    for pl in app.playlists.iter().take(5) {
-        let pl_open = pl.id.clone();
-        let pl_play = pl.id.clone();
-        let accent = album_accent(theme, &pl.name);
-        let art = pl
-            .artwork_path
-            .as_deref()
-            .filter(|p| p.is_file())
-            .or_else(|| {
-                pl.tracks
-                    .iter()
-                    .find_map(|p| app.library.iter().find(|t| &t.path == p))
-                    .and_then(|t| t.artwork_path.as_deref())
-            });
-        let has_local = !pl.tracks.is_empty();
-        let first_remote = pl.remote_tracks.first().cloned();
-        quick_grid = quick_grid.child(
-            div()
-                .id(SharedString::from(format!("home-quick-pl-{}", pl.id)))
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(12.0))
-                .flex_grow(1.0)
-                .flex_basis(px(250.0))
-                .min_w(px(220.0))
-                .h(px(58.0))
-                .pr(px(12.0))
-                .rounded(px(10.0))
-                .overflow_hidden()
-                .bg(gpui_color(colors.card))
-                .hover(move |s| s.bg(gpui_color(hover_bg)))
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.selected_album = None;
-                    this.selected_playlist = Some(pl_open.clone());
-                    this.set_view(View::Playlists);
-                    cx.notify();
-                }))
-                .child(cover_art(theme, &pl.name, 58.0, accent, art))
-                .child(
-                    div()
-                        .flex_grow(1.0)
-                        .min_w(px(0.0))
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .whitespace_nowrap()
-                        .text_size(px(14.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(gpui_color(colors.foreground))
-                        .child(SharedString::from(pl.name.clone())),
-                )
-                .child(
-                    div()
-                        .id(SharedString::from(format!("home-quick-pl-play-{}", pl.id)))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(34.0))
-                        .rounded(px(17.0))
-                        .bg(gpui_color(colors.primary))
-                        .child(icon(ICON_PLAY, 12.0, colors.primary_foreground))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            if has_local {
-                                this.play_playlist(&pl_play);
-                            } else if let Some(ref rt) = first_remote {
-                                this.stream_remote_track(rt.title.clone(), rt.artist.clone());
-                            }
-                            cx.notify();
-                        })),
-                ),
-        );
-    }
-    content = content.child(quick_grid);
-
-    // recent plays from sqlite
-    if !app.history_snapshot.recent.is_empty() {
-        let mut recent_row = div().flex().flex_row().flex_wrap().gap(px(12.0));
-        let mut seen = HashSet::new();
-        for (idx, entry) in app.history_snapshot.recent.iter().enumerate() {
-            let key = format!("{}::{}", entry.title.to_lowercase(), entry.artists.join(","));
-            if !seen.insert(key) {
-                continue;
-            }
-            if seen.len() > 6 {
-                break;
-            }
-            let artist = entry.artists.join(", ");
-            let provider_id = entry.provider_id.clone().unwrap_or_default();
-            let is_local = entry.provider.as_deref() == Some("local");
-            let title_clone = entry.title.clone();
-            let artist_clone = artist.clone();
-            let accent = album_accent(theme, &entry.title);
-            let art = if is_local {
-                app.library
-                    .iter()
-                    .find(|t| t.path.to_string_lossy() == provider_id)
-                    .and_then(|t| t.artwork_path.as_deref())
-            } else {
-                None
-            }
-            .or_else(|| {
-                let nt: String = entry
-                    .title
-                    .chars()
-                    .filter(|c| c.is_alphanumeric())
-                    .flat_map(|c| c.to_lowercase())
-                    .collect();
-                let na: String = artist
-                    .chars()
-                    .filter(|c| c.is_alphanumeric())
-                    .flat_map(|c| c.to_lowercase())
-                    .collect();
-                app.history_artwork
-                    .get(&format!("{nt}::{na}"))
-                    .or_else(|| app.history_artwork.get(&nt))
-                    .map(PathBuf::as_path)
-                    .filter(|p| p.is_file())
-            });
-            recent_row = recent_row.child(
-                div()
-                    .id(SharedString::from(format!("home-hist-{idx}")))
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.0))
-                    .w(px(156.0))
-                    .p(px(10.0))
-                    .rounded(px(12.0))
-                    .bg(gpui_color(colors.card))
-                    .hover(move |s| s.bg(gpui_color(hover_bg)))
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if is_local {
-                            if let Some(pos) = this
-                                .library
-                                .iter()
-                                .position(|t| t.path.to_string_lossy() == provider_id)
-                            {
-                                this.play_list(vec![pos], 0);
-                                cx.notify();
-                                return;
-                            }
-                        }
-                        this.stream_remote_track(title_clone.clone(), artist_clone.clone());
-                        cx.notify();
-                    }))
-                    .child(cover_art(theme, &entry.title, 136.0, accent, art))
-                    .child(
-                        div()
-                            .text_size(px(13.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(gpui_color(colors.foreground))
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .whitespace_nowrap()
-                            .child(SharedString::from(entry.title.clone())),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(11.0))
-                            .text_color(gpui_color(colors.muted_foreground))
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .whitespace_nowrap()
-                            .child(SharedString::from(artist)),
-                    ),
-            );
-        }
-        content = content.child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(12.0))
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .child(section_title("Recently played", None, theme))
-                        .child(
-                            div()
-                                .id("home-view-history")
-                                .cursor_pointer()
-                                .text_size(px(12.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(gpui_color(colors.primary))
-                                .child("Full history →")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.set_view(View::History);
-                                    this.history.refresh();
-                                    cx.notify();
-                                })),
-                        ),
-                )
-                .child(recent_row),
-        );
-    }
-
-    if !album_groups.is_empty() {
-        let mut header = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .child(section_title("Albums", None, theme));
-        if album_groups.len() > 12 {
-            header = header.child(
-                div()
-                    .id("home-view-all-albums")
-                    .cursor_pointer()
-                    .text_size(px(13.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(gpui_color(mix(colors.primary, colors.foreground, 0.62)))
-                    .child("View all →")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.set_view(View::Albums);
-                        cx.notify();
-                    })),
-            );
-        }
-        let home_albums: Vec<AlbumGroup> = album_groups.iter().take(12).cloned().collect();
-        content = content.child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(14.0))
-                .child(header)
-                .child(render_album_grid(app, theme, &home_albums, "", cx)),
-        );
-    }
-
-    content.into_any_element()
-}
-
-fn render_search(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let query = app.search_query.trim().to_string();
-    let mut content = div().flex().flex_col().gap(px(16.0));
-    if query.is_empty() && app.online_results.is_empty() {
-        content = content.child(
-            info_card(theme)
-                .child(
-                    div()
-                        .text_size(px(15.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(gpui_color(colors.foreground))
-                        .child("Search library & online streams"),
-                )
-                .child(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child("Start typing in the search box above to filter local tracks or stream from YouTube and archive.org."),
-                ),
-        );
-        return content.into_any_element();
-    }
-
-    if !query.is_empty() {
-        content = content.child(
-            div()
-                .flex()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .gap(px(10.0))
-                .child(action_button(
-                    "search-online-youtube",
-                    if app.online_searching {
-                        "Searching…"
-                    } else {
-                        "Search YouTube"
-                    },
-                    ActionKind::Primary,
-                    theme,
-                    !app.online_searching,
-                    cx,
-                    |this, _| this.search_online_youtube(),
-                ))
-                .child(action_button(
-                    "search-online-archive",
-                    "Search Archive.org",
-                    ActionKind::Secondary,
-                    theme,
-                    !app.online_searching,
-                    cx,
-                    |this, _| this.search_online_archive(),
-                )),
-        );
-
-        let results = app.filtered_indices();
-        content = content.child(
-            div()
-                .text_size(px(13.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .child(SharedString::from(format!(
-                    "{} local result{} for “{}”",
-                    results.len(),
-                    if results.len() == 1 { "" } else { "s" },
-                    query
-                ))),
-        );
-        if results.is_empty() {
-            content = content.child(
-                info_card(theme).child(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child("No local tracks matched. Press Enter or click Search YouTube / Search Archive.org above to stream online."),
-                ),
-            );
-        } else {
-            content = content.child(render_track_rows(app, theme, &results, "search", cx));
-        }
-    }
-
-    if !app.online_results.is_empty() {
-        content = content.child(
-            div()
-                .text_size(px(13.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(gpui_color(colors.foreground))
-                .child(SharedString::from(format!(
-                    "Online streaming ({})",
-                    app.online_results.len()
-                ))),
-        );
-        let mut online_list = div().flex().flex_col().gap(px(6.0));
-        for (idx, item) in app.online_results.iter().enumerate() {
-            let dur = if item.duration_ms > 0 {
-                library::format_duration(item.duration_ms)
-            } else {
-                String::new()
-            };
-            online_list = online_list.child(
-                div()
-                    .id(SharedString::from(format!("online-track-{idx}-{}", item.id)))
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(12.0))
-                    .px(px(12.0))
-                    .py(px(8.0))
-                    .rounded(px(theme.radii.md))
-                    .bg(gpui_color(colors.card))
-                    .border(px(1.0))
-                    .border_color(gpui_color(colors.border))
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.play_online_track(idx);
-                        cx.notify();
-                    }))
-                    .child(
-                        div()
-                            .px(px(8.0))
-                            .py(px(3.0))
-                            .rounded(px(theme.radii.sm))
-                            .bg(gpui_color(colors.muted))
-                            .text_size(px(11.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(gpui_color(colors.primary))
-                            .child(SharedString::from(item.provider.clone())),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(2.0))
-                            .flex_grow(1.0)
-                            .min_w(px(0.0))
-                            .child(
-                                div()
-                                    .text_size(px(14.0))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(gpui_color(colors.card_foreground))
-                                    .child(SharedString::from(item.title.clone())),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(12.0))
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .child(SharedString::from(item.artist.clone())),
-                            ),
-                    )
-                    .when(!dur.is_empty(), |el| {
-                        el.child(
-                            div()
-                                .text_size(px(12.0))
-                                .text_color(gpui_color(colors.muted_foreground))
-                                .child(SharedString::from(dur)),
-                        )
-                    })
-                    .child(
-                        div()
-                            .px(px(10.0))
-                            .py(px(5.0))
-                            .rounded(px(theme.radii.sm))
-                            .bg(gpui_color(colors.primary))
-                            .text_size(px(12.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(gpui_color(colors.primary_foreground))
-                            .child("Play"),
-                    ),
-            );
-        }
-        content = content.child(online_list);
-    }
-
-    content.into_any_element()
-}
-
-fn render_library(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let indices: Vec<usize> = (0..app.library.len()).collect();
-    let mut content = div().flex().flex_col().gap(px(20.0));
-    content = content.child(
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(10.0))
-            .child(action_button(
-                "library-play-all",
-                "Play all",
-                ActionKind::Primary,
-                theme,
-                !indices.is_empty(),
-                cx,
-                |this, _| this.play_all(),
-            ))
-            .child(action_button(
-                "library-shuffle",
-                "Shuffle",
-                ActionKind::Secondary,
-                theme,
-                !indices.is_empty(),
-                cx,
-                |this, _| this.shuffle_all(),
-            ))
-            .child(action_button(
-                "library-enrich-meta",
-                "Fetch Missing Metadata & Art",
-                ActionKind::Quiet,
-                theme,
-                !indices.is_empty(),
-                cx,
-                |this, _| this.enrich_missing_metadata(),
-            )),
-    );
-    if indices.is_empty() {
-        content = content.child(info_card(theme).child(
-            div()
-                .text_size(px(13.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .child("No tracks found. Add FLAC, MP3, WAV, OGG or M4A files to ~/Music, then rescan from Settings."),
-        ));
-    } else {
-        content = content.child(render_track_rows(app, theme, &indices, "library", cx));
-    }
-    content.into_any_element()
-}
-
-fn render_albums(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    if let Some((album_name, artist_name)) = &app.selected_album {
-        let indices: Vec<usize> = app
-            .library
-            .iter()
-            .enumerate()
-            .filter(|(_, t)| &t.album == album_name && &t.artist == artist_name)
-            .map(|(i, _)| i)
-            .collect();
-        let total_ms: u64 = indices
-            .iter()
-            .filter_map(|&i| app.library.get(i))
-            .map(|t| t.duration_ms)
-            .sum();
-        let artwork = indices
-            .iter()
-            .filter_map(|&i| app.library.get(i))
-            .find_map(|t| t.artwork_path.as_deref());
-        let accent = album_accent(theme, album_name);
-        let a_play = album_name.clone();
-        let ar_play = artist_name.clone();
-        let a_shuf = album_name.clone();
-        let ar_shuf = artist_name.clone();
-
-        return div()
-            .flex()
-            .flex_col()
-            .gap(px(24.0))
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_end()
-                    .gap(px(22.0))
-                    .child(cover_art(theme, album_name, 152.0, accent, artwork))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(8.0))
-                            .flex_grow(1.0)
-                            .min_w(px(0.0))
-                            .child(
-                                div()
-                                    .text_size(px(11.0))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .child("ALBUM"),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(28.0))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(gpui_color(colors.foreground))
-                                    .child(SharedString::from(album_name.clone())),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(13.0))
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .child(SharedString::from(format!(
-                                        "{artist_name} · {} tracks · {}",
-                                        indices.len(),
-                                        library::format_duration(total_ms)
-                                    ))),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_row()
-                                    .gap(px(10.0))
-                                    .pt(px(6.0))
-                                    .child(action_button(
-                                        "album-detail-play",
-                                        "Play",
-                                        ActionKind::Primary,
-                                        theme,
-                                        !indices.is_empty(),
-                                        cx,
-                                        move |this, _| this.play_album(&a_play, &ar_play),
-                                    ))
-                                    .child(action_button(
-                                        "album-detail-shuffle",
-                                        "Shuffle",
-                                        ActionKind::Secondary,
-                                        theme,
-                                        !indices.is_empty(),
-                                        cx,
-                                        move |this, _| this.shuffle_album(&a_shuf, &ar_shuf),
-                                    )),
-                            ),
-                    ),
-            )
-            .child(render_track_rows(app, theme, &indices, "album-detail", cx))
-            .into_any_element();
-    }
-
-    let album_groups = library::album_groups(&app.library);
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(14.0))
-        .child(render_album_grid(
-            app,
-            theme,
-            &album_groups,
-            "No albums yet. Add audio files to ~/Music, then rescan from Settings.",
-            cx,
-        ))
-        .into_any_element()
-}
-
-fn render_favorites(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let indices = app.favorites_indices();
-    let mut content = div().flex().flex_col().gap(px(20.0));
-    content = content.child(div().flex().flex_row().items_center().gap(px(10.0)).child(
-        action_button(
-            "favorites-play-all",
-            "Play favorites",
-            ActionKind::Primary,
-            theme,
-            !indices.is_empty(),
-            cx,
-            |this, _| this.play_favorites(),
-        ),
-    ));
-    if indices.is_empty() {
-        content = content.child(
-            info_card(theme)
-                .child(
-                    div()
-                        .text_size(px(15.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(gpui_color(colors.foreground))
-                        .child("No favorites yet"),
-                )
-                .child(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child("Tap the heart on any track to save it here."),
-                ),
-        );
-    } else {
-        content = content.child(render_track_rows(app, theme, &indices, "favorites", cx));
-    }
-    content.into_any_element()
-}
-
-fn render_playlists(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let hover_bg = mix(colors.background, colors.foreground, 0.06);
-
-    if let Some(pl_id) = &app.selected_playlist {
-        if let Some(pl) = app.playlists.iter().find(|p| &p.id == pl_id) {
-            let pl_id_play = pl.id.clone();
-            let pl_id_shuf = pl.id.clone();
-            let pl_id_del = pl.id.clone();
-            let resolved: Vec<(usize, PathBuf)> = pl
-                .tracks
-                .iter()
-                .filter_map(|path| {
-                    app.library
-                        .iter()
-                        .position(|t| &t.path == path)
-                        .map(|idx| (idx, path.clone()))
-                })
-                .collect();
-            let indices: Vec<usize> = resolved.iter().map(|(i, _)| *i).collect();
-            let local_count = resolved.len();
-            let remote_count = pl.remote_tracks.len();
-            let total_count = local_count + remote_count;
-
-            let local_ms: u64 = indices
-                .iter()
-                .filter_map(|&i| app.library.get(i))
-                .map(|t| t.duration_ms)
-                .sum();
-            let remote_ms: u64 = pl.remote_tracks.iter().map(|r| r.duration_ms).sum();
-            let total_secs = (local_ms + remote_ms) / 1000;
-            let total_dur_str = if total_secs >= 3600 {
-                format!("{} hr {} min", total_secs / 3600, (total_secs % 3600) / 60)
-            } else if total_secs >= 60 {
-                format!("{} min", total_secs / 60)
-            } else {
-                String::new()
-            };
-
-            let pl_art = pl
-                .artwork_path
-                .as_deref()
-                .filter(|p| p.is_file())
-                .or_else(|| {
-                    resolved
-                        .iter()
-                        .filter_map(|(i, _)| app.library.get(*i))
-                        .find_map(|t| t.artwork_path.as_deref())
-                });
-            let accent = album_accent(theme, &pl.name);
-            let grad_top = mix(accent, colors.card, 0.58);
-            let grad_bot = colors.background;
-
-            let all_remote_play = pl.remote_tracks.clone();
-            let all_remote_shuf = pl.remote_tracks.clone();
-            let has_local = !indices.is_empty();
-            let has_any = total_count > 0;
-
-            let mut meta_parts = vec![format!(
-                "{total_count} song{}",
-                if total_count == 1 { "" } else { "s" }
-            )];
-            if local_count > 0 && remote_count > 0 {
-                meta_parts.push(format!("{local_count} local · {remote_count} stream"));
-            } else if remote_count > 0 {
-                meta_parts.push("streamable".to_string());
-            }
-            if !total_dur_str.is_empty() {
-                meta_parts.push(total_dur_str);
-            }
-
-            let mut detail = div().flex().flex_col().gap(px(20.0));
-            detail = detail.child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .flex_wrap()
-                    .items_end()
-                    .gap(px(24.0))
-                    .p(px(24.0))
-                    .rounded(px(14.0))
-                    .bg(linear_gradient(
-                        155.0,
-                        linear_color_stop(gpui_color(grad_top), 0.0),
-                        linear_color_stop(gpui_color(grad_bot), 1.0),
-                    ))
-                    .border(px(1.0))
-                    .border_color(gpui_color(colors.border.with_alpha(0.5)))
-                    .child(cover_art(theme, &pl.name, 160.0, accent, pl_art))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(8.0))
-                            .flex_grow(1.0)
-                            .min_w(px(240.0))
-                            .child(
-                                div()
-                                    .text_size(px(11.0))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(gpui_color(colors.foreground.with_alpha(0.75)))
-                                    .child("PLAYLIST"),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(34.0))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(gpui_color(colors.foreground))
-                                    .child(SharedString::from(pl.name.clone())),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(13.0))
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .child(SharedString::from(meta_parts.join(" · "))),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_row()
-                                    .flex_wrap()
-                                    .items_center()
-                                    .gap(px(10.0))
-                                    .pt(px(8.0))
-                                    .child(action_button(
-                                        "pl-detail-play",
-                                        "Play",
-                                        ActionKind::Primary,
-                                        theme,
-                                        has_any,
-                                        cx,
-                                        move |this, _| {
-                                            if has_local {
-                                                this.play_playlist(&pl_id_play);
-                                            } else if !all_remote_play.is_empty() {
-                                                this.play_remote_queue(all_remote_play.clone(), 0);
-                                            }
-                                        },
-                                    ))
-                                    .child(action_button(
-                                        "pl-detail-shuffle",
-                                        "Shuffle",
-                                        ActionKind::Secondary,
-                                        theme,
-                                        has_any,
-                                        cx,
-                                        move |this, _| {
-                                            if has_local {
-                                                if !this.shuffle_enabled {
-                                                    this.toggle_shuffle();
-                                                }
-                                                this.play_playlist(&pl_id_shuf);
-                                            } else if !all_remote_shuf.is_empty() {
-                                                let mut order: Vec<usize> =
-                                                    (0..all_remote_shuf.len()).collect();
-                                                shuffle(&mut order);
-                                                let shuffled: Vec<library::RemoteTrackRef> = order
-                                                    .into_iter()
-                                                    .map(|i| all_remote_shuf[i].clone())
-                                                    .collect();
-                                                this.play_remote_queue(shuffled, 0);
-                                            }
-                                        },
-                                    ))
-                                    .when(
-                                        app.confirm_delete_playlist.as_deref()
-                                            != Some(pl.id.as_str()),
-                                        |el| {
-                                            let arm_id = pl_id_del.clone();
-                                            el.child(action_button(
-                                                "pl-detail-delete-arm",
-                                                "Delete",
-                                                ActionKind::Quiet,
-                                                theme,
-                                                true,
-                                                cx,
-                                                move |this, _| {
-                                                    this.confirm_delete_playlist =
-                                                        Some(arm_id.clone());
-                                                    this.status_message =
-                                                        "Click “Confirm Delete” to permanently remove this playlist"
-                                                            .to_string();
-                                                },
-                                            ))
-                                        },
-                                    )
-                                    .when(
-                                        app.confirm_delete_playlist.as_deref()
-                                            == Some(pl.id.as_str()),
-                                        |el| {
-                                            let del_id = pl_id_del.clone();
-                                            el.child(action_button(
-                                                "pl-detail-delete-confirm",
-                                                "Confirm Delete",
-                                                ActionKind::Destructive,
-                                                theme,
-                                                true,
-                                                cx,
-                                                move |this, _| {
-                                                    this.confirm_delete_playlist = None;
-                                                    this.delete_playlist(&del_id);
-                                                },
-                                            ))
-                                            .child(action_button(
-                                                "pl-detail-delete-cancel",
-                                                "Cancel",
-                                                ActionKind::Secondary,
-                                                theme,
-                                                true,
-                                                cx,
-                                                |this, _| {
-                                                    this.confirm_delete_playlist = None;
-                                                    this.status_message.clear();
-                                                },
-                                            ))
-                                        },
-                                    ),
-                            ),
-                    ),
-            );
-
-            if resolved.is_empty() && pl.remote_tracks.is_empty() {
-                detail = detail.child(info_card(theme).child(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child("This playlist is empty. Click +P on any track in Songs or Albums to add tracks."),
-                ));
-            } else {
-                let active_bg = mix(colors.background, colors.primary, 0.14);
-                let mut rows = div().flex().flex_col().gap(px(2.0));
-                rows = rows.child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .gap(px(12.0))
-                        .px(px(12.0))
-                        .pb(px(8.0))
-                        .mb(px(4.0))
-                        .border_b(px(1.0))
-                        .border_color(gpui_color(colors.border.with_alpha(0.6)))
-                        .text_size(px(11.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(gpui_color(colors.muted_foreground.with_alpha(0.75)))
-                        .child(div().w(px(26.0)).flex_shrink_0().text_center().child("#"))
-                        .child(div().w(px(36.0)).flex_shrink_0())
-                        .child(div().flex_grow(1.0).flex_basis(px(220.0)).min_w(px(0.0)).child("TITLE"))
-                        .child(div().flex_grow(1.0).flex_basis(px(140.0)).min_w(px(0.0)).child("ALBUM"))
-                        .child(div().w(px(56.0)).flex_shrink_0())
-                        .child(div().w(px(44.0)).flex_shrink_0().child("TIME"))
-                        .child(div().w(px(28.0)).flex_shrink_0()),
-                );
-                for (pos, (track_idx, path)) in resolved.into_iter().enumerate() {
-                    let Some(track) = app.library.get(track_idx) else {
-                        continue;
-                    };
-                    let is_active = app.current_track == Some(track_idx);
-                    let queue_clone = indices.clone();
-                    let pl_id_rem = pl.id.clone();
-                    let t_accent = album_accent(theme, &track.album);
-                    rows = rows.child(
-                        div()
-                            .id(SharedString::from(format!("pl-track-{pos}-{track_idx}")))
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap(px(12.0))
-                            .h(px(52.0))
-                            .px(px(12.0))
-                            .rounded(px(8.0))
-                            .bg(gpui_color(if is_active {
-                                active_bg
-                            } else {
-                                colors.background.with_alpha(0.0)
-                            }))
-                            .hover(move |s| {
-                                s.bg(gpui_color(if is_active { active_bg } else { hover_bg }))
-                            })
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.play_list(queue_clone.clone(), pos);
-                                cx.notify();
-                            }))
-                            .child(
-                                div()
-                                    .w(px(26.0))
-                                    .flex_shrink_0()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .child(if is_active {
-                                        icon(
-                                            if app.playing { ICON_PAUSE } else { ICON_PLAY },
-                                            12.0,
-                                            colors.primary,
-                                        )
-                                    } else {
-                                        div()
-                                            .text_size(px(12.0))
-                                            .text_color(gpui_color(colors.muted_foreground))
-                                            .child(SharedString::from((pos + 1).to_string()))
-                                            .into_any_element()
-                                    }),
-                            )
-                            .child(cover_art(
-                                theme,
-                                &track.album,
-                                36.0,
-                                t_accent,
-                                track.artwork_path.as_deref(),
-                            ))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .flex_grow(1.0)
-                                    .flex_basis(px(220.0))
-                                    .min_w(px(0.0))
-                                    .overflow_hidden()
-                                    .child(
-                                        div()
-                                            .text_size(px(14.0))
-                                            .font_weight(if is_active {
-                                                FontWeight::SEMIBOLD
-                                            } else {
-                                                FontWeight::MEDIUM
-                                            })
-                                            .text_color(gpui_color(if is_active {
-                                                colors.primary
-                                            } else {
-                                                colors.foreground
-                                            }))
-                                            .overflow_hidden()
-                                            .text_ellipsis()
-                                            .whitespace_nowrap()
-                                            .child(SharedString::from(track.title.clone())),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(12.0))
-                                            .text_color(gpui_color(colors.muted_foreground))
-                                            .overflow_hidden()
-                                            .text_ellipsis()
-                                            .whitespace_nowrap()
-                                            .child(SharedString::from(track.artist.clone())),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .flex_grow(1.0)
-                                    .flex_basis(px(140.0))
-                                    .min_w(px(0.0))
-                                    .overflow_hidden()
-                                    .text_size(px(12.0))
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .text_ellipsis()
-                                    .whitespace_nowrap()
-                                    .child(SharedString::from(track.album.clone())),
-                            )
-                            .child(
-                                div()
-                                    .w(px(56.0))
-                                    .flex_shrink_0()
-                                    .px(px(6.0))
-                                    .py(px(2.0))
-                                    .rounded(px(5.0))
-                                    .bg(gpui_color(colors.card))
-                                    .text_size(px(10.0))
-                                    .text_center()
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .child("Local"),
-                            )
-                            .child(
-                                div()
-                                    .w(px(44.0))
-                                    .flex_shrink_0()
-                                    .text_size(px(12.0))
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .child(SharedString::from(library::format_duration(
-                                        track.duration_ms,
-                                    ))),
-                            )
-                            .child(
-                                div()
-                                    .id(SharedString::from(format!("pl-rem-{pos}")))
-                                    .w(px(28.0))
-                                    .flex_shrink_0()
-                                    .text_center()
-                                    .py(px(4.0))
-                                    .rounded(px(6.0))
-                                    .text_size(px(12.0))
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .cursor_pointer()
-                                    .child("×")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        this.remove_track_from_playlist(&pl_id_rem, &path);
-                                        cx.notify();
-                                    })),
-                            ),
-                    );
-                }
-                for (rpos, rtrack) in pl.remote_tracks.iter().enumerate() {
-                    let all_remote = pl.remote_tracks.clone();
-                    let is_active = app.stream_now_playing.as_ref().is_some_and(|s| {
-                        s.title.eq_ignore_ascii_case(&rtrack.title)
-                            && s.artist.eq_ignore_ascii_case(&rtrack.artist)
-                    });
-                    let dur = if rtrack.duration_ms > 0 {
-                        library::format_duration(rtrack.duration_ms)
-                    } else {
-                        String::new()
-                    };
-                    let nt: String = rtrack
-                        .title
-                        .chars()
-                        .filter(|c| c.is_alphanumeric())
-                        .flat_map(|c| c.to_lowercase())
-                        .collect();
-                    let na: String = rtrack
-                        .artist
-                        .chars()
-                        .filter(|c| c.is_alphanumeric())
-                        .flat_map(|c| c.to_lowercase())
-                        .collect();
-                    let r_art = app
-                        .history_artwork
-                        .get(&format!("{nt}::{na}"))
-                        .or_else(|| app.history_artwork.get(&nt))
-                        .map(PathBuf::as_path)
-                        .filter(|p| p.is_file());
-                    let r_accent = album_accent(theme, &rtrack.title);
-                    rows = rows.child(
-                        div()
-                            .id(SharedString::from(format!("pl-remote-{rpos}")))
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap(px(12.0))
-                            .h(px(52.0))
-                            .px(px(12.0))
-                            .rounded(px(8.0))
-                            .bg(gpui_color(if is_active {
-                                active_bg
-                            } else {
-                                colors.background.with_alpha(0.0)
-                            }))
-                            .hover(move |s| {
-                                s.bg(gpui_color(if is_active { active_bg } else { hover_bg }))
-                            })
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.play_remote_queue(all_remote.clone(), rpos);
-                                cx.notify();
-                            }))
-                            .child(
-                                div()
-                                    .w(px(26.0))
-                                    .flex_shrink_0()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .child(if is_active {
-                                        icon(
-                                            if app.playing { ICON_PAUSE } else { ICON_PLAY },
-                                            12.0,
-                                            colors.primary,
-                                        )
-                                    } else {
-                                        div()
-                                            .text_size(px(12.0))
-                                            .text_color(gpui_color(colors.muted_foreground))
-                                            .child(SharedString::from(
-                                                (local_count + rpos + 1).to_string(),
-                                            ))
-                                            .into_any_element()
-                                    }),
-                            )
-                            .child(cover_art(theme, &rtrack.title, 36.0, r_accent, r_art))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .flex_grow(1.0)
-                                    .flex_basis(px(220.0))
-                                    .min_w(px(0.0))
-                                    .overflow_hidden()
-                                    .child(
-                                        div()
-                                            .text_size(px(14.0))
-                                            .font_weight(if is_active {
-                                                FontWeight::SEMIBOLD
-                                            } else {
-                                                FontWeight::MEDIUM
-                                            })
-                                            .text_color(gpui_color(if is_active {
-                                                colors.primary
-                                            } else {
-                                                colors.foreground
-                                            }))
-                                            .overflow_hidden()
-                                            .text_ellipsis()
-                                            .whitespace_nowrap()
-                                            .child(SharedString::from(rtrack.title.clone())),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(12.0))
-                                            .text_color(gpui_color(colors.muted_foreground))
-                                            .overflow_hidden()
-                                            .text_ellipsis()
-                                            .whitespace_nowrap()
-                                            .child(SharedString::from(rtrack.artist.clone())),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .flex_grow(1.0)
-                                    .flex_basis(px(140.0))
-                                    .min_w(px(0.0))
-                                    .overflow_hidden()
-                                    .text_size(px(12.0))
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .text_ellipsis()
-                                    .whitespace_nowrap()
-                                    .child(SharedString::from(rtrack.album.clone())),
-                            )
-                            .child(
-                                div()
-                                    .w(px(56.0))
-                                    .flex_shrink_0()
-                                    .px(px(6.0))
-                                    .py(px(2.0))
-                                    .rounded(px(5.0))
-                                    .bg(gpui_color(colors.card))
-                                    .border(px(1.0))
-                                    .border_color(gpui_color(colors.primary.with_alpha(0.45)))
-                                    .text_size(px(10.0))
-                                    .text_center()
-                                    .text_color(gpui_color(colors.primary))
-                                    .child("Stream"),
-                            )
-                            .child(
-                                div()
-                                    .w(px(44.0))
-                                    .flex_shrink_0()
-                                    .text_size(px(12.0))
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .child(SharedString::from(dur)),
-                            )
-                            .child(div().w(px(28.0)).flex_shrink_0()),
-                    );
-                }
-                detail = detail.child(rows);
-            }
-            return detail.into_any_element();
-        }
-    }
-
-    let mut content = div().flex().flex_col().gap(px(28.0));
-    content = content.child(
-        div()
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .items_center()
-            .justify_between()
-            .gap(px(16.0))
-            .child(section_title(
-                "Saved playlists",
-                Some("Save the current queue to keep it around"),
-                theme,
-            ))
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(px(8.0))
-                    .child(
-                        div()
-                            .id("new-playlist-input")
-                            .track_focus(&app.playlist_name_focus)
-                            .w(px(210.0))
-                            .h(px(40.0))
-                            .px(px(12.0))
-                            .flex()
-                            .items_center()
-                            .rounded(px(8.0))
-                            .bg(gpui_color(colors.input))
-                            .border(px(1.0))
-                            .border_color(gpui_color(colors.border))
-                            .text_size(px(13.0))
-                            .text_color(gpui_color(if app.playlist_name_input.is_empty() {
-                                colors.muted_foreground
-                            } else {
-                                colors.input_foreground
-                            }))
-                            .cursor_pointer()
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, window, cx| {
-                                    window.focus(&this.playlist_name_focus, cx);
-                                    cx.notify();
-                                }),
-                            )
-                            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                                if this.playlist_name_input.handle_key(event, cx) {
-                                    this.create_named_playlist();
-                                }
-                                cx.notify();
-                            }))
-                            .child(SharedString::from(
-                                app.playlist_name_input
-                                    .display_text("New playlist name…", false, false),
-                            )),
-                    )
-                    .child(action_button(
-                        "playlist-create-named",
-                        "Create",
-                        ActionKind::Secondary,
-                        theme,
-                        !app.playlist_name_input.is_empty(),
-                        cx,
-                        |this, _| this.create_named_playlist(),
-                    ))
-                    .child(action_button(
-                        "playlist-save-queue",
-                        format!("Save queue ({})", app.queue.len()),
-                        ActionKind::Primary,
-                        theme,
-                        !app.queue.is_empty(),
-                        cx,
-                        |this, _| this.save_queue_as_playlist(),
-                    )),
-            ),
-    );
-
-    if app.playlists.is_empty() {
-        content = content.child(
-            info_card(theme).child(
-                div()
-                    .text_size(px(13.0))
-                    .text_color(gpui_color(colors.muted_foreground))
-                    .child("No saved playlists yet. Play some tracks, then use “Save queue as playlist”."),
-            ),
-        );
-    } else {
-        let mut grid = div().flex().flex_row().flex_wrap().gap(px(16.0));
-        for playlist in &app.playlists {
-            let pl_open = playlist.id.clone();
-            let pl_play = playlist.id.clone();
-            let accent = album_accent(theme, &playlist.name);
-            let art = playlist
-                .artwork_path
-                .as_deref()
-                .filter(|p| p.is_file())
-                .or_else(|| {
-                    playlist
-                        .tracks
-                        .iter()
-                        .find_map(|p| app.library.iter().find(|t| &t.path == p))
-                        .and_then(|t| t.artwork_path.as_deref())
-                });
-            let total = playlist.tracks.len() + playlist.remote_tracks.len();
-            let has_local = !playlist.tracks.is_empty();
-            let first_remote = playlist.remote_tracks.first().cloned();
-            let card_hover = mix(colors.card, colors.foreground, 0.06);
-            grid = grid.child(
-                div()
-                    .id(SharedString::from(format!("playlist-card-{}", playlist.id)))
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.0))
-                    .w(px(176.0))
-                    .p(px(10.0))
-                    .rounded(px(12.0))
-                    .bg(gpui_color(colors.card))
-                    .hover(move |s| s.bg(gpui_color(card_hover)))
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.selected_playlist = Some(pl_open.clone());
-                        cx.notify();
-                    }))
-                    .child(
-                        div()
-                            .relative()
-                            .child(cover_art(theme, &playlist.name, 156.0, accent, art))
-                            .child(
-                                div()
-                                    .id(SharedString::from(format!("play-playlist-{}", playlist.id)))
-                                    .absolute()
-                                    .right(px(8.0))
-                                    .bottom(px(8.0))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .size(px(38.0))
-                                    .rounded(px(19.0))
-                                    .bg(gpui_color(colors.primary))
-                                    .cursor_pointer()
-                                    .child(icon(ICON_PLAY, 14.0, colors.primary_foreground))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        if has_local {
-                                            this.play_playlist(&pl_play);
-                                        } else if let Some(ref rt) = first_remote {
-                                            this.stream_remote_track(
-                                                rt.title.clone(),
-                                                rt.artist.clone(),
-                                            );
-                                        }
-                                        cx.notify();
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(14.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(gpui_color(colors.foreground))
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .whitespace_nowrap()
-                            .child(SharedString::from(playlist.name.clone())),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.0))
-                            .text_color(gpui_color(colors.muted_foreground))
-                            .child(SharedString::from(format!(
-                                "{total} track{}",
-                                if total == 1 { "" } else { "s" }
-                            ))),
-                    ),
-            );
-        }
-        content = content.child(grid);
-    }
-
-    let mut queue_section =
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(12.0))
-            .child(section_title("Current queue", None, theme));
-    if app.queue.is_empty() {
-        queue_section = queue_section.child(
-            info_card(theme).child(
-                div()
-                    .text_size(px(13.0))
-                    .text_color(gpui_color(colors.muted_foreground))
-                    .child("Queue is empty — play a track from Home, Search or Library."),
-            ),
-        );
-    } else {
-        queue_section = queue_section.child(render_track_rows(app, theme, &app.queue, "queue", cx));
-    }
-    content.child(queue_section).into_any_element()
-}
-
-fn render_plugins(
-    app: &mut SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let mut content = div()
-        .id("plugins-view")
-        .track_focus(&app.plugin_focus)
-        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-            this.handle_plugin_input_key(event, cx);
-            cx.notify();
-        }))
-        .flex()
-        .flex_col()
-        .gap(px(20.0));
-    let mut tabs = div().flex().flex_row().flex_wrap().gap(px(8.0));
-    for (index, plugin) in app.plugins.iter().enumerate() {
-        let info = plugin.info();
-        let selected = index == app.selected_plugin;
-        let name = info.display_name.to_string();
-        let tab = div()
-            .id(SharedString::from(format!("plugin-tab-{index}")))
-            .px_3()
-            .py_2()
-            .rounded(px(theme.radii.md))
-            .bg(gpui_color(if selected {
-                colors.primary
-            } else {
-                colors.card
-            }))
-            .text_color(gpui_color(if selected {
-                colors.primary_foreground
-            } else {
-                colors.muted_foreground
-            }))
-            .text_size(px(13.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .cursor_pointer()
-            .child(SharedString::from(name))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.selected_plugin = index;
-                this.active_plugin_input = None;
-                cx.notify();
-            }));
-        tabs = tabs.child(tab);
-    }
-    content = content.child(tabs);
-
-    if let Some(plugin) = app.plugins.get(app.selected_plugin) {
-        let info = plugin.info();
-        let plugin_id = info.id.to_string();
-        let mut document: UiDocument = plugin.document().clone();
-        if let Some(overrides) = app.plugin_inputs.get(&plugin_id) {
-            for (k, v) in overrides {
-                if let Some(updated) = document.with_input_value(k, v.clone()) {
-                    document = updated;
-                }
-            }
-        }
-        if plugin_id == "archive.org" {
-            if let Some(items) = &app.archive_results_override {
-                let _ = set_archive_results(&mut document, items.clone());
-            }
-        }
-        if let Some((msg, tone)) = app.plugin_status_override.get(&plugin_id) {
-            for node in &mut document.body {
-                if let UiNode::Status { text, tone: t, .. } = node {
-                    *text = msg.clone();
-                    *t = *tone;
-                    break;
-                }
-            }
-        }
-        content = content.child(
-            info_card(theme)
-                .child(
-                    div()
-                        .text_size(px(18.0))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(gpui_color(colors.card_foreground))
-                        .child(SharedString::from(info.display_name)),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child(SharedString::from(info.description)),
-                ),
-        );
-        let active_input_id = app
-            .active_plugin_input
-            .as_ref()
-            .filter(|(pid, _)| pid == &plugin_id)
-            .map(|(_, iid)| iid.as_str());
-        for node in &document.body {
-            content = content.child(render_node(
-                node,
-                &plugin_id,
-                active_input_id,
-                theme,
-                cx,
-            ));
-        }
-    }
-    if !app.effect_log.is_empty() {
-        content = content.child(
-            div()
-                .text_size(px(11.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .child(SharedString::from(app.effect_log.join(" · "))),
-        );
-    }
-    content.into_any_element()
-}
-
-fn settings_card(title: &str, theme: &Theme) -> gpui::Div {
-    info_card(theme).child(
-        div()
-            .text_size(px(16.0))
-            .font_weight(FontWeight::BOLD)
-            .text_color(gpui_color(theme.colors.card_foreground))
-            .child(SharedString::from(title.to_string())),
-    )
-}
-
-fn settings_line(label: &str, value: &str, theme: &Theme) -> gpui::AnyElement {
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .justify_between()
-        .gap_4()
-        .child(
-            div()
-                .text_size(px(13.0))
-                .text_color(gpui_color(theme.colors.muted_foreground))
-                .child(SharedString::from(label.to_string())),
-        )
-        .child(
-            div()
-                .text_size(px(13.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(gpui_color(theme.colors.card_foreground))
-                .child(SharedString::from(value.to_string())),
-        )
-        .into_any_element()
-}
-
-fn render_settings(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let mut content = div().flex().flex_col().gap(px(16.0));
-
-    let mode_label = match app.theme_mode {
-        ThemeMode::Dark => "Dark",
-        ThemeMode::Light => "Light",
-    };
-    let swatches = [
-        (theme.colors.background, "Background"),
-        (theme.colors.card, "Card"),
-        (theme.colors.primary, "Primary"),
-        (theme.colors.accent_cyan, "Cyan"),
-        (theme.colors.accent_purple, "Purple"),
-        (theme.colors.accent_green, "Green"),
-    ];
-    let mut swatch_row = div().flex().flex_row().gap_2();
-    for (color, _) in swatches {
-        swatch_row = swatch_row.child(
-            div()
-                .size(px(22.0))
-                .rounded(px(6.0))
-                .bg(gpui_color(color))
-                .border(px(1.0))
-                .border_color(gpui_color(colors.border)),
-        );
-    }
-    let mut theme_row = div().flex().flex_row().flex_wrap().gap_2();
-    for (idx, tf) in app.available_themes.iter().enumerate() {
-        let is_active = idx == app.selected_theme;
-        theme_row = theme_row.child(action_button(
-            format!("settings-theme-{idx}"),
-            &tf.name,
-            if is_active {
-                ActionKind::Primary
-            } else {
-                ActionKind::Secondary
-            },
-            theme,
-            true,
-            cx,
-            move |this, _| this.select_theme(idx),
-        ));
-    }
-    content = content.child(
-        settings_card("Appearance", theme)
-            .child(settings_line(
-                "Theme",
-                &format!("{} · {}", theme.name, mode_label),
-                theme,
-            ))
-            .child(swatch_row)
-            .child(theme_row)
-            .child(action_button(
-                "settings-toggle-theme",
-                if app.theme_mode == ThemeMode::Dark {
-                    "Switch to light mode"
-                } else {
-                    "Switch to dark mode"
-                },
-                ActionKind::Secondary,
-                theme,
-                true,
-                cx,
-                |this, _| this.toggle_theme(),
-            )),
-    );
-
-    let output_status = match app.engine.error() {
-        Some(error) => error.to_string(),
-        None => "Native audio output ready (rodio)".to_string(),
-    };
-    content = content.child(
-        settings_card("Audio", theme)
-            .child(settings_line("Output", &output_status, theme))
-            .child(settings_line(
-                "Volume",
-                &format!("{}%", (app.volume * 100.0).round() as i32),
-                theme,
-            ))
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .gap_2()
-                    .child(action_button(
-                        "settings-volume-down",
-                        "Volume −",
-                        ActionKind::Secondary,
-                        theme,
-                        true,
-                        cx,
-                        |this, _| {
-                            let volume = this.volume - 0.05;
-                            this.set_volume(volume);
-                        },
-                    ))
-                    .child(action_button(
-                        "settings-volume-up",
-                        "Volume +",
-                        ActionKind::Secondary,
-                        theme,
-                        true,
-                        cx,
-                        |this, _| {
-                            let volume = this.volume + 0.05;
-                            this.set_volume(volume);
-                        },
-                    )),
-            ),
-    );
-
-    let folders = if app.music_dirs.is_empty() {
-        "No music folder found".to_string()
-    } else {
-        app.music_dirs
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    content = content.child(
-        settings_card("Library", theme)
-            .child(settings_line(
-                "Tracks",
-                &app.library.len().to_string(),
-                theme,
-            ))
-            .child(settings_line(
-                "Albums",
-                &library::album_groups(&app.library).len().to_string(),
-                theme,
-            ))
-            .child(settings_line(
-                "Artists",
-                &library::unique_artists(&app.library).to_string(),
-                theme,
-            ))
-            .child(settings_line("Music folder", &folders, theme))
-            .child(action_button(
-                "settings-rescan",
-                "Rescan library",
-                ActionKind::Primary,
-                theme,
-                true,
-                cx,
-                |this, _| this.rescan(),
-            )),
-    );
-
-    content = content.child(
-        settings_card("Integrations", theme)
-            .child(settings_line(
-                "Discord Rich Presence",
-                if app.discord.enabled { "Enabled" } else { "Disabled" },
-                theme,
-            ))
-            .child(
-                div()
-                    .text_size(px(12.0))
-                    .text_color(gpui_color(colors.muted_foreground))
-                    .child("Shows the current track in Discord/Vesktop when a compatible client is running."),
-            )
-            .child(action_button(
-                "settings-toggle-discord",
-                if app.discord.enabled {
-                    "Disable Discord RPC"
-                } else {
-                    "Enable Discord RPC"
-                },
-                if app.discord.enabled {
-                    ActionKind::Secondary
-                } else {
-                    ActionKind::Primary
-                },
-                theme,
-                true,
-                cx,
-                |this, _| this.toggle_discord_rpc(),
-            )),
-    );
-
-    content = content.child(
-        settings_card("Data", theme)
-            .child(settings_line(
-                "Favorites",
-                &app.favorites.len().to_string(),
-                theme,
-            ))
-            .child(settings_line(
-                "Playlists",
-                &app.playlists.len().to_string(),
-                theme,
-            ))
-            .child(settings_line(
-                "Data directory",
-                &app.data_dir.display().to_string(),
-                theme,
-            ))
-            .child(action_button(
-                "settings-import-desktop",
-                "Import playlists & favorites from Sonarium Desktop",
-                ActionKind::Secondary,
-                theme,
-                library::desktop_data_dir().is_some(),
-                cx,
-                |this, _| this.import_from_desktop_now(),
-            ))
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(px(8.0))
-                    .pt(px(6.0))
-                    .child(
-                        div()
-                            .id("backup-passphrase-input")
-                            .track_focus(&app.backup_pass_focus)
-                            .w(px(220.0))
-                            .h(px(40.0))
-                            .px(px(12.0))
-                            .flex()
-                            .items_center()
-                            .rounded(px(8.0))
-                            .bg(gpui_color(colors.input))
-                            .border(px(1.0))
-                            .border_color(gpui_color(colors.border))
-                            .text_size(px(13.0))
-                            .text_color(gpui_color(if app.backup_pass_input.is_empty() {
-                                colors.muted_foreground
-                            } else {
-                                colors.input_foreground
-                            }))
-                            .cursor_pointer()
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, window, cx| {
-                                    window.focus(&this.backup_pass_focus, cx);
-                                    cx.notify();
-                                }),
-                            )
-                            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                                if this.backup_pass_input.handle_key(event, cx) {
-                                    this.export_encrypted_backup();
-                                }
-                                cx.notify();
-                            }))
-                            .child(SharedString::from(
-                                app.backup_pass_input
-                                    .display_text("Backup passphrase…", false, true),
-                            )),
-                    )
-                    .child(action_button(
-                        "settings-export-backup",
-                        "Export Encrypted Backup (.snrb)",
-                        ActionKind::Primary,
-                        theme,
-                        app.backup_pass_input.as_str().trim().len() >= 4,
-                        cx,
-                        |this, _| this.export_encrypted_backup(),
-                    )),
-            ),
-    );
-
-    content = content.child(
-        settings_card("Sonarium Jam (LAN Phone Remote)", theme)
-            .child(settings_line(
-                "Status",
-                if app.jam.is_enabled() {
-                    "Listening (HTTP + SSE)"
-                } else {
-                    "Stopped"
-                },
-                theme,
-            ))
-            .child(settings_line("Endpoint", &app.jam.bind_addr, theme))
-            .child(settings_line("Pairing code", &app.jam.pairing_code, theme))
-            .child(action_button(
-                "settings-toggle-jam",
-                if app.jam.is_enabled() {
-                    "Stop Sonarium Jam"
-                } else {
-                    "Start Sonarium Jam"
-                },
-                if app.jam.is_enabled() {
-                    ActionKind::Secondary
-                } else {
-                    ActionKind::Primary
-                },
-                theme,
-                true,
-                cx,
-                |this, _| this.toggle_jam(),
-            )),
-    );
-
-    let preamp_ratio = ((app.dsp_config.preamp_db + 12.0) / 24.0).clamp(0.0, 1.0);
-    let preamp_slider = slider::continuous_slider(
-        "eq-preamp-slider",
-        preamp_ratio,
-        colors.border,
-        colors.primary,
-        colors.foreground,
-        true,
-        app.dsp_preamp_bounds.clone(),
-        cx,
-        |this, t, _| {
-            let db = t * 24.0 - 12.0;
-            this.set_dsp_preamp_db(db);
-        },
-    );
-
-    let mut eq_sliders = div().flex().flex_col().gap(px(10.0)).w_full();
-    eq_sliders = eq_sliders.child(
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(14.0))
-            .child(
-                div()
-                    .w(px(64.0))
-                    .flex_shrink_0()
-                    .text_size(px(12.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(gpui_color(colors.foreground))
-                    .child("Preamp"),
-            )
-            .child(div().flex_grow(1.0).max_w(px(360.0)).child(preamp_slider))
-            .child(
-                div()
-                    .w(px(58.0))
-                    .text_right()
-                    .text_size(px(12.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(gpui_color(if app.dsp_config.preamp_db.abs() > 0.1 {
-                        colors.primary
-                    } else {
-                        colors.muted_foreground
-                    }))
-                    .child(SharedString::from(format!(
-                        "{:+.1} dB",
-                        app.dsp_config.preamp_db
-                    ))),
-            ),
-    );
-
-    for (band_idx, label) in dsp::BAND_LABELS.iter().enumerate() {
-        let db = app.dsp_config.bands_db[band_idx];
-        let ratio = ((db + 12.0) / 24.0).clamp(0.0, 1.0);
-        let band_slider = slider::continuous_slider(
-            SharedString::from(format!("eq-band-slider-{band_idx}")),
-            ratio,
-            colors.border,
-            colors.primary,
-            colors.foreground,
-            true,
-            app.dsp_band_bounds[band_idx].clone(),
-            cx,
-            move |this, t, _| {
-                let next_db = t * 24.0 - 12.0;
-                this.set_dsp_band_db(band_idx, next_db);
-            },
-        );
-        eq_sliders = eq_sliders.child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(14.0))
-                .child(
-                    div()
-                        .w(px(64.0))
-                        .flex_shrink_0()
-                        .text_size(px(12.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child(*label),
-                )
-                .child(div().flex_grow(1.0).max_w(px(360.0)).child(band_slider))
-                .child(
-                    div()
-                        .w(px(58.0))
-                        .text_right()
-                        .text_size(px(12.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(gpui_color(if db.abs() > 0.1 {
-                            colors.primary
-                        } else {
-                            colors.muted_foreground
-                        }))
-                        .child(SharedString::from(format!("{db:+.1} dB"))),
-                ),
-        );
-    }
-
-    content = content.child(
-        settings_card("Equalizer & DSP (5-Band + Limiter)", theme)
-            .child(settings_line(
-                "Status",
-                if app.dsp_config.enabled {
-                    "Active (real-time)"
-                } else {
-                    "Bypassed"
-                },
-                theme,
-            ))
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .flex_wrap()
-                    .gap(px(8.0))
-                    .child(action_button(
-                        "dsp-toggle",
-                        if app.dsp_config.enabled {
-                            "Disable EQ"
-                        } else {
-                            "Enable EQ"
-                        },
-                        if app.dsp_config.enabled {
-                            ActionKind::Primary
-                        } else {
-                            ActionKind::Secondary
-                        },
-                        theme,
-                        true,
-                        cx,
-                        |this, _| this.toggle_dsp_enabled(),
-                    ))
-                    .child(action_button(
-                        "dsp-preset-flat",
-                        "Flat",
-                        ActionKind::Quiet,
-                        theme,
-                        true,
-                        cx,
-                        |this, _| this.apply_dsp_preset("Flat", 0.0, [0.0; 5], false),
-                    ))
-                    .child(action_button(
-                        "dsp-preset-bass",
-                        "Bass Boost",
-                        ActionKind::Quiet,
-                        theme,
-                        true,
-                        cx,
-                        |this, _| this.apply_dsp_preset("Bass Boost", -1.0, [5.0, 3.0, 0.0, 0.0, 1.0], true),
-                    ))
-                    .child(action_button(
-                        "dsp-preset-vocal",
-                        "Vocal",
-                        ActionKind::Quiet,
-                        theme,
-                        true,
-                        cx,
-                        |this, _| this.apply_dsp_preset("Vocal", 0.0, [-2.0, 0.0, 3.0, 4.0, 1.0], true),
-                    ))
-                    .child(action_button(
-                        "dsp-preset-elec",
-                        "Electronic",
-                        ActionKind::Quiet,
-                        theme,
-                        true,
-                        cx,
-                        |this, _| this.apply_dsp_preset("Electronic", -1.0, [4.5, 2.0, -1.0, 2.5, 4.0], true),
-                    ))
-                    .child(action_button(
-                        "dsp-preset-rock",
-                        "Rock",
-                        ActionKind::Quiet,
-                        theme,
-                        true,
-                        cx,
-                        |this, _| this.apply_dsp_preset("Rock", -1.0, [3.5, 1.5, -1.5, 2.0, 3.5], true),
-                    )),
-            )
-            .child(eq_sliders),
-    );
-
-    content = content.child(
-        settings_card("Privacy & Strict Offline Gate", theme)
-            .child(settings_line(
-                "Strict Offline Mode",
-                if app.strict_offline {
-                    "Enabled (all network requests blocked)"
-                } else {
-                    "Disabled"
-                },
-                theme,
-            ))
-            .child(
-                div()
-                    .text_size(px(12.0))
-                    .text_color(gpui_color(colors.muted_foreground))
-                    .child("Zero telemetry, zero analytics, zero accounts. Adblock host list & SSRF protections active at the Rust boundary."),
-            )
-            .child(action_button(
-                "settings-toggle-offline",
-                if app.strict_offline {
-                    "Disable Strict Offline"
-                } else {
-                    "Enable Strict Offline"
-                },
-                if app.strict_offline {
-                    ActionKind::Primary
-                } else {
-                    ActionKind::Secondary
-                },
-                theme,
-                true,
-                cx,
-                |this, _| this.toggle_strict_offline(),
-            )),
-    );
-
-    content = content.child(
-        settings_card("About", theme)
-            .child(settings_line("Sonarium GPUI", "0.1.0", theme))
-            .child(settings_line("UI", "Native GPUI · no webview", theme))
-            .child(settings_line("Audio", "rodio + 5-band DSP + symphonia", theme))
-            .child(settings_line(
-                "Community QuickJS plugins",
-                &format!("{} loaded from <data_dir>/plugins", app.quickjs_plugins_count),
-                theme,
-            ))
-            .child(settings_line(
-                "Theme source",
-                "assets/sonarium-void.json via sonarium-themes",
-                theme,
-            )),
-    );
-
-    content.into_any_element()
-}
-
-fn render_player_bar(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let current = app.current_track.and_then(|index| app.library.get(index));
-    let stream = app.stream_now_playing.as_ref();
-    let title = current
-        .map(|track| track.title.clone())
-        .or_else(|| stream.map(|s| s.title.clone()))
-        .unwrap_or_else(|| "Nothing playing".to_string());
-    let artist = current
-        .map(|track| track.artist.clone())
-        .or_else(|| stream.map(|s| s.artist.clone()))
-        .unwrap_or_else(|| "Choose a track from your library".to_string());
-    let cover_title = current
-        .map(|track| track.album.clone())
-        .or_else(|| stream.map(|s| s.album.clone()))
-        .unwrap_or_else(|| "Sonarium".to_string());
-    let accent = current
-        .map(|track| album_accent(theme, &track.album))
-        .unwrap_or(colors.primary);
-    let total_ms = current
-        .map(|track| track.duration_ms)
-        .or_else(|| stream.map(|s| s.duration_ms))
-        .unwrap_or(0);
-    let pos_ms = app.engine.position().as_millis().min(u64::MAX as u128) as u64;
-    let denominator = total_ms.max(pos_ms).max(1);
-    let ratio = (pos_ms as f32 / denominator as f32).clamp(0.0, 1.0);
-    let favorite = current
-        .map(|track| app.favorites.contains(&track.path))
-        .unwrap_or(false);
-    let current_index = app.current_track;
-    let heart_color = if favorite {
-        mix(colors.primary, colors.foreground, 0.5)
-    } else {
-        colors.muted_foreground
-    };
-
-    let hover_bg = mix(colors.card, colors.foreground, 0.08);
-
-    let left = div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(12.0))
-        .flex_grow(1.0)
-        .flex_basis(px(220.0))
-        .min_w(px(0.0))
-        .child(
-            div()
-                .id("player-now-playing")
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(12.0))
-                .flex_grow(1.0)
-                .min_w(px(0.0))
-                .cursor_pointer()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.selected_album = None;
-                    this.set_view(View::Lyrics);
-                    this.request_lyrics_for_current(false);
-                    cx.notify();
-                }))
-                .child(cover_art(
-                    theme,
-                    &cover_title,
-                    52.0,
-                    accent,
-                    current.and_then(|t| t.artwork_path.as_deref()),
-                ))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(2.0))
-                        .min_w(px(0.0))
-                        .flex_grow(1.0)
-                        .overflow_hidden()
-                        .child(
-                            div()
-                                .text_size(px(14.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(gpui_color(colors.bottombar_foreground))
-                                .overflow_hidden()
-                                .text_ellipsis()
-                                .whitespace_nowrap()
-                                .child(SharedString::from(title)),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(12.0))
-                                .text_color(gpui_color(colors.muted_foreground))
-                                .overflow_hidden()
-                                .text_ellipsis()
-                                .whitespace_nowrap()
-                                .child(SharedString::from(artist)),
-                        ),
-                ),
-        )
-        .when_some(
-            stream.and_then(|s| s.path.as_ref()).map(|_| ()),
-            |element, _| {
-                element.child(
-                    div()
-                        .id("player-save-stream")
-                        .px(px(8.0))
-                        .py(px(4.0))
-                        .rounded(px(6.0))
-                        .bg(gpui_color(colors.popover))
-                        .border(px(1.0))
-                        .border_color(gpui_color(colors.border))
-                        .hover(move |s| s.bg(gpui_color(hover_bg)))
-                        .text_size(px(11.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(gpui_color(colors.foreground))
-                        .cursor_pointer()
-                        .child("Save")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.save_current_stream_to_library();
-                            cx.notify();
-                        })),
-                )
-            },
-        )
-        .when_some(current_index, |element, index| {
-            element.child(
-                div()
-                    .id("player-favorite")
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(34.0))
-                    .rounded(px(17.0))
-                    .hover(move |s| s.bg(gpui_color(hover_bg)))
-                    .cursor_pointer()
-                    .child(icon(
-                        if favorite {
-                            ICON_HEART_FILLED
-                        } else {
-                            ICON_HEART
-                        },
-                        17.0,
-                        heart_color,
-                    ))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.toggle_favorite(index);
-                        cx.notify();
-                    })),
-            )
-        });
-
-    let shuffle_color = if app.shuffle_enabled {
-        colors.primary
-    } else {
-        colors.muted_foreground
-    };
-    let loop_color = match app.loop_mode {
-        LoopMode::Off => colors.muted_foreground,
-        LoopMode::All | LoopMode::One => colors.primary,
-    };
-    let loop_child = if app.loop_mode == LoopMode::One {
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(2.0))
-            .child(icon(ICON_REPEAT, 16.0, loop_color))
-            .child(
-                div()
-                    .text_size(px(10.0))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(gpui_color(loop_color))
-                    .child("1"),
-            )
-            .into_any_element()
-    } else {
-        icon(ICON_REPEAT, 17.0, loop_color)
-    };
-
-    let can_seek = total_ms > 0 && app.engine.has_player();
-    let seek_slider = slider::continuous_slider(
-        "player-seek-slider",
-        ratio,
-        colors.border,
-        colors.primary,
-        colors.foreground,
-        can_seek,
-        app.seek_bounds.clone(),
-        cx,
-        move |this, t, _| {
-            if total_ms > 0 {
-                let target_ms = (total_ms as f64 * t as f64) as u64;
-                this.seek_to(target_ms);
-            }
-        },
-    );
-
-    let center = div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap(px(4.0))
-        .flex_grow(2.0)
-        .flex_basis(px(340.0))
-        .min_w(px(0.0))
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(10.0))
-                .child(
-                    div()
-                        .id("player-shuffle")
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(32.0))
-                        .rounded(px(16.0))
-                        .hover(move |s| s.bg(gpui_color(hover_bg)))
-                        .cursor_pointer()
-                        .child(icon(ICON_SHUFFLE, 16.0, shuffle_color))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.toggle_shuffle();
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    div()
-                        .id("player-prev")
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(34.0))
-                        .rounded(px(17.0))
-                        .hover(move |s| s.bg(gpui_color(hover_bg)))
-                        .cursor_pointer()
-                        .child(icon(ICON_PREV, 16.0, colors.foreground))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.previous_track();
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    div()
-                        .id("player-toggle")
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(38.0))
-                        .rounded(px(19.0))
-                        .bg(gpui_color(colors.primary))
-                        .cursor_pointer()
-                        .child(icon(
-                            if app.playing { ICON_PAUSE } else { ICON_PLAY },
-                            16.0,
-                            colors.primary_foreground,
-                        ))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.toggle_playback();
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    div()
-                        .id("player-next")
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(34.0))
-                        .rounded(px(17.0))
-                        .hover(move |s| s.bg(gpui_color(hover_bg)))
-                        .cursor_pointer()
-                        .child(icon(ICON_NEXT, 16.0, colors.foreground))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.next_track();
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    div()
-                        .id("player-loop")
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .w(px(34.0))
-                        .h(px(32.0))
-                        .rounded(px(16.0))
-                        .hover(move |s| s.bg(gpui_color(hover_bg)))
-                        .cursor_pointer()
-                        .child(loop_child)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.cycle_loop_mode();
-                            cx.notify();
-                        })),
-                ),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(10.0))
-                .w_full()
-                .max_w(px(500.0))
-                .child(
-                    div()
-                        .w(px(38.0))
-                        .text_right()
-                        .text_size(px(11.0))
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child(SharedString::from(library::format_duration(pos_ms))),
-                )
-                .child(div().flex_grow(1.0).child(seek_slider))
-                .child(
-                    div()
-                        .w(px(38.0))
-                        .text_size(px(11.0))
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child(SharedString::from(library::format_duration(total_ms))),
-                ),
-        );
-
-    let lyrics_active = app.view == View::Lyrics;
-    let queue_active = app.queue_open;
-    let volume_slider = slider::continuous_slider(
-        "player-volume-slider",
-        app.volume.clamp(0.0, 1.0),
-        colors.border,
-        colors.primary,
-        colors.foreground,
-        true,
-        app.volume_bounds.clone(),
-        cx,
-        |this, level, _| {
-            this.muted_volume = None;
-            this.set_volume(level);
-        },
-    );
-
-    let right = div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .justify_end()
-        .gap(px(6.0))
-        .flex_grow(1.0)
-        .flex_basis(px(230.0))
-        .min_w(px(0.0))
-        .child(
-            div()
-                .id("player-lyrics-toggle")
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(32.0))
-                .rounded(px(16.0))
-                .hover(move |s| s.bg(gpui_color(hover_bg)))
-                .cursor_pointer()
-                .child(icon(
-                    ICON_LYRICS,
-                    16.0,
-                    if lyrics_active {
-                        colors.primary
-                    } else {
-                        colors.muted_foreground
-                    },
-                ))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.selected_album = None;
-                    if this.view == View::Lyrics {
-                        this.set_view(View::Home);
-                    } else {
-                        this.set_view(View::Lyrics);
-                        this.request_lyrics_for_current(false);
-                    }
-                    cx.notify();
-                })),
-        )
-        .child(
-            div()
-                .id("player-queue-toggle")
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(32.0))
-                .rounded(px(16.0))
-                .hover(move |s| s.bg(gpui_color(hover_bg)))
-                .cursor_pointer()
-                .child(icon(
-                    ICON_QUEUE,
-                    16.0,
-                    if queue_active {
-                        colors.primary
-                    } else {
-                        colors.muted_foreground
-                    },
-                ))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.toggle_queue_sidebar();
-                    cx.notify();
-                })),
-        )
-        .child(
-            div()
-                .id("player-volume-mute")
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(32.0))
-                .rounded(px(16.0))
-                .hover(move |s| s.bg(gpui_color(hover_bg)))
-                .cursor_pointer()
-                .child(icon(
-                    if app.volume <= 0.001 {
-                        ICON_VOLUME_MUTE
-                    } else {
-                        ICON_VOLUME
-                    },
-                    17.0,
-                    if app.volume <= 0.001 {
-                        colors.accent_red
-                    } else {
-                        colors.muted_foreground
-                    },
-                ))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.toggle_mute();
-                    cx.notify();
-                })),
-        )
-        .child(div().w(px(108.0)).child(volume_slider))
-        .child(
-            div()
-                .w(px(34.0))
-                .text_right()
-                .text_size(px(11.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .child(SharedString::from(format!(
-                    "{}%",
-                    (app.volume * 100.0).round() as i32
-                ))),
-        );
-
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(20.0))
-        .w_full()
-        .h(px(82.0))
-        .flex_shrink_0()
-        .px(px(20.0))
-        .bg(gpui_color(colors.card))
-        .border_t(px(1.0))
-        .border_color(gpui_color(colors.border))
-        .child(left)
-        .child(center)
-        .child(right)
-        .into_any_element()
-}
-
-fn render_node(
-    node: &UiNode,
-    plugin_id: &str,
-    active_input_id: Option<&str>,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    match node {
-        UiNode::Section {
-            title,
-            description,
-            children,
-            ..
-        } => {
-            let mut container = div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .p_4()
-                .rounded(px(theme.radii.lg))
-                .bg(gpui_color(colors.card))
-                .border(px(theme.border_width))
-                .border_color(gpui_color(colors.border));
-            if let Some(title) = title {
-                container = container.child(
-                    div()
-                        .text_lg()
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(gpui_color(colors.card_foreground))
-                        .child(SharedString::from(title.clone())),
-                );
-            }
-            if let Some(description) = description {
-                container = container.child(
-                    div()
-                        .text_sm()
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child(SharedString::from(description.clone())),
-                );
-            }
-            for child in children {
-                container = container.child(render_node(
-                    child,
-                    plugin_id,
-                    active_input_id,
-                    theme,
-                    cx,
-                ));
-            }
-            container.into_any_element()
-        }
-        UiNode::Row { children, .. } => {
-            let mut row = div().flex().flex_row().flex_wrap().gap_2().items_center();
-            for child in children {
-                row = row.child(render_node(
-                    child,
-                    plugin_id,
-                    active_input_id,
-                    theme,
-                    cx,
-                ));
-            }
-            row.into_any_element()
-        }
-        UiNode::Text { text, emphasis } => {
-            let (size, weight, color) = match emphasis {
-                TextEmphasis::Body => (px(14.0), FontWeight::NORMAL, colors.foreground),
-                TextEmphasis::Caption => (px(12.0), FontWeight::NORMAL, colors.muted_foreground),
-                TextEmphasis::Heading => (px(20.0), FontWeight::BOLD, colors.foreground),
-                TextEmphasis::Mono => (px(13.0), FontWeight::NORMAL, colors.muted_foreground),
-            };
-            div()
-                .text_size(size)
-                .font_weight(weight)
-                .text_color(gpui_color(color))
-                .child(SharedString::from(text.clone()))
-                .into_any_element()
-        }
-        UiNode::Status { text, tone, .. } => {
-            let color = tone_color(theme, *tone);
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap_2()
-                .child(div().size(px(8.0)).rounded(px(4.0)).bg(gpui_color(color)))
-                .child(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(gpui_color(color))
-                        .child(SharedString::from(text.clone())),
-                )
-                .into_any_element()
-        }
-        UiNode::Input {
-            id,
-            label,
-            description,
-            input,
-            value,
-            placeholder,
-            options,
-            disabled,
-            error,
-        } => {
-            let is_focused = active_input_id == Some(id.as_str());
-            let shown = match input {
-                InputKind::Toggle => {
-                    if value
-                        .as_ref()
-                        .and_then(|value| value.as_bool())
-                        .unwrap_or(false)
-                    {
-                        "On (click to toggle)".to_string()
-                    } else {
-                        "Off (click to toggle)".to_string()
-                    }
-                }
-                InputKind::Select => value
-                    .as_ref()
-                    .and_then(|value| value.as_str())
-                    .and_then(|current| {
-                        options
-                            .iter()
-                            .find(|option| option.value == current)
-                            .map(|option| format!("{} (click to cycle)", option.label))
-                    })
-                    .unwrap_or_default(),
-                InputKind::Password => {
-                    let len = value
-                        .as_ref()
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.chars().count())
-                        .unwrap_or(0);
-                    if len == 0 {
-                        String::new()
-                    } else {
-                        "•".repeat(len.min(24))
-                    }
-                }
-                _ => value
-                    .as_ref()
-                    .and_then(|value| value.as_str())
-                    .map(str::to_string)
-                    .unwrap_or_default(),
-            };
-            let is_empty = shown.is_empty();
-            let display = if is_empty {
-                if is_focused {
-                    "|".to_string()
-                } else {
-                    placeholder.clone().unwrap_or_default()
-                }
-            } else if is_focused {
-                format!("{shown}|")
-            } else {
-                shown
-            };
-            let text_color = if is_empty && !is_focused {
-                colors.muted_foreground
-            } else {
-                colors.input_foreground
-            };
-            let pid_owned = plugin_id.to_string();
-            let id_owned = id.clone();
-            let option_values: Vec<String> = options.iter().map(|o| o.value.clone()).collect();
-            let input_kind = *input;
-            let is_disabled = *disabled;
-
-            let mut field = div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .flex_grow(1.0)
-                .min_w(px(240.0));
-            field = field.child(
-                div()
-                    .text_size(px(13.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(gpui_color(colors.foreground))
-                    .child(SharedString::from(label.clone())),
-            );
-            field = field.child(
-                div()
-                    .id(SharedString::from(format!("plugin-input-{plugin_id}-{id}")))
-                    .px_3()
-                    .py_2()
-                    .rounded(px(theme.radii.md))
-                    .bg(gpui_color(colors.input))
-                    .border(px(if is_focused { 2.0 } else { theme.border_width }))
-                    .border_color(gpui_color(if error.is_some() {
-                        colors.accent_red
-                    } else if is_focused {
-                        colors.ring
-                    } else {
-                        colors.border
-                    }))
-                    .text_color(gpui_color(text_color))
-                    .when(!is_disabled, |el| {
-                        el.cursor_pointer().on_click(cx.listener(
-                            move |this, _, window, cx| match input_kind {
-                                InputKind::Toggle => {
-                                    this.toggle_plugin_bool_input(&pid_owned, &id_owned);
-                                    cx.notify();
-                                }
-                                InputKind::Select => {
-                                    this.cycle_plugin_select_input(
-                                        &pid_owned,
-                                        &id_owned,
-                                        &option_values,
-                                    );
-                                    cx.notify();
-                                }
-                                _ => {
-                                    this.active_plugin_input =
-                                        Some((pid_owned.clone(), id_owned.clone()));
-                                    window.focus(&this.plugin_focus, cx);
-                                    cx.notify();
-                                }
-                            },
-                        ))
-                    })
-                    .child(SharedString::from(display)),
-            );
-            if let Some(description) = description {
-                field = field.child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child(SharedString::from(description.clone())),
-                );
-            }
-            if let Some(error) = error {
-                field = field.child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(gpui_color(colors.accent_red))
-                        .child(SharedString::from(error.clone())),
-                );
-            }
-            field.into_any_element()
-        }
-        UiNode::Button {
-            id,
-            label,
-            action,
-            kind,
-            disabled,
-            busy,
-        } => {
-            let (background, foreground) = button_color(theme, *kind);
-            let action_name = action.clone();
-            let node_id = id.clone();
-            let is_disabled = *disabled || *busy;
-            let label_text = if *busy {
-                format!("{label}…")
-            } else {
-                label.clone()
-            };
-            div()
-                .id(SharedString::from(format!(
-                    "button-{}-{}",
-                    node_id.as_deref().unwrap_or(""),
-                    action
-                )))
-                .px_4()
-                .py_2()
-                .rounded(px(theme.radii.md))
-                .bg(gpui_color(if is_disabled {
-                    colors.muted
-                } else {
-                    background
-                }))
-                .text_color(gpui_color(if is_disabled {
-                    colors.muted_foreground
-                } else {
-                    foreground
-                }))
-                .text_size(px(13.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .when(!is_disabled, |element| element.cursor_pointer())
-                .child(SharedString::from(label_text))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if is_disabled {
-                        return;
-                    }
-                    this.dispatch(action_name.clone(), node_id.clone(), None);
-                    cx.notify();
-                }))
-                .into_any_element()
-        }
-        UiNode::List {
-            empty_text, items, ..
-        } => {
-            if items.is_empty() {
-                return div()
-                    .p_4()
-                    .rounded(px(theme.radii.md))
-                    .border(px(theme.border_width))
-                    .border_color(gpui_color(colors.border))
-                    .text_size(px(13.0))
-                    .text_color(gpui_color(colors.muted_foreground))
-                    .child(SharedString::from(
-                        empty_text
-                            .clone()
-                            .unwrap_or_else(|| "Nothing here yet".to_string()),
-                    ))
-                    .into_any_element();
-            }
-            let mut list = div().flex().flex_col().gap_1();
-            for item in items {
-                list = list.child(render_list_item(item, theme, cx));
-            }
-            list.into_any_element()
-        }
-        UiNode::Divider => div()
-            .h(px(1.0))
-            .w_full()
-            .bg(gpui_color(colors.border))
-            .into_any_element(),
-    }
-}
-
-fn render_list_item(
-    item: &UiListItem,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let mut row = div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap_3()
-        .px_3()
-        .py_2()
-        .rounded(px(theme.radii.md))
-        .bg(gpui_color(if item.selected {
-            colors.popover
-        } else {
-            colors.card
-        }))
-        .border(px(theme.border_width))
-        .border_color(gpui_color(if item.selected {
-            colors.primary
-        } else {
-            colors.border
-        }));
-    let mut text = div().flex().flex_col().gap_1().flex_grow(1.0);
-    text = text.child(
-        div()
-            .text_size(px(14.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(gpui_color(colors.card_foreground))
-            .child(SharedString::from(item.title.clone())),
-    );
-    if let Some(subtitle) = &item.subtitle {
-        text = text.child(
-            div()
-                .text_size(px(12.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .child(SharedString::from(subtitle.clone())),
-        );
-    }
-    row = row.child(text);
-    if let Some(badge) = &item.badge {
-        row = row.child(
-            div()
-                .px_2()
-                .py_1()
-                .rounded(px(theme.radii.sm))
-                .bg(gpui_color(colors.muted))
-                .text_size(px(11.0))
-                .text_color(gpui_color(tone_color(theme, item.tone)))
-                .child(SharedString::from(badge.clone())),
-        );
-    }
-    for action in &item.actions {
-        let (background, foreground) = button_color(theme, action.kind);
-        let action_name = action.action.clone();
-        let item_id = item.id.clone();
-        let node_id = action.id.clone();
-        let disabled = action.disabled || action.busy;
-        row = row.child(
-            div()
-                .id(SharedString::from(format!(
-                    "item-action-{}-{}-{}",
-                    item.id,
-                    action.action,
-                    action.id.as_deref().unwrap_or("")
-                )))
-                .px_3()
-                .py_1()
-                .rounded(px(theme.radii.sm))
-                .bg(gpui_color(background))
-                .text_color(gpui_color(foreground))
-                .text_size(px(12.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .when(!disabled, |element| element.cursor_pointer())
-                .child(SharedString::from(action.label.clone()))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if disabled {
-                        return;
-                    }
-                    this.dispatch(action_name.clone(), node_id.clone(), Some(item_id.clone()));
-                    cx.notify();
-                })),
-        );
-    }
-    row.into_any_element()
-}
-
-fn render_lyrics(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let current = app.current_track.and_then(|i| app.library.get(i));
-    let stream = app.stream_now_playing.as_ref();
-
-    let (title, artist) = if let Some(t) = current {
-        (t.title.clone(), t.artist.clone())
-    } else if let Some(s) = stream {
-        (s.title.clone(), s.artist.clone())
-    } else {
-        return info_card(theme)
-            .child(
-                div()
-                    .text_size(px(15.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(gpui_color(colors.foreground))
-                    .child("No track playing"),
-            )
-            .child(
-                div()
-                    .text_size(px(13.0))
-                    .text_color(gpui_color(colors.muted_foreground))
-                    .child("Play any local track or online stream to automatically load synced lyrics from local .lrc files, embedded tags, or LRCLIB."),
-            )
-            .into_any_element();
-    };
-
-    let key = lyrics::track_key(&artist, &title);
-    let offset_ms = app.lyrics_offsets.get(&key).copied().unwrap_or(0);
-    let pos_ms = app.engine.position().as_millis().min(u64::MAX as u128) as u64;
-    let is_loading = app.lyrics_loading_key.as_deref() == Some(key.as_str());
-
-    let mut content = div().flex().flex_col().gap(px(16.0));
-
-    let source_label = app
-        .lyrics_doc
-        .as_ref()
-        .map(|d| d.source.clone())
-        .unwrap_or_else(|| {
-            if is_loading {
-                "Fetching from LRCLIB…".to_string()
-            } else {
-                "No lyrics found".to_string()
-            }
-        });
-
-    let accent = current
-        .map(|t| album_accent(theme, &t.album))
-        .unwrap_or(colors.primary);
-    let art = current.and_then(|t| t.artwork_path.as_deref());
-    let cover_label = current
-        .map(|t| t.album.as_str())
-        .unwrap_or(title.as_str());
-    let grad_top = mix(accent, colors.card, 0.68);
-    let grad_bot = colors.card;
-
-    let toolbar = div()
-        .flex()
-        .flex_row()
-        .flex_wrap()
-        .items_center()
-        .justify_between()
-        .gap(px(16.0))
-        .p(px(18.0))
-        .rounded(px(14.0))
-        .bg(linear_gradient(
-            120.0,
-            linear_color_stop(gpui_color(grad_top), 0.0),
-            linear_color_stop(gpui_color(grad_bot), 1.0),
-        ))
-        .border(px(1.0))
-        .border_color(gpui_color(colors.border))
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(14.0))
-                .child(cover_art(theme, cover_label, 64.0, accent, art))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.0))
-                        .child(
-                            div()
-                                .text_size(px(20.0))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(gpui_color(colors.foreground))
-                                .child(SharedString::from(title)),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(13.0))
-                                .text_color(gpui_color(colors.muted_foreground))
-                                .child(SharedString::from(format!("{artist} · {source_label}"))),
-                        ),
-                ),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .gap(px(8.0))
-                .child(action_button(
-                    "lyrics-offset-minus",
-                    "−100ms",
-                    ActionKind::Secondary,
-                    theme,
-                    true,
-                    cx,
-                    |this, _| this.adjust_lyrics_offset(-100),
-                ))
-                .child(action_button(
-                    "lyrics-offset-reset",
-                    SharedString::from(format!("Offset {:+}ms", offset_ms)),
-                    ActionKind::Quiet,
-                    theme,
-                    offset_ms != 0,
-                    cx,
-                    |this, _| this.reset_lyrics_offset(),
-                ))
-                .child(action_button(
-                    "lyrics-offset-plus",
-                    "+100ms",
-                    ActionKind::Secondary,
-                    theme,
-                    true,
-                    cx,
-                    |this, _| this.adjust_lyrics_offset(100),
-                ))
-                .child(action_button(
-                    "lyrics-refresh",
-                    "Refresh",
-                    ActionKind::Primary,
-                    theme,
-                    !is_loading,
-                    cx,
-                    |this, _| this.request_lyrics_for_current(true),
-                )),
-        );
-
-    content = content.child(toolbar);
-
-    if is_loading {
-        content = content.child(
-            info_card(theme).child(
-                div()
-                    .text_size(px(14.0))
-                    .text_color(gpui_color(colors.muted_foreground))
-                    .child("Looking up lyrics (local .lrc → embedded tags → LRCLIB)…"),
-            ),
-        );
-        return content.into_any_element();
-    }
-
-    if let Some(err) = &app.lyrics_error {
-        content = content.child(
-            info_card(theme).child(
-                div()
-                    .text_size(px(13.0))
-                    .text_color(gpui_color(colors.accent_red))
-                    .child(SharedString::from(err.clone())),
-            ),
-        );
-    }
-
-    let Some(doc) = app.lyrics_doc.as_ref() else {
-        content = content.child(
-            info_card(theme).child(
-                div()
-                    .text_size(px(14.0))
-                    .text_color(gpui_color(colors.muted_foreground))
-                    .child("No lyrics found for this track. Drop a matching .lrc file next to the audio file or click Refresh to retry LRCLIB."),
-            ),
-        );
-        return content.into_any_element();
-    };
-
-    if doc.kind == lyrics::LyricsKind::Instrumental {
-        content = content.child(
-            info_card(theme).child(
-                div()
-                    .text_size(px(16.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(gpui_color(colors.foreground))
-                    .child("♪ Instrumental track"),
-            ),
-        );
-        return content.into_any_element();
-    }
-
-    let active_idx = if doc.kind == lyrics::LyricsKind::Synced {
-        lyrics::active_line_index(&doc.lines, pos_ms, offset_ms)
-    } else {
-        None
-    };
-
-    let mut lines_box = div()
-        .flex()
-        .flex_col()
-        .gap(px(6.0))
-        .p(px(18.0))
-        .rounded(px(14.0))
-        .bg(gpui_color(colors.card))
-        .border(px(1.0))
-        .border_color(gpui_color(colors.border));
-
-    for (idx, line) in doc.lines.iter().enumerate() {
-        let is_active = active_idx == Some(idx);
-        let is_past = active_idx.is_some_and(|a| idx < a);
-        let text = if line.text.is_empty() {
-            "♪".to_string()
-        } else {
-            line.text.clone()
-        };
-        let time_badge = line.time_ms.map(library::format_duration);
-        let target_ms = line.time_ms;
-
-        let mut row = div()
-            .id(SharedString::from(format!("lyric-line-{idx}")))
-            .flex()
-            .flex_row()
-            .items_baseline()
-            .gap(px(14.0))
-            .px(px(12.0))
-            .py(px(if is_active { 10.0 } else { 6.0 }))
-            .rounded(px(8.0))
-            .bg(gpui_color(if is_active {
-                mix(colors.card, colors.primary, 0.22)
-            } else {
-                colors.card
-            }))
-            .border_l(px(if is_active { 3.0 } else { 0.0 }))
-            .border_color(gpui_color(colors.primary));
-
-        if let Some(ts) = target_ms {
-            row = row.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| {
-                this.seek_to(ts);
-                cx.notify();
-            }));
-        }
-
-        if let Some(badge) = time_badge {
-            row = row.child(
-                div()
-                    .w(px(46.0))
-                    .flex_shrink_0()
-                    .text_size(px(11.0))
-                    .text_color(gpui_color(if is_active {
-                        colors.primary
-                    } else {
-                        colors.muted_foreground
-                    }))
-                    .child(SharedString::from(badge)),
-            );
-        }
-
-        row = row.child(
-            div()
-                .flex_grow(1.0)
-                .text_size(px(if is_active { 20.0 } else { 15.0 }))
-                .font_weight(if is_active {
-                    FontWeight::BOLD
-                } else {
-                    FontWeight::NORMAL
-                })
-                .text_color(gpui_color(if is_active {
-                    colors.foreground
-                } else if is_past {
-                    colors.muted_foreground.with_alpha(0.65)
-                } else {
-                    colors.muted_foreground
-                }))
-                .child(SharedString::from(text)),
-        );
-
-        lines_box = lines_box.child(row);
-    }
-
-    content = content.child(lines_box);
-    content.into_any_element()
-}
-
-fn render_queue_sidebar(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let mut panel = div()
-        .flex()
-        .flex_col()
-        .w(px(300.0))
-        .h_full()
-        .flex_shrink_0()
-        .p(px(16.0))
-        .gap(px(12.0))
-        .bg(gpui_color(colors.card))
-        .border_l(px(1.0))
-        .border_color(gpui_color(colors.border));
-
-    panel = panel.child(
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .gap(px(8.0))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.0))
-                    .child(
-                        div()
-                            .text_size(px(15.0))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(gpui_color(colors.foreground))
-                            .child("Queue"),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(11.0))
-                            .text_color(gpui_color(colors.muted_foreground))
-                            .child(SharedString::from(format!(
-                                "{} track{}{}",
-                                app.queue.len(),
-                                if app.queue.len() == 1 { "" } else { "s" },
-                                if app.shuffle_enabled { " · Shuffled" } else { "" }
-                            ))),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(6.0))
-                    .when(!app.queue.is_empty(), |el| {
-                        el.child(
-                            div()
-                                .id("queue-clear-btn")
-                                .px(px(8.0))
-                                .py(px(4.0))
-                                .rounded(px(6.0))
-                                .bg(gpui_color(colors.popover))
-                                .border(px(1.0))
-                                .border_color(gpui_color(colors.border))
-                                .text_size(px(11.0))
-                                .text_color(gpui_color(colors.muted_foreground))
-                                .cursor_pointer()
-                                .child("Clear")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.clear_queue();
-                                    cx.notify();
-                                })),
-                        )
-                    })
-                    .child(
-                        div()
-                            .id("queue-close-btn")
-                            .px(px(8.0))
-                            .py(px(4.0))
-                            .rounded(px(6.0))
-                            .bg(gpui_color(colors.popover))
-                            .text_size(px(12.0))
-                            .text_color(gpui_color(colors.muted_foreground))
-                            .cursor_pointer()
-                            .child("×")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.toggle_queue_sidebar();
-                                cx.notify();
-                            })),
-                    ),
-            ),
-    );
-
-    if let Some(stream) = app.stream_now_playing.as_ref() {
-        panel = panel.child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.0))
-                .p(px(10.0))
-                .rounded(px(10.0))
-                .bg(gpui_color(mix(colors.card, colors.primary, 0.22)))
-                .border(px(1.0))
-                .border_color(gpui_color(colors.primary))
-                .child(
-                    div()
-                        .text_size(px(10.0))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(gpui_color(colors.primary))
-                        .child("STREAMING NOW"),
-                )
-                .child(
-                    div()
-                        .text_size(px(13.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(gpui_color(colors.foreground))
-                        .child(SharedString::from(stream.title.clone())),
-                )
-                .child(
-                    div()
-                        .text_size(px(11.0))
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child(SharedString::from(stream.artist.clone())),
-                ),
-        );
-    }
-
-    let mut list = div()
-        .id("queue-sidebar-scroll")
-        .flex()
-        .flex_col()
-        .flex_grow(1.0)
-        .min_h(px(0.0))
-        .gap(px(4.0))
-        .overflow_y_scroll();
-
-    if app.queue.is_empty() {
-        list = list.child(
-            div()
-                .p(px(12.0))
-                .text_size(px(12.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .child("Queue is empty. Play a track, album, or playlist to populate it."),
-        );
-    } else {
-        for (pos, &track_idx) in app.queue.iter().enumerate() {
-            let Some(track) = app.library.get(track_idx) else {
-                continue;
-            };
-            let is_current = app.current_track == Some(track_idx) && pos == app.queue_pos;
-            list = list.child(
-                div()
-                    .id(SharedString::from(format!("queue-row-{pos}-{track_idx}")))
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(8.0))
-                    .px(px(8.0))
-                    .py(px(6.0))
-                    .rounded(px(8.0))
-                    .bg(gpui_color(if is_current {
-                        mix(colors.card, colors.primary, 0.22)
-                    } else {
-                        colors.background
-                    }))
-                    .border(px(1.0))
-                    .border_color(gpui_color(if is_current {
-                        colors.primary
-                    } else {
-                        colors.border.with_alpha(0.5)
-                    }))
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("queue-play-{pos}")))
-                            .flex()
-                            .flex_col()
-                            .flex_grow(1.0)
-                            .min_w(px(0.0))
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.play_queue_pos(pos);
-                                cx.notify();
-                            }))
-                            .child(
-                                div()
-                                    .text_size(px(12.0))
-                                    .font_weight(if is_current {
-                                        FontWeight::BOLD
-                                    } else {
-                                        FontWeight::MEDIUM
-                                    })
-                                    .text_color(gpui_color(if is_current {
-                                        colors.primary
-                                    } else {
-                                        colors.foreground
-                                    }))
-                                    .child(SharedString::from(track.title.clone())),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(11.0))
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .child(SharedString::from(track.artist.clone())),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap(px(2.0))
-                            .child(
-                                div()
-                                    .id(SharedString::from(format!("queue-up-{pos}")))
-                                    .px(px(4.0))
-                                    .py(px(2.0))
-                                    .rounded(px(4.0))
-                                    .text_size(px(11.0))
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .cursor_pointer()
-                                    .child("↑")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.move_queue_item(pos, -1);
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                div()
-                                    .id(SharedString::from(format!("queue-down-{pos}")))
-                                    .px(px(4.0))
-                                    .py(px(2.0))
-                                    .rounded(px(4.0))
-                                    .text_size(px(11.0))
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .cursor_pointer()
-                                    .child("↓")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.move_queue_item(pos, 1);
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                div()
-                                    .id(SharedString::from(format!("queue-remove-{pos}")))
-                                    .px(px(5.0))
-                                    .py(px(2.0))
-                                    .rounded(px(4.0))
-                                    .text_size(px(12.0))
-                                    .text_color(gpui_color(colors.muted_foreground))
-                                    .cursor_pointer()
-                                    .child("×")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.remove_from_queue(pos);
-                                        cx.notify();
-                                    })),
-                            ),
-                    ),
-            );
-        }
-    }
-
-    panel = panel.child(list);
-    panel.into_any_element()
-}
-
-fn render_history(
-    app: &SonariumApp,
-    theme: &Theme,
-    cx: &mut Context<SonariumApp>,
-) -> gpui::AnyElement {
-    let colors = &theme.colors;
-    let hover_bg = mix(colors.background, colors.foreground, 0.06);
-    let snap = &app.history_snapshot;
-
-    let mut content = div().flex().flex_col().gap(px(20.0));
-
-    let mut artist_counts: BTreeMap<String, usize> = BTreeMap::new();
-    for entry in &snap.recent {
-        let a = entry
-            .artists
-            .first()
-            .cloned()
-            .unwrap_or_else(|| "Unknown Artist".to_string());
-        *artist_counts.entry(a).or_insert(0) += 1;
-    }
-    let top_artist = artist_counts
-        .into_iter()
-        .max_by_key(|(_, c)| *c)
-        .map(|(a, c)| format!("{a} ({c})"))
-        .unwrap_or_else(|| "—".to_string());
-
-    content = content.child(
-        div()
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .gap(px(12.0))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .flex_grow(1.0)
-                    .min_w(px(180.0))
-                    .p(px(16.0))
-                    .rounded(px(12.0))
-                    .bg(gpui_color(colors.card))
-                    .border(px(1.0))
-                    .border_color(gpui_color(colors.border))
-                    .child(
-                        div()
-                            .text_size(px(11.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(gpui_color(colors.muted_foreground))
-                            .child("TOTAL PLAYS"),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(24.0))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(gpui_color(colors.foreground))
-                            .child(SharedString::from(snap.total_plays.to_string())),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .flex_grow(1.0)
-                    .min_w(px(220.0))
-                    .p(px(16.0))
-                    .rounded(px(12.0))
-                    .bg(gpui_color(colors.card))
-                    .border(px(1.0))
-                    .border_color(gpui_color(colors.border))
-                    .child(
-                        div()
-                            .text_size(px(11.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(gpui_color(colors.muted_foreground))
-                            .child("TOP RECENT ARTIST"),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(18.0))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(gpui_color(colors.primary))
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .whitespace_nowrap()
-                            .child(SharedString::from(top_artist)),
-                    ),
-            ),
-    );
-
-    if !snap.top_artists.is_empty() || !snap.top_tracks.is_empty() {
-        let mut stats_row = div().flex().flex_row().flex_wrap().gap(px(16.0));
-        if !snap.top_artists.is_empty() {
-            let mut card = div()
-                .flex()
-                .flex_col()
-                .gap(px(8.0))
-                .flex_grow(1.0)
-                .min_w(px(260.0))
-                .p(px(16.0))
-                .rounded(px(12.0))
-                .bg(gpui_color(colors.card))
-                .border(px(1.0))
-                .border_color(gpui_color(colors.border))
-                .child(
-                    div()
-                        .text_size(px(12.0))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child("TOP ARTISTS (ALL TIME)"),
-                );
-            for (i, a) in snap.top_artists.iter().enumerate() {
-                card = card.child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(8.0))
-                        .child(
-                            div()
-                                .text_size(px(13.0))
-                                .text_color(gpui_color(colors.foreground))
-                                .overflow_hidden()
-                                .text_ellipsis()
-                                .whitespace_nowrap()
-                                .child(SharedString::from(format!("{}. {}", i + 1, a.name))),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(12.0))
-                                .text_color(gpui_color(colors.primary))
-                                .child(SharedString::from(format!("{} plays", a.plays))),
-                        ),
-                );
-            }
-            stats_row = stats_row.child(card);
-        }
-        if !snap.top_tracks.is_empty() {
-            let mut card = div()
-                .flex()
-                .flex_col()
-                .gap(px(8.0))
-                .flex_grow(1.0)
-                .min_w(px(260.0))
-                .p(px(16.0))
-                .rounded(px(12.0))
-                .bg(gpui_color(colors.card))
-                .border(px(1.0))
-                .border_color(gpui_color(colors.border))
-                .child(
-                    div()
-                        .text_size(px(12.0))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(gpui_color(colors.muted_foreground))
-                        .child("TOP TRACKS (ALL TIME)"),
-                );
-            for (i, t) in snap.top_tracks.iter().enumerate() {
-                card = card.child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(8.0))
-                        .child(
-                            div()
-                                .text_size(px(13.0))
-                                .text_color(gpui_color(colors.foreground))
-                                .overflow_hidden()
-                                .text_ellipsis()
-                                .whitespace_nowrap()
-                                .child(SharedString::from(format!("{}. {}", i + 1, t.title))),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(12.0))
-                                .text_color(gpui_color(colors.primary))
-                                .child(SharedString::from(format!("{} plays", t.plays))),
-                        ),
-                );
-            }
-            stats_row = stats_row.child(card);
-        }
-        content = content.child(stats_row);
-    }
-
-    if snap.recent.is_empty() {
-        content = content.child(info_card(theme).child(
-            div()
-                .text_size(px(13.0))
-                .text_color(gpui_color(colors.muted_foreground))
-                .child("No listening history yet. Play any local track or online stream and it will be recorded in SQLite."),
-        ));
-        return content.into_any_element();
-    }
-
-    let mut list = div().flex().flex_col().gap(px(4.0));
-    for (idx, entry) in snap.recent.iter().enumerate() {
-        let artist = entry.artists.join(", ");
-        let provider_id = entry.provider_id.clone().unwrap_or_default();
-        let provider_label = entry
-            .provider
-            .clone()
-            .unwrap_or_else(|| "track".to_string());
-        let is_local = entry.provider.as_deref() == Some("local");
-        let title_clone = entry.title.clone();
-        let dur = entry
-            .duration_ms
-            .filter(|d| *d > 0)
-            .map(|d| library::format_duration(d as u64))
-            .unwrap_or_default();
-
-        list = list.child(
-            div()
-                .id(SharedString::from(format!("hist-row-{idx}-{}", entry.play_id)))
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(12.0))
-                .h(px(48.0))
-                .px(px(12.0))
-                .rounded(px(8.0))
-                .hover(move |s| s.bg(gpui_color(hover_bg)))
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if is_local {
-                        if let Some(pos) = this
-                            .library
-                            .iter()
-                            .position(|t| t.path.to_string_lossy() == provider_id)
-                        {
-                            this.play_list(vec![pos], 0);
-                        }
-                    } else {
-                        this.search_query = title_clone.clone();
-                        this.set_view(View::Search);
-                        this.search_online_youtube();
-                    }
-                    cx.notify();
-                }))
-                .child(
-                    div()
-                        .px(px(7.0))
-                        .py(px(2.0))
-                        .rounded(px(5.0))
-                        .bg(gpui_color(colors.card))
-                        .border(px(1.0))
-                        .border_color(gpui_color(colors.border))
-                        .text_size(px(10.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(gpui_color(colors.primary))
-                        .child(SharedString::from(provider_label)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_grow(1.0)
-                        .min_w(px(0.0))
-                        .overflow_hidden()
-                        .child(
-                            div()
-                                .text_size(px(14.0))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(gpui_color(colors.foreground))
-                                .overflow_hidden()
-                                .text_ellipsis()
-                                .whitespace_nowrap()
-                                .child(SharedString::from(entry.title.clone())),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(12.0))
-                                .text_color(gpui_color(colors.muted_foreground))
-                                .overflow_hidden()
-                                .text_ellipsis()
-                                .whitespace_nowrap()
-                                .child(SharedString::from(artist)),
-                        ),
-                )
-                .when(!dur.is_empty(), |el| {
-                    el.child(
-                        div()
-                            .text_size(px(12.0))
-                            .text_color(gpui_color(colors.muted_foreground))
-                            .child(SharedString::from(dur)),
-                    )
-                }),
-        );
-    }
-
-    content = content.child(list);
-    content.into_any_element()
-}
 
 impl Render for SonariumApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -7103,10 +3942,12 @@ impl Render for SonariumApp {
             View::Home => render_home(self, &theme, cx),
             View::Search => render_search(self, &theme, cx),
             View::Library => render_library(self, &theme, cx),
+            View::Artists => render_artists(self, &theme, cx),
             View::Albums => render_albums(self, &theme, cx),
             View::Favorites => render_favorites(self, &theme, cx),
             View::Playlists => render_playlists(self, &theme, cx),
             View::History => render_history(self, &theme, cx),
+            View::Health => render_health(self, &theme, cx),
             View::Lyrics => render_lyrics(self, &theme, cx),
             View::Plugins => render_plugins(self, &theme, cx),
             View::Settings => render_settings(self, &theme, cx),
@@ -7116,6 +3957,50 @@ impl Render for SonariumApp {
             .id("sonarium-root")
             .relative()
             .track_focus(&self.root_focus)
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|this, _, window, cx| {
+                    window.focus(&this.root_focus, cx);
+                    if this.selected_online_album.is_some() {
+                        this.selected_online_album = None;
+                    } else if !this.nav_back.is_empty() {
+                        this.go_back();
+                    } else {
+                        this.selected_album = None;
+                        this.selected_playlist = None;
+                        this.selected_artist = None;
+                    }
+                    cx.notify();
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|this, _, window, cx| {
+                    window.focus(&this.root_focus, cx);
+                    this.go_forward();
+                    cx.notify();
+                }),
+            )
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.dragging_queue_pos = None;
+                    this.dragging_playlist_pos = None;
+                    if let Some(t) = this.seek_scrub_ratio.take() {
+                        let total_ms = this
+                            .current_track
+                            .and_then(|i| this.library.get(i))
+                            .map(|tr| tr.duration_ms)
+                            .or_else(|| this.stream_now_playing.as_ref().map(|s| s.duration_ms))
+                            .unwrap_or(0);
+                        if total_ms > 0 {
+                            let target_ms = (total_ms as f64 * t as f64) as u64;
+                            this.seek_to(target_ms);
+                        }
+                        cx.notify();
+                    }
+                }),
+            )
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 this.handle_global_key(event, window, cx);
                 cx.notify();
@@ -7164,49 +4049,1003 @@ impl Render for SonariumApp {
                     )
                     .when_some(queue_sidebar, |el, q| el.child(q)),
             )
+            .when(self.playback_prefs.show_lyric_ticker, |el| {
+                let active_line = self
+                    .current_lyrics_key()
+                    .zip(self.lyrics_doc.as_ref())
+                    .filter(|(k, d)| d.key == *k && d.kind == lyrics::LyricsKind::Synced)
+                    .and_then(|(k, d)| {
+                        let offset = self.lyrics_offsets.get(&k).copied().unwrap_or(0);
+                        let pos = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
+                        let idx = lyrics::active_line_index(&d.lines, pos, offset)?;
+                        let text = d.lines.get(idx)?.text.trim().to_string();
+                        if text.is_empty() {
+                            None
+                        } else {
+                            Some(text)
+                        }
+                    });
+                if let Some(line_text) = active_line {
+                    el.child(
+                        div()
+                            .id("live-lyric-ticker")
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(8.0))
+                            .w_full()
+                            .h(px(28.0))
+                            .px(px(20.0))
+                            .bg(gpui_color(mix(colors.card, colors.primary, 0.12)))
+                            .border_t(px(1.0))
+                            .border_color(gpui_color(colors.border.with_alpha(0.6)))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.navigate_to(View::Lyrics, None, None, None);
+                                cx.notify();
+                            }))
+                            .child(icon(ICON_LYRICS, 12.0, colors.primary))
+                            .child(
+                                div()
+                                    .overflow_hidden()
+                                    .text_ellipsis()
+                                    .whitespace_nowrap()
+                                    .text_size(px(12.0))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(gpui_color(colors.foreground))
+                                    .child(SharedString::from(line_text)),
+                            ),
+                    )
+                } else {
+                    el
+                }
+            })
             .child(player_bar)
-            .when(!self.status_message.is_empty(), |el| {
+            .when_some(self.playlist_picker_track.clone(), |el, target| {
+                let track_title = match &target {
+                    PlaylistPickerTarget::Local(track_idx) => self
+                        .library
+                        .get(*track_idx)
+                        .map(|t| t.title.clone())
+                        .unwrap_or_else(|| "Track".to_string()),
+                    PlaylistPickerTarget::Remote(r) => format!("{} (Stream)", r.title),
+                };
+                let hover_bg = mix(colors.card, colors.foreground, 0.08);
+                let mut modal = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.0))
+                    .w(px(340.0))
+                    .max_h(px(420.0))
+                    .p(px(18.0))
+                    .rounded(px(14.0))
+                    .bg(gpui_color(colors.popover))
+                    .border(px(1.0))
+                    .border_color(gpui_color(colors.border))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .text_size(px(15.0))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(gpui_color(colors.foreground))
+                                    .child("Add to Playlist"),
+                            )
+                            .child(
+                                div()
+                                    .id("picker-close")
+                                    .px(px(8.0))
+                                    .py(px(2.0))
+                                    .rounded(px(6.0))
+                                    .hover(move |s| s.bg(gpui_color(hover_bg)))
+                                    .text_size(px(14.0))
+                                    .text_color(gpui_color(colors.muted_foreground))
+                                    .cursor_pointer()
+                                    .child("×")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.playlist_picker_track = None;
+                                        window.focus(&this.root_focus, cx);
+                                        cx.notify();
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .text_color(gpui_color(colors.muted_foreground))
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .whitespace_nowrap()
+                            .child(SharedString::from(track_title)),
+                    );
+
+                let mut pl_list = div()
+                    .id("picker-scroll")
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .overflow_y_scroll();
+                if self.playlists.is_empty() {
+                    let t_clone = target.clone();
+                    pl_list = pl_list.child(
+                        div()
+                            .id("picker-create-default")
+                            .px(px(12.0))
+                            .py(px(10.0))
+                            .rounded(px(8.0))
+                            .bg(gpui_color(colors.primary))
+                            .text_size(px(13.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(gpui_color(colors.primary_foreground))
+                            .cursor_pointer()
+                            .child("+ Create “My Playlist” & add")
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                match t_clone.clone() {
+                                    PlaylistPickerTarget::Local(idx) => {
+                                        this.add_track_to_playlist(idx);
+                                    }
+                                    PlaylistPickerTarget::Remote(r) => {
+                                        this.add_remote_to_new_playlist(r);
+                                    }
+                                }
+                                this.playlist_picker_track = None;
+                                window.focus(&this.root_focus, cx);
+                                cx.notify();
+                            })),
+                    );
+                } else {
+                    for pl in &self.playlists {
+                        let pid = pl.id.clone();
+                        let t_clone = target.clone();
+                        let count = pl.tracks.len() + pl.remote_tracks.len();
+                        pl_list = pl_list.child(
+                            div()
+                                .id(SharedString::from(format!("picker-pl-{}", pl.id)))
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .justify_between()
+                                .px(px(12.0))
+                                .py(px(9.0))
+                                .rounded(px(8.0))
+                                .bg(gpui_color(colors.card))
+                                .hover(move |s| s.bg(gpui_color(hover_bg)))
+                                .cursor_pointer()
+                                .child(
+                                    div()
+                                        .flex_grow(1.0)
+                                        .min_w(px(0.0))
+                                        .overflow_hidden()
+                                        .text_ellipsis()
+                                        .whitespace_nowrap()
+                                        .text_size(px(13.0))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(gpui_color(colors.foreground))
+                                        .child(SharedString::from(pl.name.clone())),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(11.0))
+                                        .text_color(gpui_color(colors.muted_foreground))
+                                        .child(SharedString::from(format!("{count}"))),
+                                )
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    match t_clone.clone() {
+                                        PlaylistPickerTarget::Local(idx) => {
+                                            this.add_track_to_specific_playlist(idx, &pid);
+                                        }
+                                        PlaylistPickerTarget::Remote(r) => {
+                                            this.add_remote_to_specific_playlist(r, &pid);
+                                        }
+                                    }
+                                    window.focus(&this.root_focus, cx);
+                                    cx.notify();
+                                })),
+                        );
+                    }
+                }
+                modal = modal.child(pl_list);
+
                 el.child(
                     div()
-                        .id("status-toast")
+                        .id("picker-backdrop")
                         .absolute()
-                        .right(px(20.0))
-                        .bottom(px(94.0))
+                        .inset_0()
                         .flex()
-                        .flex_row()
                         .items_center()
-                        .gap(px(10.0))
-                        .max_w(px(420.0))
-                        .px(px(14.0))
-                        .py(px(8.0))
-                        .rounded(px(20.0))
-                        .bg(gpui_color(colors.popover))
-                        .border(px(1.0))
-                        .border_color(gpui_color(colors.primary.with_alpha(0.6)))
+                        .justify_center()
+                        .bg(gpui_color(colors.background.with_alpha(0.65)))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.playlist_picker_track = None;
+                            window.focus(&this.root_focus, cx);
+                            cx.notify();
+                        }))
                         .child(
                             div()
-                                .flex_grow(1.0)
-                                .min_w(px(0.0))
-                                .overflow_hidden()
-                                .text_ellipsis()
-                                .whitespace_nowrap()
-                                .text_size(px(12.0))
-                                .text_color(gpui_color(colors.foreground))
-                                .child(SharedString::from(self.status_message.clone())),
+                                .id("picker-stop-prop")
+                                .on_click(cx.listener(|_, _, _, cx| {
+                                    cx.stop_propagation();
+                                }))
+                                .child(modal),
+                        ),
+                )
+            })
+            .when_some(self.stream_picker_target.clone(), |el, (t_artist, t_title)| {
+                let hover_bg = mix(colors.card, colors.foreground, 0.08);
+                let ov_key = stream_overrides::track_key(&t_artist, &t_title);
+                let pinned_id = self.stream_overrides.get(&ov_key).map(|o| o.id.clone());
+                let mut modal = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.0))
+                    .w(px(480.0))
+                    .max_h(px(500.0))
+                    .p(px(18.0))
+                    .rounded(px(14.0))
+                    .bg(gpui_color(colors.popover))
+                    .border(px(1.0))
+                    .border_color(gpui_color(colors.border))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .text_size(px(15.0))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(gpui_color(colors.foreground))
+                                    .child("Change Stream"),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap(px(8.0))
+                                    .when(pinned_id.is_some(), |r| {
+                                        r.child(action_button(
+                                            "stream-reset-auto",
+                                            "Reset to Auto",
+                                            ActionKind::Quiet,
+                                            &theme,
+                                            true,
+                                            cx,
+                                            |this, _| this.clear_stream_override(),
+                                        ))
+                                    })
+                                    .child(
+                                        div()
+                                            .id("stream-picker-close")
+                                            .px(px(8.0))
+                                            .py(px(2.0))
+                                            .rounded(px(6.0))
+                                            .hover(move |s| s.bg(gpui_color(hover_bg)))
+                                            .text_size(px(14.0))
+                                            .text_color(gpui_color(colors.muted_foreground))
+                                            .cursor_pointer()
+                                            .child("×")
+                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                this.stream_picker_target = None;
+                                                window.focus(&this.root_focus, cx);
+                                                cx.notify();
+                                            })),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .text_color(gpui_color(colors.muted_foreground))
+                            .child(SharedString::from(format!("{t_title} — {t_artist}"))),
+                    );
+
+                let mut list = div()
+                    .id("stream-picker-scroll")
+                    .flex()
+                    .flex_col()
+                    .gap(px(5.0))
+                    .overflow_y_scroll();
+                if self.stream_candidates_loading {
+                    list = list.child(
+                        div()
+                            .p(px(14.0))
+                            .text_size(px(13.0))
+                            .text_color(gpui_color(colors.muted_foreground))
+                            .child("Searching YouTube & Archive.org candidates…"),
+                    );
+                } else if self.stream_candidates.is_empty() {
+                    list = list.child(
+                        div()
+                            .p(px(14.0))
+                            .text_size(px(13.0))
+                            .text_color(gpui_color(colors.muted_foreground))
+                            .child("No alternate streams found."),
+                    );
+                } else {
+                    for (ci, cand) in self.stream_candidates.iter().enumerate() {
+                        let is_pinned = pinned_id.as_deref() == Some(cand.id.as_str());
+                        let cand_clone = cand.clone();
+                        let dur = if cand.duration_ms > 0 {
+                            library::format_duration(cand.duration_ms)
+                        } else {
+                            String::new()
+                        };
+                        list = list.child(
+                            div()
+                                .id(SharedString::from(format!("stream-cand-{ci}")))
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap(px(10.0))
+                                .px(px(10.0))
+                                .py(px(8.0))
+                                .rounded(px(8.0))
+                                .bg(gpui_color(if is_pinned {
+                                    mix(colors.card, colors.primary, 0.22)
+                                } else {
+                                    colors.card
+                                }))
+                                .border(px(1.0))
+                                .border_color(gpui_color(if is_pinned {
+                                    colors.primary
+                                } else {
+                                    colors.border
+                                }))
+                                .hover(move |s| s.bg(gpui_color(hover_bg)))
+                                .cursor_pointer()
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.select_stream_override(cand_clone.clone());
+                                    window.focus(&this.root_focus, cx);
+                                    cx.notify();
+                                }))
+                                .child(
+                                    div()
+                                        .px(px(6.0))
+                                        .py(px(2.0))
+                                        .rounded(px(4.0))
+                                        .bg(gpui_color(colors.muted))
+                                        .text_size(px(10.0))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(gpui_color(colors.primary))
+                                        .child(SharedString::from(cand.provider.clone())),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .flex_grow(1.0)
+                                        .min_w(px(0.0))
+                                        .child(
+                                            div()
+                                                .text_size(px(12.0))
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .text_color(gpui_color(colors.foreground))
+                                                .overflow_hidden()
+                                                .text_ellipsis()
+                                                .whitespace_nowrap()
+                                                .child(SharedString::from(cand.title.clone())),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_size(px(11.0))
+                                                .text_color(gpui_color(colors.muted_foreground))
+                                                .child(SharedString::from(cand.artist.clone())),
+                                        ),
+                                )
+                                .when(is_pinned, |r| {
+                                    r.child(
+                                        div()
+                                            .px(px(6.0))
+                                            .py(px(2.0))
+                                            .rounded(px(4.0))
+                                            .bg(gpui_color(colors.primary))
+                                            .text_size(px(10.0))
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(gpui_color(colors.primary_foreground))
+                                            .child("Pinned"),
+                                    )
+                                })
+                                .when(!dur.is_empty(), |r| {
+                                    r.child(
+                                        div()
+                                            .text_size(px(11.0))
+                                            .text_color(gpui_color(colors.muted_foreground))
+                                            .child(SharedString::from(dur)),
+                                    )
+                                }),
+                        );
+                    }
+                }
+                modal = modal.child(list);
+
+                el.child(
+                    div()
+                        .id("stream-picker-backdrop")
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(gpui_color(colors.background.with_alpha(0.65)))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.stream_picker_target = None;
+                            window.focus(&this.root_focus, cx);
+                            cx.notify();
+                        }))
+                        .child(
+                            div()
+                                .id("stream-picker-stop-prop")
+                                .on_click(cx.listener(|_, _, _, cx| {
+                                    cx.stop_propagation();
+                                }))
+                                .child(modal),
+                        ),
+                )
+            })
+            .when_some(self.track_menu.clone(), |el, target| {
+                let hover_bg = mix(colors.card, colors.foreground, 0.08);
+                let (m_title, m_artist) = match &target {
+                    TrackMenuTarget::Local(idx) => self
+                        .library
+                        .get(*idx)
+                        .map(|t| (t.title.clone(), t.artist.clone()))
+                        .unwrap_or_else(|| ("Track".to_string(), String::new())),
+                    TrackMenuTarget::Remote(r) => (r.title.clone(), r.artist.clone()),
+                };
+                let mut modal = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .w(px(300.0))
+                    .p(px(14.0))
+                    .rounded(px(14.0))
+                    .bg(gpui_color(colors.popover))
+                    .border(px(1.0))
+                    .border_color(gpui_color(colors.border))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.0))
+                            .pb(px(8.0))
+                            .mb(px(4.0))
+                            .border_b(px(1.0))
+                            .border_color(gpui_color(colors.border))
+                            .child(
+                                div()
+                                    .text_size(px(14.0))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(gpui_color(colors.foreground))
+                                    .overflow_hidden()
+                                    .text_ellipsis()
+                                    .whitespace_nowrap()
+                                    .child(SharedString::from(m_title)),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(11.0))
+                                    .text_color(gpui_color(colors.muted_foreground))
+                                    .overflow_hidden()
+                                    .text_ellipsis()
+                                    .whitespace_nowrap()
+                                    .child(SharedString::from(m_artist)),
+                            ),
+                    );
+
+                let menu_btn = |id: &'static str,
+                                label: String,
+                                cx: &mut Context<SonariumApp>,
+                                on_pick: Box<dyn Fn(&mut SonariumApp, &mut Window, &mut Context<SonariumApp>)>| {
+                    div()
+                        .id(id)
+                        .px(px(10.0))
+                        .py(px(8.0))
+                        .rounded(px(8.0))
+                        .hover(move |s| s.bg(gpui_color(hover_bg)))
+                        .text_size(px(13.0))
+                        .text_color(gpui_color(colors.foreground))
+                        .cursor_pointer()
+                        .child(SharedString::from(label))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.track_menu = None;
+                            on_pick(this, window, cx);
+                            cx.notify();
+                        }))
+                };
+
+                match target {
+                    TrackMenuTarget::Local(idx) => {
+                        let is_fav = self
+                            .library
+                            .get(idx)
+                            .is_some_and(|t| self.favorites.contains(&t.path));
+                        let artist = self
+                            .library
+                            .get(idx)
+                            .map(|t| t.artist.clone())
+                            .unwrap_or_default();
+                        let album = self
+                            .library
+                            .get(idx)
+                            .map(|t| t.album.clone())
+                            .unwrap_or_default();
+                        let a_nav = artist.clone();
+                        let al_artist = artist.clone();
+                        let al_name = album.clone();
+                        modal = modal
+                            .child(menu_btn("tm-play", "Play Now".into(), cx, Box::new(move |this, w, cx| {
+                                this.play_list(vec![idx], 0);
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn("tm-next", "Play Next".into(), cx, Box::new(move |this, w, cx| {
+                                this.play_next(idx);
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn("tm-queue", "Add to Queue".into(), cx, Box::new(move |this, w, cx| {
+                                this.enqueue_track(idx);
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn("tm-pl", "Add to Playlist…".into(), cx, Box::new(move |this, w, cx| {
+                                this.playlist_picker_track = Some(PlaylistPickerTarget::Local(idx));
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn(
+                                "tm-fav",
+                                if is_fav { "Remove from Favorites" } else { "Add to Favorites" }.into(),
+                                cx,
+                                Box::new(move |this, w, cx| {
+                                    this.toggle_favorite(idx);
+                                    w.focus(&this.root_focus, cx);
+                                }),
+                            ))
+                            .child(menu_btn("tm-edit", "Edit Tags…".into(), cx, Box::new(move |this, w, cx| {
+                                this.open_tag_editor(idx, w, cx);
+                            })))
+                            .child(menu_btn("tm-artist", "Go to Artist".into(), cx, Box::new(move |this, w, cx| {
+                                this.navigate_to(View::Artists, None, None, Some(a_nav.clone()));
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn("tm-album", "Go to Album".into(), cx, Box::new(move |this, w, cx| {
+                                this.navigate_to(View::Albums, Some((al_name.clone(), al_artist.clone())), None, None);
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn("tm-folder", "Show in Folder".into(), cx, Box::new(move |this, w, cx| {
+                                this.reveal_in_folder(idx);
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn("tm-share", "Share Link".into(), cx, Box::new(move |this, w, cx| {
+                                this.share_track(idx, cx);
+                                w.focus(&this.root_focus, cx);
+                            })));
+                    }
+                    TrackMenuTarget::Remote(r) => {
+                        let is_fav = self.is_remote_favorite(&r.title, &r.artist);
+                        let r1 = r.clone();
+                        let r2 = r.clone();
+                        let r3 = r.clone();
+                        let r4 = r.clone();
+                        let r5 = r.clone();
+                        let r6 = r.clone();
+                        let r7 = r.clone();
+                        let r8 = r.clone();
+                        let r9 = r.clone();
+                        modal = modal
+                            .child(menu_btn("tmr-play", "Play Now".into(), cx, Box::new(move |this, w, cx| {
+                                this.play_remote_queue(vec![r1.clone()], 0);
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn("tmr-next", "Play Next".into(), cx, Box::new(move |this, w, cx| {
+                                this.enqueue_remote_track(r2.clone(), true);
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn("tmr-queue", "Add to Queue".into(), cx, Box::new(move |this, w, cx| {
+                                this.enqueue_remote_track(r3.clone(), false);
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn("tmr-pl", "Add to Playlist…".into(), cx, Box::new(move |this, w, cx| {
+                                this.playlist_picker_track = Some(PlaylistPickerTarget::Remote(r4.clone()));
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn(
+                                "tmr-fav",
+                                if is_fav { "Remove from Favorites" } else { "Add to Favorites" }.into(),
+                                cx,
+                                Box::new(move |this, w, cx| {
+                                    this.toggle_remote_favorite(r5.clone());
+                                    w.focus(&this.root_focus, cx);
+                                }),
+                            ))
+                            .child(menu_btn("tmr-swap", "Change Stream…".into(), cx, Box::new(move |this, w, cx| {
+                                this.open_stream_picker(r6.title.clone(), r6.artist.clone());
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn("tmr-dl", "Download Offline".into(), cx, Box::new(move |this, w, cx| {
+                                this.download_remote_track(&r7);
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn("tmr-artist", "Go to Artist".into(), cx, Box::new(move |this, w, cx| {
+                                this.navigate_to(View::Artists, None, None, Some(r8.artist.clone()));
+                                w.focus(&this.root_focus, cx);
+                            })))
+                            .child(menu_btn("tmr-share", "Share Link".into(), cx, Box::new(move |this, w, cx| {
+                                this.share_remote_track(&r9.title, &r9.artist, cx);
+                                w.focus(&this.root_focus, cx);
+                            })));
+                    }
+                }
+
+                el.child(
+                    div()
+                        .id("track-menu-backdrop")
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(gpui_color(colors.background.with_alpha(0.55)))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.track_menu = None;
+                            window.focus(&this.root_focus, cx);
+                            cx.notify();
+                        }))
+                        .child(
+                            div()
+                                .id("track-menu-stop-prop")
+                                .on_click(cx.listener(|_, _, _, cx| {
+                                    cx.stop_propagation();
+                                }))
+                                .child(modal),
+                        ),
+                )
+            })
+            .when(self.shortcuts_open, |el| {
+                let hover_bg = mix(colors.card, colors.foreground, 0.08);
+                let rows = [
+                    ("Space", "Play / Pause"),
+                    ("← / →", "Seek −5s / +5s"),
+                    ("Shift + ← / →", "Previous / Next track"),
+                    ("↑ / ↓", "Volume +5% / −5%"),
+                    ("M", "Mute / Unmute"),
+                    ("S", "Toggle physical shuffle"),
+                    ("R", "Cycle repeat (Off → Queue → One)"),
+                    ("Q", "Toggle Queue sidebar"),
+                    ("L", "Toggle Now Playing & Lyrics"),
+                    ("/ or Ctrl+F", "Focus Search"),
+                    ("?", "Toggle Keyboard Shortcuts"),
+                    ("Escape", "Close modal / clear focus"),
+                ];
+                let mut modal = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.0))
+                    .w(px(380.0))
+                    .p(px(20.0))
+                    .rounded(px(14.0))
+                    .bg(gpui_color(colors.popover))
+                    .border(px(1.0))
+                    .border_color(gpui_color(colors.border))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .pb(px(6.0))
+                            .child(
+                                div()
+                                    .text_size(px(16.0))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(gpui_color(colors.foreground))
+                                    .child("Keyboard Shortcuts"),
+                            )
+                            .child(
+                                div()
+                                    .id("shortcuts-close")
+                                    .px(px(8.0))
+                                    .py(px(2.0))
+                                    .rounded(px(6.0))
+                                    .hover(move |s| s.bg(gpui_color(hover_bg)))
+                                    .text_size(px(14.0))
+                                    .text_color(gpui_color(colors.muted_foreground))
+                                    .cursor_pointer()
+                                    .child("×")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.shortcuts_open = false;
+                                        window.focus(&this.root_focus, cx);
+                                        cx.notify();
+                                    })),
+                            ),
+                    );
+                for (k, desc) in rows {
+                    modal = modal.child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(12.0))
+                            .py(px(4.0))
+                            .child(
+                                div()
+                                    .px(px(8.0))
+                                    .py(px(2.0))
+                                    .rounded(px(5.0))
+                                    .bg(gpui_color(colors.card))
+                                    .border(px(1.0))
+                                    .border_color(gpui_color(colors.border))
+                                    .text_size(px(11.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(gpui_color(colors.primary))
+                                    .child(k),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(gpui_color(colors.foreground))
+                                    .child(desc),
+                            ),
+                    );
+                }
+                el.child(
+                    div()
+                        .id("shortcuts-backdrop")
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(gpui_color(colors.background.with_alpha(0.65)))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.shortcuts_open = false;
+                            window.focus(&this.root_focus, cx);
+                            cx.notify();
+                        }))
+                        .child(
+                            div()
+                                .id("shortcuts-stop-prop")
+                                .on_click(cx.listener(|_, _, _, cx| {
+                                    cx.stop_propagation();
+                                }))
+                                .child(modal),
+                        ),
+                )
+            })
+            .when_some(self.editing_track, |el, _track_idx| {
+                let mut modal = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.0))
+                    .w(px(400.0))
+                    .p(px(20.0))
+                    .rounded(px(14.0))
+                    .bg(gpui_color(colors.popover))
+                    .border(px(1.0))
+                    .border_color(gpui_color(colors.border))
+                    .child(
+                        div()
+                            .text_size(px(16.0))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(gpui_color(colors.foreground))
+                            .child("Edit Track Tags"),
+                    );
+
+                let field = |id: &'static str,
+                             label: &'static str,
+                             focus: &FocusHandle,
+                             text: String,
+                             on_click_focus: Box<dyn Fn(&mut SonariumApp, &mut Window, &mut Context<SonariumApp>)>,
+                             on_key: Box<dyn Fn(&mut SonariumApp, &KeyDownEvent, &mut Window, &mut Context<SonariumApp>)>,
+                             cx: &mut Context<SonariumApp>| {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.0))
+                        .child(
+                            div()
+                                .text_size(px(11.0))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(gpui_color(colors.muted_foreground))
+                                .child(label),
                         )
                         .child(
                             div()
-                                .id("status-toast-close")
+                                .id(id)
+                                .track_focus(focus)
+                                .h(px(36.0))
+                                .px(px(10.0))
+                                .flex()
+                                .items_center()
+                                .rounded(px(8.0))
+                                .bg(gpui_color(colors.input))
+                                .border(px(1.0))
+                                .border_color(gpui_color(colors.border))
                                 .text_size(px(13.0))
-                                .text_color(gpui_color(colors.muted_foreground))
+                                .text_color(gpui_color(colors.input_foreground))
                                 .cursor_pointer()
-                                .child("×")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.status_message.clear();
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, window, cx| {
+                                        on_click_focus(this, window, cx);
+                                        cx.notify();
+                                    }),
+                                )
+                                .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                                    on_key(this, event, window, cx);
                                     cx.notify();
-                                })),
+                                }))
+                                .child(SharedString::from(text)),
+                        )
+                };
+
+                let t_text = self.edit_title_input.display_text("Title…", false, false);
+                let a_text = self.edit_artist_input.display_text("Artist…", false, false);
+                let al_text = self.edit_album_input.display_text("Album…", false, false);
+                let t_focus = self.edit_title_focus.clone();
+                let a_focus = self.edit_artist_focus.clone();
+                let al_focus = self.edit_album_focus.clone();
+
+                modal = modal
+                    .child(field(
+                        "tag-edit-title",
+                        "TITLE",
+                        &t_focus,
+                        t_text,
+                        Box::new(|this, window, cx| window.focus(&this.edit_title_focus, cx)),
+                        Box::new(|this, event, window, cx| {
+                            if event.keystroke.key == "escape" {
+                                this.editing_track = None;
+                                window.focus(&this.root_focus, cx);
+                            } else if this.edit_title_input.handle_key(event, cx) {
+                                this.save_tag_editor();
+                                window.focus(&this.root_focus, cx);
+                            }
+                        }),
+                        cx,
+                    ))
+                    .child(field(
+                        "tag-edit-artist",
+                        "ARTIST",
+                        &a_focus,
+                        a_text,
+                        Box::new(|this, window, cx| window.focus(&this.edit_artist_focus, cx)),
+                        Box::new(|this, event, window, cx| {
+                            if event.keystroke.key == "escape" {
+                                this.editing_track = None;
+                                window.focus(&this.root_focus, cx);
+                            } else if this.edit_artist_input.handle_key(event, cx) {
+                                this.save_tag_editor();
+                                window.focus(&this.root_focus, cx);
+                            }
+                        }),
+                        cx,
+                    ))
+                    .child(field(
+                        "tag-edit-album",
+                        "ALBUM",
+                        &al_focus,
+                        al_text,
+                        Box::new(|this, window, cx| window.focus(&this.edit_album_focus, cx)),
+                        Box::new(|this, event, window, cx| {
+                            if event.keystroke.key == "escape" {
+                                this.editing_track = None;
+                                window.focus(&this.root_focus, cx);
+                            } else if this.edit_album_input.handle_key(event, cx) {
+                                this.save_tag_editor();
+                                window.focus(&this.root_focus, cx);
+                            }
+                        }),
+                        cx,
+                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .justify_end()
+                            .gap(px(8.0))
+                            .pt(px(6.0))
+                            .child(action_button(
+                                "tag-edit-cancel",
+                                "Cancel",
+                                ActionKind::Quiet,
+                                &theme,
+                                true,
+                                cx,
+                                |this, _| this.editing_track = None,
+                            ))
+                            .child(action_button(
+                                "tag-edit-save",
+                                "Save Tags",
+                                ActionKind::Primary,
+                                &theme,
+                                true,
+                                cx,
+                                |this, _| this.save_tag_editor(),
+                            )),
+                    );
+
+                el.child(
+                    div()
+                        .id("tag-edit-backdrop")
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(gpui_color(colors.background.with_alpha(0.65)))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.editing_track = None;
+                            window.focus(&this.root_focus, cx);
+                            cx.notify();
+                        }))
+                        .child(
+                            div()
+                                .id("tag-edit-stop-prop")
+                                .on_click(cx.listener(|_, _, _, cx| {
+                                    cx.stop_propagation();
+                                }))
+                                .child(modal),
                         ),
                 )
+            })
+            .when(!self.toasts.is_empty(), |el| {
+                let mut stack = div()
+                    .id("toast-stack")
+                    .absolute()
+                    .right(px(20.0))
+                    .bottom(px(92.0))
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.0));
+                for toast in &self.toasts {
+                    let tid = toast.id;
+                    let accent = tone_color(&theme, toast.tone);
+                    stack = stack.child(
+                        div()
+                            .id(SharedString::from(format!("toast-{tid}")))
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(10.0))
+                            .w(px(320.0))
+                            .px(px(14.0))
+                            .py(px(11.0))
+                            .rounded(px(8.0))
+                            .bg(gpui_color(colors.popover))
+                            .border(px(1.0))
+                            .border_color(gpui_color(colors.border))
+                            .border_l(px(3.0))
+                            .border_color(gpui_color(accent))
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.toasts.retain(|t| t.id != tid);
+                                cx.notify();
+                            }))
+                            .child(
+                                div()
+                                    .flex_grow(1.0)
+                                    .min_w(px(0.0))
+                                    .text_size(px(12.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(gpui_color(colors.foreground))
+                                    .child(SharedString::from(toast.message.clone())),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(13.0))
+                                    .text_color(gpui_color(colors.muted_foreground))
+                                    .child("×"),
+                            ),
+                    );
+                }
+                el.child(stack)
             })
     }
 }

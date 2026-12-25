@@ -32,11 +32,15 @@ log = "0.4"
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
-reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "http2"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls", "http2"] }
 url = "2.5"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 futures-core = "0.3"
+futures-util = "0.3"
+zip = "8.0"
+pgp = { version = "0.21", default-features = false }
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 [dev-dependencies]
 tempfile = "3.10"
+rand = "0.8"

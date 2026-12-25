@@ -25,7 +25,9 @@ enum HistoryCmd {
         provider: String,
         provider_id: String,
     },
-    Refresh,
+    Refresh {
+        from_ms: i64,
+    },
 }
 
 pub struct HistoryStore {
@@ -54,7 +56,7 @@ impl HistoryStore {
                     };
 
                     // load on boot
-                    let initial = fetch_snapshot(&db).await;
+                    let initial = fetch_snapshot(&db, 0).await;
                     let _ = snap_tx.send(initial);
 
                     while let Ok(cmd) = cmd_rx.recv() {
@@ -94,11 +96,11 @@ impl HistoryStore {
                                     }),
                                 };
                                 let _ = db.record_event(event).await;
-                                let snap = fetch_snapshot(&db).await;
+                                let snap = fetch_snapshot(&db, 0).await;
                                 let _ = snap_tx.send(snap);
                             }
-                            HistoryCmd::Refresh => {
-                                let snap = fetch_snapshot(&db).await;
+                            HistoryCmd::Refresh { from_ms } => {
+                                let snap = fetch_snapshot(&db, from_ms).await;
                                 let _ = snap_tx.send(snap);
                             }
                         }
@@ -133,7 +135,11 @@ impl HistoryStore {
     }
 
     pub fn refresh(&self) {
-        let _ = self.tx.send(HistoryCmd::Refresh);
+        self.refresh_range(0);
+    }
+
+    pub fn refresh_range(&self, from_ms: i64) {
+        let _ = self.tx.send(HistoryCmd::Refresh { from_ms });
     }
 
     pub fn poll(&self) -> Option<HistorySnapshot> {
@@ -145,11 +151,22 @@ impl HistoryStore {
     }
 }
 
-async fn fetch_snapshot(db: &sonarium_core::history::HistoryDb) -> HistorySnapshot {
-    let total_plays = db.count_plays().await.unwrap_or(0);
-    let recent = db.entries(50, 0).await.unwrap_or_default();
-    let top_artists = db.top_artists(0, i64::MAX, 8).await.unwrap_or_default();
-    let top_tracks = db.top_tracks(0, i64::MAX, 8).await.unwrap_or_default();
+async fn fetch_snapshot(db: &sonarium_core::history::HistoryDb, from_ms: i64) -> HistorySnapshot {
+    let (recent, total_plays) = if from_ms > 0 {
+        let all = db.entries(500, 0).await.unwrap_or_default();
+        let filtered: Vec<HistoryEntry> = all
+            .into_iter()
+            .filter(|e| e.started_at >= from_ms)
+            .collect();
+        let count = filtered.len() as i64;
+        (filtered.into_iter().take(50).collect(), count)
+    } else {
+        let total = db.count_plays().await.unwrap_or(0);
+        let rec = db.entries(50, 0).await.unwrap_or_default();
+        (rec, total)
+    };
+    let top_artists = db.top_artists(from_ms, i64::MAX, 8).await.unwrap_or_default();
+    let top_tracks = db.top_tracks(from_ms, i64::MAX, 8).await.unwrap_or_default();
     HistorySnapshot {
         total_plays,
         recent,

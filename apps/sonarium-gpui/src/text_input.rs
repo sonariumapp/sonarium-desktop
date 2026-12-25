@@ -10,6 +10,7 @@ pub struct TextState {
 }
 
 impl TextState {
+    #[allow(dead_code)]
     pub fn new(initial: impl Into<String>) -> Self {
         let value = initial.into();
         let cursor = value.chars().count();

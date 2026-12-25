@@ -7,7 +7,10 @@
 
 pub mod manifest;
 pub mod native;
+pub mod registry_sign;
 pub mod rpc;
+
+pub use registry_sign::verify_registry_signature;
 
 pub use manifest::{
     ManifestError, NetworkScope, NuclearManifest, PermissionSet, PluginCategory, PluginIcon,

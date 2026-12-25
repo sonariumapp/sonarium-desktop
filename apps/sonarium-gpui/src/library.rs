@@ -892,6 +892,87 @@ pub fn discover_theme_files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlaybackPrefs {
+    pub speed: f32,
+    pub crossfade_secs: u8,
+    pub show_lyric_ticker: bool,
+}
+
+impl Default for PlaybackPrefs {
+    fn default() -> Self {
+        Self {
+            speed: 1.0,
+            crossfade_secs: 0,
+            show_lyric_ticker: true,
+        }
+    }
+}
+
+pub fn load_playback_prefs(data_dir: &Path) -> PlaybackPrefs {
+    let path = data_dir.join("playback_prefs.json");
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_playback_prefs(data_dir: &Path, prefs: &PlaybackPrefs) {
+    if fs::create_dir_all(data_dir).is_err() {
+        return;
+    }
+    let path = data_dir.join("playback_prefs.json");
+    if let Ok(json) = serde_json::to_string_pretty(prefs) {
+        let _ = fs::write(path, json);
+    }
+}
+
+pub fn load_remote_favorites(data_dir: &Path) -> Vec<RemoteTrackRef> {
+    let path = data_dir.join("remote_favorites.json");
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_remote_favorites(data_dir: &Path, items: &[RemoteTrackRef]) {
+    if fs::create_dir_all(data_dir).is_err() {
+        return;
+    }
+    let path = data_dir.join("remote_favorites.json");
+    if let Ok(json) = serde_json::to_string_pretty(items) {
+        let _ = fs::write(path, json);
+    }
+}
+
+pub fn load_custom_music_dirs(data_dir: &Path) -> Vec<PathBuf> {
+    let path = data_dir.join("sources.json");
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_custom_music_dirs(data_dir: &Path, dirs: &[PathBuf]) {
+    if fs::create_dir_all(data_dir).is_err() {
+        return;
+    }
+    let path = data_dir.join("sources.json");
+    if let Ok(json) = serde_json::to_string_pretty(dirs) {
+        let _ = fs::write(path, json);
+    }
+}
+
+pub fn effective_music_dirs(data_dir: &Path) -> Vec<PathBuf> {
+    let mut dirs = music_dirs();
+    for dir in load_custom_music_dirs(data_dir) {
+        if dir.is_dir() && !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
+    }
+    dirs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
