@@ -22,7 +22,7 @@ it is an early port. the code is here, it is packaged and it is released.
 
 ## install
 
-released. there is a download and a supported package yet.
+released. there is a download and a supported package.
 
 `install.sh` (linux) and `install.ps1` (windows) exist for the first release, but they stop until a public release asset exists. see [docs/install.md](docs/install.md).
 
