@@ -52,14 +52,28 @@ impl DiscordPresence {
             Ok(slot) => slot,
             Err(_) => return,
         };
+        apply_activity(&mut slot, track, playing, position_ms);
+    }
 
-        let Some(track) = track else {
-            let _ = with_connection(&mut slot, |c| c.clear_activity());
+    /// Reconnect and republish the current playback state if the Discord IPC
+    /// connection dropped (client quit, crashed, or was reopened).
+    pub fn refresh_if_disconnected(
+        &self,
+        track: Option<&Track>,
+        playing: bool,
+        position_ms: u64,
+    ) {
+        if !self.enabled {
             return;
+        }
+        let mut slot = match self.connection.lock() {
+            Ok(slot) => slot,
+            Err(_) => return,
         };
-
-        let activity = build_activity(track, playing, position_ms);
-        let _ = with_connection(&mut slot, |c| c.set_activity(Some(&activity)));
+        if slot.as_ref().is_some_and(|connection| connection.is_connected()) {
+            return;
+        }
+        apply_activity(&mut slot, track, playing, position_ms);
     }
 
     pub fn clear(&self) {
@@ -67,8 +81,34 @@ impl DiscordPresence {
             Ok(slot) => slot,
             Err(_) => return,
         };
-        let _ = with_connection(&mut slot, |c| c.clear_activity());
+        clear_connection(&mut slot);
     }
+}
+
+fn clear_connection(slot: &mut Option<ipc::Connection>) {
+    let Some(connection) = slot.as_ref() else {
+        return;
+    };
+    if connection.is_connected() && connection.clear_activity().is_ok() {
+        return;
+    }
+    if let Some(previous) = slot.take() {
+        previous.close();
+    }
+}
+
+fn apply_activity(
+    slot: &mut Option<ipc::Connection>,
+    track: Option<&Track>,
+    playing: bool,
+    position_ms: u64,
+) {
+    let Some(track) = track else {
+        clear_connection(slot);
+        return;
+    };
+    let activity = build_activity(track, playing, position_ms);
+    let _ = with_connection(slot, |c| c.set_activity(Some(&activity)));
 }
 
 fn with_connection<T>(
@@ -96,6 +136,77 @@ fn with_connection<T>(
     Ok(value)
 }
 
+fn encode_component(value: &str) -> String {
+    let mut out = String::new();
+    for byte in value.as_bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            out.push(*byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+fn escape_query_value(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+fn musicbrainz_link(query: &str, kind: &str) -> Option<String> {
+    let url = format!(
+        "https://musicbrainz.org/search?query={}&type={kind}",
+        encode_component(query)
+    );
+    if url.len() <= 256 {
+        Some(url)
+    } else {
+        None
+    }
+}
+
+fn entity_links(track: &Track) -> (Option<String>, Option<String>, Option<String>) {
+    let artist = track.artist.replace(char::is_whitespace, " ").trim().to_string();
+    let album = track.album.replace(char::is_whitespace, " ").trim().to_string();
+    let title = track.title.replace(char::is_whitespace, " ").trim().to_string();
+    let artist_url = if artist.is_empty() {
+        None
+    } else {
+        musicbrainz_link(
+            &format!("artist:\"{}\"", escape_query_value(&artist)),
+            "artist",
+        )
+    };
+    let album_url = if album.is_empty() {
+        None
+    } else {
+        let query = if artist.is_empty() {
+            format!("release:\"{}\"", escape_query_value(&album))
+        } else {
+            format!(
+                "release:\"{}\" AND artist:\"{}\"",
+                escape_query_value(&album),
+                escape_query_value(&artist)
+            )
+        };
+        musicbrainz_link(&query, "release")
+    };
+    let recording_url = if title.is_empty() {
+        None
+    } else {
+        let query = if artist.is_empty() {
+            format!("recording:\"{}\"", escape_query_value(&title))
+        } else {
+            format!(
+                "recording:\"{}\" AND artist:\"{}\"",
+                escape_query_value(&title),
+                escape_query_value(&artist)
+            )
+        };
+        musicbrainz_link(&query, "recording")
+    };
+    (artist_url, album_url.clone(), album_url.or(recording_url))
+}
+
 fn build_activity(track: &Track, playing: bool, position_ms: u64) -> Value {
     let title = if track.title.trim().is_empty() {
         "Unknown track"
@@ -115,10 +226,21 @@ fn build_activity(track: &Track, playing: bool, position_ms: u64) -> Value {
         "instance": true,
     });
 
+    let (artist_url, album_url, track_url) = entity_links(track);
+    if let Some(url) = track_url {
+        activity["details_url"] = Value::String(url);
+    }
+    if let Some(url) = artist_url {
+        activity["state_url"] = Value::String(url);
+    }
+
     let mut assets = serde_json::Map::new();
     let album_text = track.album.trim();
     if !album_text.is_empty() {
         assets.insert("large_text".to_string(), Value::String(album_text.to_string()));
+    }
+    if let Some(url) = album_url {
+        assets.insert("large_url".to_string(), Value::String(url));
     }
     if !assets.is_empty() {
         activity["assets"] = Value::Object(assets);

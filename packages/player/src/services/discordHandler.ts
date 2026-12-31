@@ -17,8 +17,63 @@ type TrackPresence = {
   artist: string;
   album?: string;
   artworkUrl?: string;
+  trackUrl?: string;
+  artistUrl?: string;
+  albumUrl?: string;
   startTimestamp?: number;
   endTimestamp?: number;
+};
+
+const MAX_FIELD_URL_LENGTH = 256;
+
+const searchLinks = (track: Track) => {
+  const artist = formatArtistNames(track.artists).replace(/\s+/g, ' ').trim();
+  const album = (track.album?.title ?? '').replace(/\s+/g, ' ').trim();
+  const title = (track.title ?? '').replace(/\s+/g, ' ').trim();
+  const quoted = (field: string, value: string) =>
+    `${field}:${JSON.stringify(value)}`;
+  const fit = (url: string | undefined) =>
+    url && url.length <= MAX_FIELD_URL_LENGTH ? url : undefined;
+  const artistUrl = artist
+    ? fit(
+        `https://musicbrainz.org/search?query=${encodeURIComponent(
+          quoted('artist', artist),
+        )}&type=artist`,
+      )
+    : undefined;
+  const albumQuery =
+    album && artist
+      ? `${quoted('release', album)} AND ${quoted('artist', artist)}`
+      : album
+        ? quoted('release', album)
+        : '';
+  const albumUrl = albumQuery
+    ? fit(
+        `https://musicbrainz.org/search?query=${encodeURIComponent(
+          albumQuery,
+        )}&type=release`,
+      )
+    : undefined;
+  const recordingQuery =
+    title && artist
+      ? `${quoted('recording', title)} AND ${quoted('artist', artist)}`
+      : title
+        ? quoted('recording', title)
+        : '';
+  const recordingUrl = recordingQuery
+    ? fit(
+        `https://musicbrainz.org/search?query=${encodeURIComponent(
+          recordingQuery,
+        )}&type=recording`,
+      )
+    : undefined;
+  return {
+    ...(artistUrl ? { artistUrl } : {}),
+    ...(albumUrl ? { albumUrl } : {}),
+    ...((albumUrl ?? recordingUrl)
+      ? { trackUrl: albumUrl ?? recordingUrl }
+      : {}),
+  };
 };
 
 let discordAvailable = true;
@@ -73,6 +128,7 @@ const buildPresence = (
   artist: formatArtistNames(track.artists),
   album: track.album?.title,
   artworkUrl: track.artwork?.items[0]?.url,
+  ...searchLinks(track),
   ...(status === 'playing' ? playbackTimestamps(seek, duration) : {}),
 });
 
@@ -144,10 +200,21 @@ const watchSettings = () => {
   });
 };
 
-const HEARTBEAT_INTERVAL_MS = 30_000;
+const HEARTBEAT_INTERVAL_MS = 5_000;
 
 const startHeartbeat = () =>
-  setInterval(() => updatePresence(), HEARTBEAT_INTERVAL_MS);
+  setInterval(() => {
+    if (!isEnabled()) {
+      return;
+    }
+    const currentItem = useQueueStore.getState().getCurrentItem();
+    const { status } = useSoundStore.getState();
+    if (!currentItem || status === 'stopped') {
+      return;
+    }
+    // Re-reads playback and reconnects when Discord was closed or reopened.
+    updatePresence();
+  }, HEARTBEAT_INTERVAL_MS);
 
 export const initDiscordHandler = () => {
   watchSettings();

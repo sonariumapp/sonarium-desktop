@@ -87,6 +87,9 @@ pub struct TrackPresence {
     artist: String,
     album: Option<String>,
     artwork_url: Option<String>,
+    track_url: Option<String>,
+    artist_url: Option<String>,
+    album_url: Option<String>,
     #[specta(type = Option<specta_typescript::Number<i64>>)]
     start_timestamp: Option<i64>,
     #[specta(type = Option<specta_typescript::Number<i64>>)]
@@ -105,6 +108,25 @@ fn public_image_url(url: &str) -> bool {
         && !url.contains("localhost")
         && !url.contains("[::1]")
         && !url.contains("://0.0.0.0")
+}
+
+fn public_web_url(url: &str) -> Option<String> {
+    let trimmed = url.trim();
+    let lower = trimmed.to_lowercase();
+    if !(lower.starts_with("https://") || lower.starts_with("http://")) {
+        return None;
+    }
+    if trimmed.len() > 256 || trimmed.chars().any(char::is_whitespace) {
+        return None;
+    }
+    if lower.contains("://127.0.0.1")
+        || lower.contains("://localhost")
+        || lower.contains("://[::1]")
+        || lower.contains("://0.0.0.0")
+    {
+        return None;
+    }
+    Some(trimmed.to_string())
 }
 
 fn build_activity(track: &TrackPresence) -> Value {
@@ -126,6 +148,13 @@ fn build_activity(track: &TrackPresence) -> Value {
         "instance": true,
     });
 
+    if let Some(url) = track.track_url.as_deref().and_then(public_web_url) {
+        activity["details_url"] = Value::String(url);
+    }
+    if let Some(url) = track.artist_url.as_deref().and_then(public_web_url) {
+        activity["state_url"] = Value::String(url);
+    }
+
     let mut assets = serde_json::Map::new();
     if let Some(url) = track
         .artwork_url
@@ -140,6 +169,9 @@ fn build_activity(track: &TrackPresence) -> Value {
     }
     if let Some(album) = track.album.as_deref().filter(|album| !album.is_empty()) {
         assets.insert("large_text".to_string(), Value::String(album.to_string()));
+    }
+    if let Some(url) = track.album_url.as_deref().and_then(public_web_url) {
+        assets.insert("large_url".to_string(), Value::String(url));
     }
     if !assets.is_empty() {
         activity["assets"] = Value::Object(assets);
@@ -186,10 +218,24 @@ pub fn discord_clear_activity(state: State<'_, DiscordState>) -> Result<bool, St
         .lock()
         .map_err(|_| "discord state lock is poisoned".to_string())?;
 
-    let (_, reconnected) =
-        with_connection(&mut slot, |connection| connection.clear_activity())?;
-
-    Ok(reconnected)
+    // Do not launch a connection just to clear a presence that cannot exist
+    // while Discord is not running. Drop a dead connection and let the next
+    // set_activity reconnect.
+    let Some(connection) = slot.as_ref() else {
+        return Ok(false);
+    };
+    if !connection.is_connected() {
+        if let Some(previous) = slot.take() {
+            previous.close();
+        }
+        return Ok(false);
+    }
+    if connection.clear_activity().is_err() {
+        if let Some(previous) = slot.take() {
+            previous.close();
+        }
+    }
+    Ok(false)
 }
 
 #[cfg(test)]
@@ -202,6 +248,9 @@ mod tests {
             artist: "Artist".into(),
             album: Some("Album".into()),
             artwork_url: Some("https://example.com/cover.jpg".into()),
+            track_url: Some("https://musicbrainz.org/search?query=release&type=release".into()),
+            artist_url: Some("https://musicbrainz.org/search?query=artist&type=artist".into()),
+            album_url: Some("https://musicbrainz.org/search?query=release&type=release".into()),
             start_timestamp: Some(10),
             end_timestamp: Some(20),
         }
@@ -237,12 +286,41 @@ mod tests {
     }
 
     #[test]
+    fn entity_links_are_emitted_and_local_links_are_rejected() {
+        let activity = build_activity(&track());
+        assert_eq!(
+            activity["details_url"],
+            "https://musicbrainz.org/search?query=release&type=release"
+        );
+        assert_eq!(
+            activity["state_url"],
+            "https://musicbrainz.org/search?query=artist&type=artist"
+        );
+        assert_eq!(
+            activity["assets"]["large_url"],
+            "https://musicbrainz.org/search?query=release&type=release"
+        );
+
+        let mut presence = track();
+        presence.track_url = Some("javascript:alert(1)".into());
+        presence.artist_url = Some("http://127.0.0.1/link".into());
+        presence.album_url = Some(format!("https://example.com/{}", "a".repeat(300)));
+        let activity = build_activity(&presence);
+        assert!(activity.get("details_url").is_none());
+        assert!(activity.get("state_url").is_none());
+        assert!(activity["assets"].get("large_url").is_none());
+    }
+
+    #[test]
     fn empty_fields_fall_back() {
         let activity = build_activity(&TrackPresence {
             title: "".into(),
             artist: "".into(),
             album: None,
             artwork_url: None,
+            track_url: None,
+            artist_url: None,
+            album_url: None,
             start_timestamp: None,
             end_timestamp: None,
         });

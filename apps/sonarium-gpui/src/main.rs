@@ -14,7 +14,7 @@ mod text_input;
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui::{
     div, img, linear_color_stop, linear_gradient, prelude::*, px, rgba, svg, App, Bounds, Context,
@@ -190,6 +190,7 @@ struct SonariumApp {
     music_dirs: Vec<PathBuf>,
     status_message: String,
     discord: discord::DiscordPresence,
+    last_discord_refresh: Instant,
 }
 
 impl SonariumApp {
@@ -350,6 +351,7 @@ impl SonariumApp {
             music_dirs,
             status_message,
             discord: discord::DiscordPresence::new(discord_enabled),
+            last_discord_refresh: Instant::now(),
         };
         app.engine.set_volume(volume);
         app.start_ticker(cx);
@@ -399,6 +401,14 @@ impl SonariumApp {
                 }
                 this.sync_mpris();
                 this.sync_jam();
+                if this.discord.enabled
+                    && this.last_discord_refresh.elapsed() >= Duration::from_secs(5)
+                {
+                    this.last_discord_refresh = Instant::now();
+                    if this.current_track.is_some() {
+                        this.refresh_discord_presence();
+                    }
+                }
                 if changed {
                     cx.notify();
                 }
@@ -746,6 +756,13 @@ impl SonariumApp {
         let track = self.current_track.and_then(|index| self.library.get(index));
         let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
         self.discord.update(track, self.playing, pos_ms);
+    }
+
+    fn refresh_discord_presence(&self) {
+        let track = self.current_track.and_then(|index| self.library.get(index));
+        let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
+        self.discord
+            .refresh_if_disconnected(track, self.playing, pos_ms);
     }
 
     fn toggle_discord_rpc(&mut self) {
