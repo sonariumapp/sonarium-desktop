@@ -445,6 +445,9 @@ export type TrackPresence_Deserialize = {
 	artist: string,
 	album?: string | null,
 	artworkUrl?: string | null,
+	trackUrl?: string | null,
+	artistUrl?: string | null,
+	albumUrl?: string | null,
 	startTimestamp?: number | null,
 	endTimestamp?: number | null,
 };
@@ -454,6 +457,9 @@ export type TrackPresence_Serialize = {
 	artist: string,
 	album: string | null,
 	artworkUrl: string | null,
+	trackUrl: string | null,
+	artistUrl: string | null,
+	albumUrl: string | null,
 	startTimestamp: number | null,
 	endTimestamp: number | null,
 };
