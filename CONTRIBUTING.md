@@ -14,9 +14,12 @@ short reproduction. logs are in the app data directory under `logs/`.
 ## pull requests
 
 do not send drive-by refactors, dependency bumps, formatting-only changes, or
-generated code. a pull request is only considered when it is small, discussed
-first, and written by the person sending it. ai-generated or vibecoded
-contributions are rejected.
+unreviewed generated code. a pull request is only considered when it is small,
+discussed first, and understood, tested and owned by the person sending it. no
+autonomous AI-agent contributions from new contributors. no vibecoded PRs.
+AI-assisted contributions are welcome when you personally review, understand and
+test the result and disclose the assistance in every commit with an
+`Assisted-by: <tool or model>` trailer alongside your `Signed-off-by` trailer.
 
 ## plugins and themes
 
