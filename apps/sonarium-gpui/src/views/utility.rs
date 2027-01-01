@@ -975,7 +975,7 @@ pub(crate) fn render_settings(
                 },
                 ActionKind::Primary,
                 theme,
-                !app.strict_offline,
+                app.network_allowed(),
                 cx,
                 |this, _| this.install_managed_ytdlp(),
             )),
@@ -1198,6 +1198,15 @@ pub(crate) fn render_settings(
 
     content = content.child(
         settings_card("Privacy & Strict Offline Gate", theme)
+            .child(settings_line(
+                "Connection",
+                if app.online {
+                    "Online"
+                } else {
+                    "Offline (local library, downloads, favorites and playlists still work)"
+                },
+                theme,
+            ))
             .child(settings_line(
                 "Strict Offline Mode",
                 if app.strict_offline {

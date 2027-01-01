@@ -1,7 +1,7 @@
 //! Local music library scanning, playlists and small persistence helpers for
 //! the native GPUI shell. Everything here is plain Rust + filesystem reads.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -444,6 +444,53 @@ pub fn matches_query(track: &Track, query: &str) -> bool {
         track.album.to_ascii_lowercase()
     );
     tokens.iter().all(|token| haystack.contains(token))
+}
+
+/// Offline/local search across everything playable without internet: the
+/// scanned library (which includes downloaded tracks), favorites, and local
+/// playlist tracks. Remote playlist/favorite refs need a stream and are not
+/// returned. Results are deduplicated by path and ordered with favorites and
+/// playlists first, then the rest of the library.
+pub fn offline_search_indices(
+    library: &[Track],
+    favorites: &HashSet<PathBuf>,
+    playlists: &[Playlist],
+    query: &str,
+) -> Vec<usize> {
+    if query.trim().is_empty() {
+        return Vec::new();
+    }
+    let by_path: HashMap<&Path, usize> = library
+        .iter()
+        .enumerate()
+        .map(|(index, track)| (track.path.as_path(), index))
+        .collect();
+    let mut seen = HashSet::new();
+    let mut results = Vec::new();
+    let mut push = |index: usize| {
+        if seen.insert(index) && matches_query(&library[index], query) {
+            results.push(index);
+        }
+    };
+
+    let mut favorite_paths: Vec<&PathBuf> = favorites.iter().collect();
+    favorite_paths.sort();
+    for path in favorite_paths {
+        if let Some(&index) = by_path.get(path.as_path()) {
+            push(index);
+        }
+    }
+    for playlist in playlists {
+        for path in &playlist.tracks {
+            if let Some(&index) = by_path.get(path.as_path()) {
+                push(index);
+            }
+        }
+    }
+    for index in 0..library.len() {
+        push(index);
+    }
+    results
 }
 
 pub fn album_groups(tracks: &[Track]) -> Vec<AlbumGroup> {
@@ -1026,6 +1073,50 @@ mod tests {
         assert!(matches_query(&item, "pablo"));
         assert!(!matches_query(&item, "radiohead metal"));
         assert!(matches_query(&item, "   "));
+    }
+
+    #[test]
+    fn offline_search_covers_library_favorites_playlists_and_dedupes() {
+        let tracks = vec![
+            track("Creep", "Radiohead", "Pablo Honey"),
+            track("Around The World", "Daft Punk", "Homework"),
+            track("Windowlicker", "Aphex Twin", "Windowlicker"),
+        ];
+        let favorites: HashSet<PathBuf> = [tracks[0].path.clone()].into_iter().collect();
+        let playlists = vec![Playlist {
+            id: "p1".into(),
+            name: "Mix".into(),
+            tracks: vec![tracks[0].path.clone(), tracks[1].path.clone()],
+            remote_tracks: vec![RemoteTrackRef {
+                title: "Remote Creep".into(),
+                artist: "Someone".into(),
+                album: String::new(),
+                duration_ms: 0,
+            }],
+            artwork_path: None,
+        }];
+
+        let hits = offline_search_indices(&tracks, &favorites, &playlists, "creep");
+        assert_eq!(hits, vec![0]);
+        let hits = offline_search_indices(&tracks, &favorites, &playlists, "daft world");
+        assert_eq!(hits, vec![1]);
+        let hits = offline_search_indices(&tracks, &favorites, &playlists, "a");
+        assert_eq!(hits.len(), 3);
+        assert_eq!(hits.iter().collect::<HashSet<_>>().len(), 3);
+        assert!(offline_search_indices(&tracks, &favorites, &playlists, "   ").is_empty());
+        assert!(offline_search_indices(&tracks, &HashSet::new(), &[], "creep")
+            .contains(&0));
+    }
+
+    #[test]
+    fn offline_search_prioritises_favorites_and_playlists() {
+        let tracks = vec![
+            track("Creep", "Radiohead", "Pablo Honey"),
+            track("Creep (Acoustic)", "Radiohead", "Pablo Honey"),
+        ];
+        let favorites: HashSet<PathBuf> = [tracks[1].path.clone()].into_iter().collect();
+        let hits = offline_search_indices(&tracks, &favorites, &[], "creep");
+        assert_eq!(hits, vec![1, 0]);
     }
 
     #[test]

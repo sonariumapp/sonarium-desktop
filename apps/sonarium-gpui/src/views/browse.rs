@@ -391,6 +391,8 @@ pub(crate) fn render_search(
     let colors = &theme.colors;
     let query = app.search_query.trim().to_string();
     let mut content = div().flex().flex_col().gap(px(16.0));
+    let offline = !app.online && !app.strict_offline;
+    let network_allowed = app.network_allowed();
     if query.is_empty() && app.online_results.is_empty() {
         content = content.child(
             info_card(theme)
@@ -399,16 +401,41 @@ pub(crate) fn render_search(
                         .text_size(px(15.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(gpui_color(colors.foreground))
-                        .child("Search library & online streams"),
+                        .child(if network_allowed {
+                            "Search library & online streams"
+                        } else {
+                            "Search your offline library"
+                        }),
                 )
                 .child(
                     div()
                         .text_size(px(13.0))
                         .text_color(gpui_color(colors.muted_foreground))
-                        .child("Start typing in the search box above to filter local tracks or stream from YouTube and archive.org."),
+                        .child(if network_allowed {
+                            "Start typing in the search box above to filter local tracks or stream from YouTube and archive.org."
+                        } else if app.strict_offline {
+                            "Strict offline mode is on — searching local library, downloads, favorites and playlists only."
+                        } else {
+                            "You're offline — searching local library, downloads, favorites and playlists. Online search will resume when you reconnect."
+                        }),
                 ),
         );
         return content.into_any_element();
+    }
+
+    if !network_allowed {
+        content = content.child(
+            info_card(theme).child(
+                div()
+                    .text_size(px(13.0))
+                    .text_color(gpui_color(colors.muted_foreground))
+                    .child(if app.strict_offline {
+                        "Strict offline mode is on — showing local library, downloads, favorites and playlists only."
+                    } else {
+                        "You're offline — showing local library, downloads, favorites and playlists. Online search will resume when you reconnect."
+                    }),
+            ),
+        );
     }
 
     if !query.is_empty() {
@@ -423,18 +450,26 @@ pub(crate) fn render_search(
                     "search-online-unified",
                     if app.online_searching {
                         "Searching online…"
+                    } else if app.strict_offline {
+                        "Strict Offline — Local Only"
+                    } else if offline {
+                        "Offline — Local Search Only"
                     } else {
                         "Search Online"
                     },
                     ActionKind::Primary,
                     theme,
-                    !app.online_searching,
+                    !app.online_searching && network_allowed,
                     cx,
                     |this, _| this.search_online(),
                 )),
         );
 
-        let results = app.filtered_indices();
+        let results = if network_allowed {
+            app.filtered_indices()
+        } else {
+            app.offline_filtered_indices()
+        };
         content = content.child(
             div()
                 .text_size(px(13.0))
@@ -447,12 +482,19 @@ pub(crate) fn render_search(
                 ))),
         );
         if results.is_empty() {
+            let empty_note = if network_allowed {
+                "No local tracks matched. Press Enter or click Search Online above to stream from YouTube & Archive.org."
+            } else if app.strict_offline {
+                "No local tracks matched. Strict offline mode blocks online search."
+            } else {
+                "No local tracks matched. Online search is unavailable while offline — try again when the connection returns."
+            };
             content = content.child(
                 info_card(theme).child(
                     div()
                         .text_size(px(13.0))
                         .text_color(gpui_color(colors.muted_foreground))
-                        .child("No local tracks matched. Press Enter or click Search Online above to stream from YouTube & Archive.org."),
+                        .child(empty_note),
                 ),
             );
         } else {
@@ -850,11 +892,17 @@ pub(crate) fn render_artists(
                     .child("Loading tracklist from MusicBrainz…"),
             ));
         } else if app.online_album_tracks.is_empty() {
+            let message = if !app.network_allowed() {
+                "Online album tracklists are unavailable offline. Local library, downloads and playlists still work."
+                    .to_string()
+            } else {
+                format!("No tracks found for {rg_id}.")
+            };
             view = view.child(info_card(theme).child(
                 div()
                     .text_size(px(13.0))
                     .text_color(gpui_color(colors.muted_foreground))
-                    .child(SharedString::from(format!("No tracks found for {rg_id}."))),
+                    .child(SharedString::from(message)),
             ));
         } else {
             let mut rows = div().flex().flex_col().gap(px(4.0));
@@ -1023,12 +1071,14 @@ pub(crate) fn render_artists(
                                         "artist-detail-online",
                                         if app.online_artist_loading {
                                             "Loading Online…"
+                                        } else if !app.network_allowed() {
+                                            "Online Discography Offline"
                                         } else {
                                             "Online Discography"
                                         },
                                         ActionKind::Quiet,
                                         theme,
-                                        !app.online_artist_loading,
+                                        !app.online_artist_loading && app.network_allowed(),
                                         cx,
                                         move |this, _| this.browse_online_artist(fetch_artist.clone()),
                                     )),
@@ -1717,7 +1767,7 @@ pub(crate) fn render_playlists(
                                             format!("Download All ({rem_count})"),
                                             ActionKind::Secondary,
                                             theme,
-                                            !app.strict_offline,
+                                            app.network_allowed(),
                                             cx,
                                             move |this, _| this.download_playlist_all(&dl_id),
                                         ))

@@ -23,6 +23,8 @@ pub enum ApiError {
     InvalidBaseUrl(String),
     #[error("blocked API target: {0}")]
     BlockedTarget(String),
+    #[error("offline: {0}")]
+    Offline(String),
     #[error("network error: {0}")]
     Network(String),
     #[error("API returned {status}: {code}: {message}")]
@@ -103,6 +105,15 @@ impl SonariumApi {
         authenticated: bool,
     ) -> Result<T, ApiError> {
         let url = format!("{}{}", self.base_url, path);
+        let parsed_url = reqwest::Url::parse(&url)
+            .map_err(|err| ApiError::InvalidBaseUrl(err.to_string()))?;
+        if let Err(reason) = crate::offline::check_url(&parsed_url) {
+            return Err(if crate::offline::is_strict_offline() {
+                ApiError::BlockedTarget(reason)
+            } else {
+                ApiError::Offline(reason)
+            });
+        }
         let mut headers = HeaderMap::new();
         let request_id = uuid::Uuid::new_v4().to_string();
         headers.insert(
@@ -419,5 +430,36 @@ mod tests {
         api.set_token(Some("secret".into()));
         let me = api.me().await.unwrap();
         assert_eq!(me.account["id"], "a1");
+    }
+
+    #[tokio::test]
+    async fn fails_fast_when_offline_but_keeps_loopback() {
+        let _guard = crate::offline::OFFLINE_TEST_LOCK.lock().unwrap();
+        crate::offline::set_strict_offline_enabled(false);
+        crate::offline::set_online(false);
+
+        let api = SonariumApi::new("https://api.sonarium.app").unwrap();
+        let error = api.health().await.expect_err("remote API must fail offline");
+        assert!(matches!(error, ApiError::Offline(_)), "{error:?}");
+        assert!(error.to_string().contains("offline"), "{error}");
+
+        use axum::routing::get;
+        use axum::Router;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let _ = axum::serve(
+                listener,
+                Router::new().route(
+                    "/health",
+                    get(|| async { axum::Json(serde_json::json!({"status":"ok"})) }),
+                ),
+            )
+            .await;
+        });
+        let local = SonariumApi::new(format!("http://127.0.0.1:{port}")).unwrap();
+        assert_eq!(local.health().await.unwrap().status, "ok");
+
+        crate::offline::set_online(true);
     }
 }
