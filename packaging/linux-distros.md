@@ -1,4 +1,4 @@
-# gentoo, void and nix packaging
+# gentoo, void, nix, OmniOS and OmniPM packaging
 
 beta recipes for sonarium desktop `1.0.0-beta.1`, native GPUI binary
 (`cargo build --release --locked -p sonarium-gpui` -> `target/release/sonarium`).
@@ -80,12 +80,54 @@ sonarium-desktop = pkgs.callPackage ./path/to/packaging/nix/package.nix { };
 if a future `Cargo.lock` changes, Nix uses it directly; Gentoo's `CRATES` list
 still needs regenerating from `Cargo.lock` and Void needs its checksum updated.
 
+## omnios
+
+[OmniOS](https://github.com/ArchMagikXIII/OmniOS) is an independent LFS-based
+Linux distro (not illumos OmniOS). it uses
+[OmniPM](https://github.com/ArchMagikXIII/OmniPM) (`omni`) and the `.omni`
+package format: tar.zst with `.PKGINFO` (`pkgname=sonarium-desktop`,
+`pkgver=1.0.0-beta.1`, `arch=x86_64`, deps), optional `.INSTALL` and payload
+under `/`.
+
+`omnios/sonarium-desktop.recipe` is the OmniOS recipe; copy it into OmniOS
+`packages/recipes/`. it builds from the prebuilt release tarball, so no cargo
+or rust is needed on OmniOS. runtime deps: `libxcb`, `libxkbcommon`,
+`libxkbcommon-x11`, `alsa-lib`, `vulkan-icd-loader`, `wayland`, `mesa`,
+`pipewire`, `wireplumber`. audio uses ALSA through PipeWire (`pipewire` provides
+the server/ALSA plugin and `pw-dump`, `wireplumber` the session manager).
+
+build a `.omni` locally from the release binary:
+
+```sh
+./packaging/build-omnios.sh
+sudo omni install ./dist/sonarium-desktop-1.0.0-beta.1.omni
+```
+
+see `omnios/README.md` for recipe notes.
+
+## omnipm
+
+`build-omnipm.sh` builds OmniPM's Omni-native format (`.omni.tar.zst` with
+`.omni-meta.json`):
+
+```sh
+./packaging/build-omnipm.sh
+```
+
+output: `dist/sonarium-desktop-1.0.0-beta.1-x86_64.omni.tar.zst`. see
+`omnipm/README.md` for exactly supported install usage.
+
+the OmniOS and OmniPM packages are built and validated against the format
+locally; they were not run on OmniOS hardware here.
+
 ## remaining release steps
 
 1. confirm the release workflow uploads `sonarium-desktop-1.0.0-beta.1.tar.gz`
-   (same expectation as Arch and Gentoo; otherwise switch all source recipes to
-   the GitHub tag archive).
+   (same expectation as Arch, Gentoo and OmniOS; otherwise switch all source
+   recipes to the GitHub tag archive).
 2. fill the tarball sha256 in `packaging/void/template` (replacing
    `SOURCE_SHA256`), and generate the Gentoo `Manifest`.
 3. run `xbps-src pkg`, `ebuild ... manifest` / `pkgcheck`, and `nix build` on a
    machine with the matching tooling; none were run here.
+4. build and test the `.omni` and `.omni.tar.zst` packages on OmniOS/OmniPM;
+   the builders were only checked against the package format locally.

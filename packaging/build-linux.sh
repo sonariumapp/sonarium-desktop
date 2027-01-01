@@ -165,6 +165,12 @@ else
   echo "Skipping AppImage: appimagetool unavailable for $ARCH" >&2
 fi
 
-# 5. SHA-256 checksums
+# 5. OmniOS .omni package
+SONARIUM_BIN="$BIN" SONARIUM_DIST_DIR="$DIST" ARCH="$ARCH" bash "$SCRIPT_DIR/build-omnios.sh" "$VERSION"
+
+# 6. OmniPM native package
+SONARIUM_BIN="$BIN" SONARIUM_DIST_DIR="$DIST" ARCH="$ARCH" bash "$SCRIPT_DIR/build-omnipm.sh" "$VERSION"
+
+# 7. SHA-256 checksums
 (cd "$DIST" && find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -printf '%f\n' | sort | xargs -r sha256sum > SHA256SUMS.txt)
 echo "Updated $DIST/SHA256SUMS.txt"

@@ -14,9 +14,9 @@ core and is not a focus.
 - native audio through ALSA/PipeWire (rodio); an optional preferred output device can be pinned via `audio-device.txt` or `SONARIUM_AUDIO_DEVICE`
 - no gstreamer, webkit2gtk or gtk runtime dependency for the native GPUI shell
 
-packages for 1.0.0-beta.1: AppImage, tar.gz, .deb, .rpm, Flatpak and Arch/AUR PKGBUILDs, including VAUR (https://github.com/bflycomputer/vaur). `packaging/` builds them; `.github/workflows/release-desktop.yml` is the native release workflow.
+packages for 1.0.0-beta.1: AppImage, tar.gz, .deb, .rpm, Flatpak, Arch/AUR PKGBUILDs (including VAUR (https://github.com/bflycomputer/vaur)) and OmniOS `.omni` (OmniPM). `packaging/` builds them, including `packaging/omnios/` (recipe) and `packaging/build-omnios.sh` / `packaging/build-omnipm.sh`; `.github/workflows/release-desktop.yml` is the native release workflow.
 
-snap is not supported. snap confinement and the snap store create packaging and runtime friction for a native Wayland/X11 player; use `unsnap` (https://github.com/popey/unsnap) or an active fork with the updated snap-to-flatpak list (https://github.com/ptrlow1/unsnap, https://github.com/robje/unsnap) to migrate to Flatpak. nix, void and gentoo are targets.
+snap is not supported. snap confinement and the snap store create packaging and runtime friction for a native Wayland/X11 player; use `unsnap` (https://github.com/popey/unsnap) or an active fork with the updated snap-to-flatpak list (https://github.com/ptrlow1/unsnap, https://github.com/robje/unsnap) to migrate to Flatpak. nix, void and gentoo recipes are included; OmniOS/OmniPM packages are built and validated against the package format locally, not run on OmniOS hardware here.
 
 ## windows
 

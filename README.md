@@ -8,7 +8,7 @@ for linux, windows and macos, built on the sonarium core.
 
 sonarium is a desktop music player built on the sonarium core. it uses the sonarium plugin and theme registries.
 
-v1.0.0-beta.1 is the first public beta. it is packaged and released as AppImage, tar.gz, .deb, .rpm, Flatpak and Arch/AUR packages (AUR PKGBUILDs are in `aur/`). snap is not supported.
+v1.0.0-beta.1 is the first public beta. it is packaged and released as AppImage, tar.gz, .deb, .rpm, Flatpak and Arch/AUR packages (AUR PKGBUILDs are in `aur/`). the repo also carries OmniOS `.omni` (OmniPM) recipes and builders in `packaging/omnios/` and `packaging/omnipm/`. snap is not supported.
 
 ## what it does
 
@@ -22,7 +22,7 @@ v1.0.0-beta.1 is the first public beta. it is packaged and released as AppImage,
 
 ## install
 
-released as `v1.0.0-beta.1`. Linux packages: AppImage, tar.gz, .deb, .rpm, Flatpak and Arch/AUR (including [VAUR](https://github.com/bflycomputer/vaur)). use `SONARIUM_VERSION=1.0.0-beta.1 sh install.sh` for the AppImage, or see [docs/install.md](docs/install.md) and the [1.0.0-beta.1 release notes](docs/releases/1.0.0-beta.1.md).
+released as `v1.0.0-beta.1`. Linux packages: AppImage, tar.gz, .deb, .rpm, Flatpak, Arch/AUR (including [VAUR](https://github.com/bflycomputer/vaur)) and OmniOS `.omni` (OmniPM). use `SONARIUM_VERSION=1.0.0-beta.1 sh install.sh` for the AppImage, or see [docs/install.md](docs/install.md) and the [1.0.0-beta.1 release notes](docs/releases/1.0.0-beta.1.md).
 
 snap is not supported. if you are moving off snap use [unsnap](https://github.com/popey/unsnap) / [ptrlow1/unsnap](https://github.com/ptrlow1/unsnap) / [robje/unsnap](https://github.com/robje/unsnap) to migrate to Flatpak.
 
@@ -37,7 +37,7 @@ cargo test --workspace
 cargo build --release -p sonarium-gpui
 ```
 
-package locally on linux (produces `.tar.gz`, `.deb`, `.rpm`, `.AppImage` and checksums in `dist/`; see also `packaging/build-flatpak.sh` and `aur/`):
+package locally on linux (produces `.tar.gz`, `.deb`, `.rpm`, `.AppImage` and checksums in `dist/`; see also `packaging/build-flatpak.sh`, `packaging/build-omnios.sh`, `packaging/build-omnipm.sh` and `aur/`):
 
 ```sh
 ./packaging/build-linux.sh

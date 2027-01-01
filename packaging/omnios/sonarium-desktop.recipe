@@ -1,0 +1,38 @@
+PKGNAME=sonarium-desktop
+PKGVER=1.0.0-beta.1
+PKGARCH=x86_64
+PKGDESC="Native GPUI desktop music player"
+SOURCE_URL="https://github.com/sonariumapp/sonarium-desktop/releases/download/v$PKGVER/Sonarium-$PKGVER-linux-x86_64.tar.gz"
+SOURCE_FILE="Sonarium-$PKGVER-linux-x86_64.tar.gz"
+SHA256="9efba32b0b291db5e1836ee2e8702e5e81e32dd32042e79ed63337916e4ae864"
+DEPENDS="libxcb libxkbcommon libxkbcommon-x11 alsa-lib vulkan-icd-loader wayland mesa pipewire wireplumber"
+build() {
+  install -Dm755 sonarium "$DESTDIR/usr/bin/sonarium"
+  if command -v strip >/dev/null 2>&1; then
+    strip --strip-unneeded "$DESTDIR/usr/bin/sonarium" || true
+  fi
+  install -Dm644 com.sonarium.desktop.desktop "$DESTDIR/usr/share/applications/com.sonarium.desktop.desktop"
+  install -Dm644 com.sonarium.desktop.metainfo.xml "$DESTDIR/usr/share/metainfo/com.sonarium.desktop.metainfo.xml"
+  install -Dm644 LICENSE "$DESTDIR/usr/share/licenses/sonarium/LICENSE"
+  install -Dm644 com.sonarium.desktop.png "$DESTDIR/usr/share/icons/hicolor/512x512/apps/com.sonarium.desktop.png"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+EOF
+}

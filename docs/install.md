@@ -1,8 +1,9 @@
 # install
 
 sonarium desktop v1.0.0-beta.1 is the first public beta; there is no stable
-release yet. Linux packages: AppImage, tar.gz, .deb, .rpm, Flatpak and
-Arch/AUR PKGBUILDs, including [VAUR](https://github.com/bflycomputer/vaur).
+release yet. Linux packages: AppImage, tar.gz, .deb, .rpm, Flatpak,
+Arch/AUR PKGBUILDs (including [VAUR](https://github.com/bflycomputer/vaur))
+and OmniOS `.omni` (OmniPM).
 snap packages are not supported; if you are migrating off snap, see
 [unsnap](https://github.com/popey/unsnap) and its active forks
 ([ptrlow1/unsnap](https://github.com/ptrlow1/unsnap),
@@ -41,9 +42,9 @@ runs it silently. `SONARIUM_VERSION` pins a version.
 
 ## distro packages
 
-appimage, tar.gz, flatpak, deb, rpm and Arch/AUR packages are supported for the
-1.0.0-beta.1 release. see `docs/platform-support.md`, `packaging/` and `aur/`.
-snap is not supported.
+appimage, tar.gz, flatpak, deb, rpm, Arch/AUR and OmniOS `.omni` (OmniPM)
+packages are supported for the 1.0.0-beta.1 release. see
+`docs/platform-support.md`, `packaging/` and `aur/`. snap is not supported.
 
 ### flatpak
 
@@ -68,6 +69,34 @@ yay -Scc --aur
 for paru, set `AurUrl = https://vaur.butterfly.so` under `[options]` in
 `/etc/paru.conf` (or `~/.config/paru/paru.conf`) and clear the cache with
 `paru -Sccd --aur`.
+
+### omnios / omnipm
+
+[OmniOS](https://github.com/ArchMagikXIII/OmniOS) is an independent LFS-based
+Linux distro using [OmniPM](https://github.com/ArchMagikXIII/OmniPM) (`omni`)
+and `.omni` packages (tar.zst with `.PKGINFO`, optional `.INSTALL` and payload
+under `/`). the recipe is `packaging/omnios/sonarium-desktop.recipe`; copy it
+into OmniOS `packages/recipes/`. it builds from the prebuilt release tarball
+and does not need cargo or rust on OmniOS.
+
+build a `.omni` locally with `./packaging/build-omnios.sh`
+(`dist/sonarium-desktop-1.0.0-beta.1.omni`), then install it with `omni`:
+
+```sh
+sudo omni install ./sonarium-desktop-1.0.0-beta.1.omni
+```
+
+runtime deps: `libxcb`, `libxkbcommon`, `libxkbcommon-x11`, `alsa-lib`,
+`vulkan-icd-loader`, `wayland`, `mesa`, `pipewire`, `wireplumber`. audio uses
+ALSA through PipeWire; the package pulls `pipewire` and `wireplumber` for the
+server/session manager and `pw-dump` device lookup.
+
+OmniPM's own native format (`.omni.tar.zst` with `.omni-meta.json`) is built by
+`./packaging/build-omnipm.sh` (`dist/sonarium-desktop-1.0.0-beta.1-x86_64.omni.tar.zst`);
+see `packaging/omnipm/README.md` for supported install usage.
+
+these packages are built and checked against the format locally, not run on
+OmniOS hardware here.
 
 ## uninstall
 

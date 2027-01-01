@@ -62,6 +62,8 @@ jobs:
             file \
             rpm \
             libvulkan-dev \
+            zstd \
+            libarchive-tools \
             curl
 
       - name: Setup Rust
