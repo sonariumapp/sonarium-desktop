@@ -1284,16 +1284,16 @@ pub(crate) fn render_lyrics(
             .into_any_element();
     };
 
-    let key = lyrics::track_key(&artist, &title);
+    let key = app.current_lyrics_key().unwrap_or_default();
     let offset_ms = app.lyrics_offsets.get(&key).copied().unwrap_or(0);
     let pos_ms = app.engine.position().as_millis().min(u64::MAX as u128) as u64;
-    let is_loading = app.lyrics_loading_key.as_deref() == Some(key.as_str());
+    let is_loading = app.lyrics.loading_for(&key);
+    let visible_doc = app.lyrics.document_for(&key);
+    let lyrics_error = app.lyrics.error_for(&key).map(str::to_string);
 
     let mut content = div().flex().flex_col().gap(px(16.0));
 
-    let source_label = app
-        .lyrics_doc
-        .as_ref()
+    let source_label = visible_doc
         .map(|d| d.source.clone())
         .unwrap_or_else(|| {
             if is_loading {
@@ -1518,7 +1518,7 @@ pub(crate) fn render_lyrics(
             .into_any_element();
     }
 
-    if let Some(err) = &app.lyrics_error {
+    if let Some(err) = &lyrics_error {
         right_col = right_col.child(
             info_card(theme).child(
                 div()
@@ -1529,7 +1529,7 @@ pub(crate) fn render_lyrics(
         );
     }
 
-    let Some(doc) = app.lyrics_doc.as_ref() else {
+    let Some(doc) = visible_doc else {
         right_col = right_col.child(
             info_card(theme).child(
                 div()

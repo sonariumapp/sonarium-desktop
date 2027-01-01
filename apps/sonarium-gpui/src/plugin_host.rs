@@ -12,8 +12,9 @@ use sonarium_plugin_ui::{ActionKind, Tone, UiListItem, UiRowAction};
 
 use crate::library::{desktop_data_dir, ArtworkCache};
 use crate::lyrics::{
-    load_cached_lyrics, load_local_lyrics, parse_lrc, save_cached_lyrics, LyricsDocument,
-    LyricsKind,
+    build_lyrics_target, clean_artist_for_lookup, clean_title_for_ovh, load_cached_lyrics,
+    load_local_lyrics, matches_target, parse_lrc, pick_best_match, save_cached_lyrics,
+    LyricsDocument, LyricsKind, MatchCandidate,
 };
 use crate::metadata::MetadataOverride;
 
@@ -110,6 +111,7 @@ pub enum PluginHostEvent {
     },
     LyricsLoaded {
         key: String,
+        request_id: u64,
         document: Option<LyricsDocument>,
         error: Option<String>,
     },
@@ -2168,10 +2170,15 @@ async fn run_lyrics_fetch(
     tx: &Sender<PluginHostEvent>,
 ) {
     let key = params.get("key").and_then(Value::as_str).unwrap_or("").to_string();
+    let request_id = params
+        .get("request_id")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
     let title = params.get("title").and_then(Value::as_str).unwrap_or("").trim().to_string();
     let artist = params.get("artist").and_then(Value::as_str).unwrap_or("").trim().to_string();
     let album = params.get("album").and_then(Value::as_str).unwrap_or("").trim().to_string();
-    let duration_s = params.get("duration_ms").and_then(Value::as_u64).unwrap_or(0) / 1000;
+    let duration_ms = params.get("duration_ms").and_then(Value::as_u64).unwrap_or(0);
+    let duration_s = duration_ms / 1000;
     let force_refresh = params.get("force").and_then(Value::as_bool).unwrap_or(false);
     let track_path = params.get("track_path").and_then(Value::as_str).map(PathBuf::from);
     let data_dir = params
@@ -2179,62 +2186,59 @@ async fn run_lyrics_fetch(
         .and_then(Value::as_str)
         .map(PathBuf::from);
 
-    if title.is_empty() {
+    let send_loaded = |document: Option<LyricsDocument>, error: Option<String>| {
         let _ = tx.send(PluginHostEvent::LyricsLoaded {
-            key,
-            document: None,
-            error: Some("No track title to look up".to_string()),
+            key: key.clone(),
+            request_id,
+            document,
+            error,
         });
+    };
+
+    if title.is_empty() {
+        send_loaded(None, Some("No track title to look up".to_string()));
         return;
     }
 
     // check local first
     if !force_refresh {
         if let Some(ref path) = track_path {
-            if let Some(doc) = load_local_lyrics(path, &artist, &title) {
-                let _ = tx.send(PluginHostEvent::LyricsLoaded {
-                    key,
-                    document: Some(doc),
-                    error: None,
-                });
+            if let Some(doc) = load_local_lyrics(path, &key, &artist, &title) {
+                send_loaded(Some(doc), None);
                 return;
             }
         }
         if let Some(ref dir) = data_dir {
             if let Some(doc) = load_cached_lyrics(dir, &key) {
-                let _ = tx.send(PluginHostEvent::LyricsLoaded {
-                    key,
-                    document: Some(doc),
-                    error: None,
-                });
+                send_loaded(Some(doc), None);
                 return;
             }
         }
     }
 
     if sonarium_core::offline::is_strict_offline() {
-        let _ = tx.send(PluginHostEvent::LyricsLoaded {
-            key,
-            document: None,
-            error: Some("Offline mode: no local or cached lyrics found".to_string()),
-        });
+        send_loaded(
+            None,
+            Some("Offline mode: no local or cached lyrics found".to_string()),
+        );
         return;
     }
 
-    // lrclib exact
+    let target = build_lyrics_target(&artist, &title, duration_ms);
     let clean_artist = if artist.eq_ignore_ascii_case("unknown artist") {
-        ""
+        String::new()
     } else {
-        artist.as_str()
+        target.artist.clone()
     };
     let mut found: Option<LyricsDocument> = None;
 
-    if !clean_artist.is_empty() {
+    // lrclib exact
+    if !clean_artist.is_empty() && !target.title.is_empty() {
         if let Ok(mut url) = url::Url::parse("https://lrclib.net/api/get") {
             {
                 let mut pairs = url.query_pairs_mut();
-                pairs.append_pair("track_name", &title);
-                pairs.append_pair("artist_name", clean_artist);
+                pairs.append_pair("track_name", &target.title);
+                pairs.append_pair("artist_name", &clean_artist);
                 if !album.is_empty()
                     && !album.eq_ignore_ascii_case("unknown album")
                     && !album.eq_ignore_ascii_case("youtube")
@@ -2249,50 +2253,86 @@ async fn run_lyrics_fetch(
             if let Ok(resp) = client.get(url).send().await {
                 if resp.status().is_success() {
                     if let Ok(json) = resp.json::<Value>().await {
-                        found = parse_lrclib_entry(&json, &key, &title, &artist);
+                        let entry_title = json
+                            .get("trackName")
+                            .and_then(Value::as_str)
+                            .unwrap_or("");
+                        let entry_artist = json
+                            .get("artistName")
+                            .and_then(Value::as_str)
+                            .unwrap_or("");
+                        if matches_target(&target, entry_title, entry_artist) {
+                            found = parse_lrclib_entry(&json, &key, &title, &artist);
+                        }
                     }
                 }
             }
         }
     }
 
-    // lrclib search fallback if
+    // lrclib search fallback if exact lookup missed
     if found.is_none() {
         let query = if clean_artist.is_empty() {
-            title.clone()
+            target.title.clone()
         } else {
-            format!("{clean_artist} {title}")
+            format!("{clean_artist} {}", target.title)
         };
-        if let Ok(mut url) = url::Url::parse("https://lrclib.net/api/search") {
-            url.query_pairs_mut().append_pair("q", &query);
-            match client.get(url).send().await {
-                Ok(resp) if resp.status().is_success() => {
-                    if let Ok(Value::Array(arr)) = resp.json::<Value>().await {
-                        let mut best_plain: Option<LyricsDocument> = None;
-                        for entry in &arr {
-                            if let Some(doc) = parse_lrclib_entry(entry, &key, &title, &artist) {
-                                if doc.kind == LyricsKind::Synced {
-                                    found = Some(doc);
-                                    break;
+        if !query.trim().is_empty() {
+            if let Ok(mut url) = url::Url::parse("https://lrclib.net/api/search") {
+                url.query_pairs_mut().append_pair("q", query.trim());
+                match client.get(url).send().await {
+                    Ok(resp) if resp.status().is_success() => {
+                        if let Ok(Value::Array(arr)) = resp.json::<Value>().await {
+                            let mut candidates: Vec<MatchCandidate<&Value>> = Vec::new();
+                            for entry in &arr {
+                                let entry_title = entry
+                                    .get("trackName")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("");
+                                let entry_artist = entry
+                                    .get("artistName")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("");
+                                let synced = entry
+                                    .get("syncedLyrics")
+                                    .and_then(Value::as_str)
+                                    .is_some_and(|s| !s.trim().is_empty());
+                                let plain = entry
+                                    .get("plainLyrics")
+                                    .and_then(Value::as_str)
+                                    .is_some_and(|s| !s.trim().is_empty());
+                                let instrumental = entry
+                                    .get("instrumental")
+                                    .and_then(Value::as_bool)
+                                    == Some(true);
+                                if !synced && !plain && !instrumental {
+                                    continue;
                                 }
-                                if best_plain.is_none() {
-                                    best_plain = Some(doc);
-                                }
+                                let duration_sec = entry
+                                    .get("duration")
+                                    .and_then(Value::as_f64)
+                                    .unwrap_or(0.0);
+                                candidates.push(MatchCandidate {
+                                    title: entry_title.to_string(),
+                                    artist: entry_artist.to_string(),
+                                    duration_sec,
+                                    has_synced: synced,
+                                    value: entry,
+                                });
+                            }
+                            if let Some((best, _)) = pick_best_match(&candidates, &target) {
+                                found = parse_lrclib_entry(best.value, &key, &title, &artist);
                             }
                         }
-                        if found.is_none() {
-                            found = best_plain;
-                        }
                     }
-                }
-                Ok(_) => {}
-                Err(err) => {
-                    let _ = tx.send(PluginHostEvent::LyricsLoaded {
-                        key,
-                        document: None,
-                        error: Some(format!("LRCLIB lookup failed: {}", err.without_url())),
-                    });
-                    return;
+                    Ok(_) => {}
+                    Err(err) => {
+                        send_loaded(
+                            None,
+                            Some(format!("LRCLIB lookup failed: {}", err.without_url())),
+                        );
+                        return;
+                    }
                 }
             }
         }
@@ -2300,12 +2340,12 @@ async fn run_lyrics_fetch(
 
     // netease backup (sometimes returns pureMusic)
     if found.is_none() {
-        found = fetch_netease_lyrics(client, &key, &title, clean_artist).await;
+        found = fetch_netease_lyrics(client, &key, &target, &title, &artist).await;
     }
 
     // last resort lyrics.ovh
     if found.is_none() && !clean_artist.is_empty() {
-        found = fetch_lyrics_ovh(client, &key, &title, clean_artist).await;
+        found = fetch_lyrics_ovh(client, &key, &target, &title, &artist).await;
     }
 
     if let Some(ref doc) = found {
@@ -2314,30 +2354,30 @@ async fn run_lyrics_fetch(
         }
     }
 
-    let _ = tx.send(PluginHostEvent::LyricsLoaded {
-        key,
-        document: found,
-        error: None,
-    });
+    send_loaded(found, None);
 }
 
 async fn fetch_netease_lyrics(
     client: &reqwest::Client,
     key: &str,
-    title: &str,
-    artist: &str,
+    target: &crate::lyrics::LyricsTarget,
+    fallback_title: &str,
+    fallback_artist: &str,
 ) -> Option<LyricsDocument> {
-    let query = if artist.is_empty() {
-        title.to_string()
+    let query = if target.artist.trim().is_empty() {
+        target.title.trim().to_string()
     } else {
-        format!("{artist} {title}")
+        format!("{} {}", target.artist.trim(), target.title.trim())
     };
+    if query.trim().is_empty() {
+        return None;
+    }
     let mut search_url = url::Url::parse("https://music.163.com/api/search/get").ok()?;
     search_url
         .query_pairs_mut()
-        .append_pair("s", &query)
+        .append_pair("s", query.trim())
         .append_pair("type", "1")
-        .append_pair("limit", "3");
+        .append_pair("limit", "8");
     let search_resp = client
         .get(search_url)
         .header("Referer", "https://music.163.com/")
@@ -2349,9 +2389,52 @@ async fn fetch_netease_lyrics(
         return None;
     }
     let search_json: Value = search_resp.json().await.ok()?;
-    let song_id = search_json
-        .pointer("/result/songs/0/id")
-        .and_then(Value::as_i64)?;
+    let songs = search_json
+        .pointer("/result/songs")
+        .and_then(Value::as_array)?;
+    let candidates: Vec<MatchCandidate<&Value>> = songs
+        .iter()
+        .map(|song| {
+            let title = song
+                .get("name")
+                .or_else(|| song.get("song"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let artist = song
+                .get("artists")
+                .or_else(|| song.get("ar"))
+                .and_then(Value::as_array)
+                .map(|artists| {
+                    artists
+                        .iter()
+                        .filter_map(|entry| entry.get("name").and_then(Value::as_str))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .unwrap_or_default();
+            let duration_sec = song
+                .get("duration")
+                .or_else(|| song.get("dt"))
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0)
+                / 1000.0;
+            MatchCandidate {
+                title: title.to_string(),
+                artist,
+                duration_sec,
+                has_synced: true,
+                value: song,
+            }
+        })
+        .collect();
+    let (best, _) = pick_best_match(&candidates, target)?;
+    let song_id = best
+        .value
+        .get("id")
+        .and_then(|v| {
+            v.as_i64()
+                .or_else(|| v.as_str().and_then(|s| s.parse::<i64>().ok()))
+        })?;
 
     let mut lyr_url = url::Url::parse("https://music.163.com/api/song/lyric").ok()?;
     lyr_url
@@ -2375,8 +2458,8 @@ async fn fetch_netease_lyrics(
     {
         return Some(LyricsDocument {
             key: key.to_string(),
-            title: title.to_string(),
-            artist: artist.to_string(),
+            title: fallback_title.to_string(),
+            artist: fallback_artist.to_string(),
             source: "NetEase".to_string(),
             kind: LyricsKind::Instrumental,
             lines: Vec::new(),
@@ -2389,8 +2472,8 @@ async fn fetch_netease_lyrics(
     }
     Some(LyricsDocument {
         key: key.to_string(),
-        title: title.to_string(),
-        artist: artist.to_string(),
+        title: fallback_title.to_string(),
+        artist: fallback_artist.to_string(),
         source: if kind == LyricsKind::Synced {
             "NetEase (synced)".to_string()
         } else {
@@ -2404,15 +2487,21 @@ async fn fetch_netease_lyrics(
 async fn fetch_lyrics_ovh(
     client: &reqwest::Client,
     key: &str,
-    title: &str,
-    artist: &str,
+    target: &crate::lyrics::LyricsTarget,
+    fallback_title: &str,
+    fallback_artist: &str,
 ) -> Option<LyricsDocument> {
+    let lookup_artist = clean_artist_for_lookup(&target.artist);
+    let lookup_title = clean_title_for_ovh(&target.title);
+    if lookup_artist.is_empty() || lookup_title.is_empty() {
+        return None;
+    }
     let mut url = url::Url::parse("https://api.lyrics.ovh/v1/").ok()?;
     {
         let mut segs = url.path_segments_mut().ok()?;
         segs.pop_if_empty();
-        segs.push(artist);
-        segs.push(title);
+        segs.push(&lookup_artist);
+        segs.push(&lookup_title);
     }
     let resp = client
         .get(url)
@@ -2439,8 +2528,8 @@ async fn fetch_lyrics_ovh(
     }
     Some(LyricsDocument {
         key: key.to_string(),
-        title: title.to_string(),
-        artist: artist.to_string(),
+        title: fallback_title.to_string(),
+        artist: fallback_artist.to_string(),
         source: "lyrics.ovh (plain)".to_string(),
         kind: LyricsKind::Plain,
         lines,
