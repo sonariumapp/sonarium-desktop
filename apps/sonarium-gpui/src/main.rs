@@ -229,6 +229,7 @@ pub(crate) struct SonariumApp {
     pub(crate) dragging_playlist_pos: Option<(String, usize)>,
     pub(crate) online_results: Vec<OnlineTrack>,
     pub(crate) online_searching: bool,
+    pub(crate) online_search_generation: u64,
     pub(crate) shuffle_enabled: bool,
     pub(crate) unshuffled_queue: Vec<usize>,
     pub(crate) unshuffled_remote_queue: Vec<library::RemoteTrackRef>,
@@ -472,6 +473,7 @@ impl SonariumApp {
             dragging_playlist_pos: None,
             online_results: Vec::new(),
             online_searching: false,
+            online_search_generation: 0,
             shuffle_enabled: false,
             unshuffled_queue: Vec::new(),
             unshuffled_remote_queue: Vec::new(),
@@ -794,7 +796,14 @@ impl SonariumApp {
                     self.effect_log.push(summary.clone());
                     self.status_message = summary;
                 }
-                PluginHostEvent::OnlineResults { provider, items } => {
+                PluginHostEvent::OnlineResults {
+                    provider,
+                    items,
+                    generation,
+                } => {
+                    if !online_results_are_current(generation, self.online_search_generation) {
+                        continue;
+                    }
                     self.online_searching = false;
                     let count = items.len();
                     self.online_results = items;
@@ -1486,7 +1495,7 @@ impl SonariumApp {
         }
         self.online = online;
         if !online {
-            self.online_searching = false;
+            self.invalidate_online_search();
             self.stream_candidates_loading = false;
             self.online_artist_loading = false;
             self.online_album_loading = false;
@@ -1692,11 +1701,36 @@ impl SonariumApp {
         self.status_message = format!("Streaming provider: {next}");
     }
 
+    pub(crate) fn invalidate_online_search(&mut self) {
+        self.next_online_search_generation();
+        self.online_results.clear();
+        self.online_searching = false;
+        self.pending_online_search = false;
+    }
+
+    pub(crate) fn next_online_search_generation(&mut self) -> u64 {
+        loop {
+            self.online_search_generation = self.online_search_generation.wrapping_add(1);
+            if self.online_search_generation != 0 {
+                return self.online_search_generation;
+            }
+        }
+    }
+
+    pub(crate) fn set_search_query(&mut self, query: impl Into<String>) {
+        let query = query.into();
+        self.search_input.set(query.clone());
+        self.search_query = query;
+        self.invalidate_online_search();
+    }
+
     pub(crate) fn search_online(&mut self) {
         let query = self.search_query.trim().to_string();
         if query.is_empty() {
             return;
         }
+        let generation = self.next_online_search_generation();
+        self.online_results.clear();
         if !self.network_allowed() {
             self.online_searching = false;
             if !self.strict_offline {
@@ -1720,6 +1754,7 @@ impl SonariumApp {
                 "query": query,
                 "binary": self.configured_ytdlp_binary(),
                 "endpoint": self.configured_monochrome_endpoint(),
+                "generation": generation,
             }),
         );
     }
@@ -1909,6 +1944,8 @@ impl SonariumApp {
         if query.is_empty() {
             return;
         }
+        let generation = self.next_online_search_generation();
+        self.online_results.clear();
         if !self.network_allowed() {
             self.online_searching = false;
             self.status_message = self.network_block_message();
@@ -1923,6 +1960,7 @@ impl SonariumApp {
                 "query": query,
                 "binary": self.configured_ytdlp_binary(),
                 "endpoint": self.configured_monochrome_endpoint(),
+                "generation": generation,
             }),
         );
     }
@@ -1933,6 +1971,8 @@ impl SonariumApp {
         if query.is_empty() {
             return;
         }
+        let generation = self.next_online_search_generation();
+        self.online_results.clear();
         if !self.network_allowed() {
             self.online_searching = false;
             self.status_message = self.network_block_message();
@@ -1945,6 +1985,7 @@ impl SonariumApp {
             "online.archive.search".to_string(),
             serde_json::json!({
                 "query": query,
+                "generation": generation,
             }),
         );
     }
@@ -2404,7 +2445,11 @@ impl SonariumApp {
         }
         let key = event.keystroke.key.as_str();
         let mods = event.keystroke.modifiers;
-        if self.view == View::Search && !mods.control && !mods.alt && !mods.platform {
+        let edit_key = text_input::TextState::is_consumed_key(key, mods);
+        if self.view == View::Search
+            && !mods.alt
+            && ((!mods.control && !mods.platform) || edit_key)
+        {
             let before = self.search_input.value.clone();
             let enter = self.search_input.handle_key(event, cx);
             if enter {
@@ -2416,8 +2461,10 @@ impl SonariumApp {
             }
             if self.search_input.value != before {
                 self.search_query = self.search_input.value.clone();
-                self.online_results.clear();
-                self.online_searching = false;
+                self.invalidate_online_search();
+                return;
+            }
+            if edit_key {
                 return;
             }
             if event
@@ -3588,8 +3635,7 @@ impl SonariumApp {
             if self.strict_offline { "1" } else { "0" },
         );
         if self.strict_offline {
-            self.online_searching = false;
-            self.pending_online_search = false;
+            self.invalidate_online_search();
         }
         self.status_message = if self.strict_offline {
             "Strict offline mode enabled — all network requests blocked".to_string()
@@ -4853,6 +4899,10 @@ fn collect_m3u8_files(dir: &std::path::Path, out: &mut Vec<PathBuf>, depth: usiz
             }
         }
     }
+}
+
+fn online_results_are_current(generation: u64, current_generation: u64) -> bool {
+    generation == 0 || generation == current_generation
 }
 
 pub(crate) fn shuffle(indices: &mut [usize]) {
@@ -6196,6 +6246,13 @@ mod tests {
             Some(dir.path().as_os_str())
         ));
         drop(listener);
+    }
+
+    #[test]
+    fn stale_online_results_are_ignored() {
+        assert!(online_results_are_current(0, 4));
+        assert!(online_results_are_current(4, 4));
+        assert!(!online_results_are_current(3, 4));
     }
 
     #[test]

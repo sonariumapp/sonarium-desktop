@@ -2033,7 +2033,7 @@ pub(crate) fn render_history(
                 .rounded(px(8.0))
                 .hover(move |s| s.bg(gpui_color(hover_bg)))
                 .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
+                .on_click(cx.listener(move |this, _, window, cx| {
                     if is_local {
                         if let Some(pos) = this
                             .library
@@ -2043,8 +2043,9 @@ pub(crate) fn render_history(
                             this.play_list(vec![pos], 0);
                         }
                     } else {
-                        this.search_query = title_clone.clone();
-                        this.set_view(View::Search);
+                        this.set_search_query(title_clone.clone());
+                        window.focus(&this.search_focus, cx);
+                        this.navigate_to(View::Search, None, None, None);
                         this.search_online_youtube();
                     }
                     cx.notify();

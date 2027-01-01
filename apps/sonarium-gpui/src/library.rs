@@ -1864,6 +1864,16 @@ mod tests {
     }
 
     #[test]
+    fn search_folds_unicode_case() {
+        let item = track("Віктор", "Кино", "Группа крови");
+        assert!(matches_query(&item, "віктор"));
+        assert!(matches_query(&item, "КИНО"));
+        assert!(matches_query(&item, "группа крови"));
+        let polish = track("Ojcze Nasz", "Mgła", "With Hearts Toward None");
+        assert!(matches_query(&polish, "MGŁA"));
+    }
+
+    #[test]
     fn offline_search_covers_library_favorites_playlists_and_dedupes() {
         let tracks = vec![
             track("Creep", "Radiohead", "Pablo Honey"),

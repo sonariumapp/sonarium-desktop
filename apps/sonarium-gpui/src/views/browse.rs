@@ -393,7 +393,7 @@ pub(crate) fn render_search(
     let mut content = div().flex().flex_col().gap(px(16.0));
     let offline = !app.online && !app.strict_offline;
     let network_allowed = app.network_allowed();
-    if query.is_empty() && app.online_results.is_empty() {
+    if query.is_empty() {
         content = content.child(
             info_card(theme)
                 .child(
