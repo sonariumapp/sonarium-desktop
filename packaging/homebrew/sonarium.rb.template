@@ -1,0 +1,101 @@
+class Sonarium < Formula
+  desc "Native GPUI desktop music player"
+  homepage "https://github.com/sonariumapp/sonarium-desktop"
+  version "$ASSET_VERSION"
+  license "AGPL-3.0-only"
+
+  on_macos do
+    url "https://github.com/sonariumapp/sonarium-desktop/releases/download/v$ASSET_VERSION/sonarium-desktop-$ASSET_VERSION.tar.gz"
+    sha256 "$SOURCE_SHA256"
+
+    depends_on "cmake" => :build
+    depends_on "pkgconf" => :build
+    depends_on "rust" => :build
+  end
+
+  on_linux do
+    on_intel do
+      url "https://github.com/sonariumapp/sonarium-desktop/releases/download/v$ASSET_VERSION/Sonarium-$ASSET_VERSION-linux-x86_64.tar.gz"
+      sha256 "$LINUX_SHA256"
+    end
+
+    on_arm do
+      url "https://github.com/sonariumapp/sonarium-desktop/releases/download/v$ASSET_VERSION/sonarium-desktop-$ASSET_VERSION.tar.gz"
+      sha256 "$SOURCE_SHA256"
+
+      depends_on "cmake" => :build
+      depends_on "pkgconf" => :build
+      depends_on "rust" => :build
+    end
+
+    depends_on "alsa-lib"
+    depends_on "libxcb"
+    depends_on "libxkbcommon"
+    depends_on "vulkan-loader"
+    depends_on "wayland"
+  end
+
+  livecheck do
+    url :stable
+    strategy :github_releases
+    regex(/^v?(\d+(?:\.\d+)+(?:-[0-9a-z.]+)?)$/i)
+  end
+
+  def install
+    on_macos do
+      build_from_source
+    end
+
+    on_linux do
+      on_intel do
+        cd "sonarium-#{version}-linux-x86_64" do
+          bin.install "sonarium"
+          (share/"applications").install "com.sonarium.desktop.desktop"
+          (share/"metainfo").install "com.sonarium.desktop.metainfo.xml"
+          (share/"licenses/sonarium").install "LICENSE"
+          (share/"icons/hicolor/512x512/apps").install "com.sonarium.desktop.png"
+        end
+      end
+
+      on_arm do
+        build_from_source
+      end
+    end
+  end
+
+  def build_from_source
+    system "cargo", "install", *std_cargo_args(path: "apps/sonarium-gpui")
+    (share/"licenses/sonarium").install "LICENSE"
+
+    on_linux do
+      (share/"applications").install "packaging/com.sonarium.desktop.desktop"
+      (share/"metainfo").install "packaging/com.sonarium.desktop.metainfo.xml"
+
+      ["32", "64", "128", "256", "512"].each do |size|
+        (share/"icons/hicolor/#{size}x#{size}/apps").install "flatpak/icons/#{size}x#{size}.png" => "com.sonarium.desktop.png"
+      end
+      (share/"icons/hicolor/scalable/apps").install "flatpak/icons/com.sonarium.desktop.svg"
+    end
+  end
+
+  def caveats
+    on_linux do
+      <<~EOS
+        Sonarium needs a Vulkan-capable GPU driver for rendering.
+        If the desktop entry does not appear in your launcher, add
+        #{opt_share} to XDG_DATA_DIRS.
+      EOS
+    end
+  end
+
+  test do
+    assert_path_exists bin/"sonarium"
+    assert_predicate bin/"sonarium", :executable?
+
+    on_linux do
+      assert_path_exists share/"applications/com.sonarium.desktop.desktop"
+      assert_path_exists share/"metainfo/com.sonarium.desktop.metainfo.xml"
+      assert_path_exists share/"icons/hicolor/512x512/apps/com.sonarium.desktop.png"
+    end
+  end
+end
