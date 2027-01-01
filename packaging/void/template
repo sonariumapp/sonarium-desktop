@@ -1,0 +1,29 @@
+# Template file for 'sonarium-desktop'
+pkgname=sonarium-desktop
+version=1.0.0beta1
+_release=1.0.0-beta.1
+revision=1
+build_style=cargo
+wrksrc="sonarium-desktop-${_release}"
+make_build_args="--locked -p sonarium-gpui"
+hostmakedepends="cargo pkg-config clang"
+makedepends="alsa-lib-devel libxcb-devel libxkbcommon-devel wayland-devel vulkan-loader-devel"
+depends="alsa-lib libxcb libxkbcommon libxkbcommon-x11 wayland vulkan-loader"
+short_desc="Native GPUI desktop music player"
+maintainer="visadaking <309810744+visadaking@users.noreply.github.com>"
+license="AGPL-3.0-only"
+homepage="https://github.com/sonariumapp/sonarium-desktop"
+distfiles="https://github.com/sonariumapp/sonarium-desktop/releases/download/v${_release}/sonarium-desktop-${_release}.tar.gz"
+checksum=SOURCE_SHA256
+
+do_install() {
+	vbin target/release/sonarium
+	vinstall packaging/com.sonarium.desktop.desktop 644 usr/share/applications
+	vinstall packaging/com.sonarium.desktop.metainfo.xml 644 usr/share/metainfo
+	vlicense LICENSE
+
+	for size in 32 64 128 256 512; do
+		vinstall "flatpak/icons/${size}x${size}.png" 644 "usr/share/icons/hicolor/${size}x${size}/apps" com.sonarium.desktop.png
+	done
+	vinstall flatpak/icons/com.sonarium.desktop.svg 644 usr/share/icons/hicolor/scalable/apps
+}

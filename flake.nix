@@ -65,6 +65,15 @@
           };
         });
 
+      packages = forAllSystems (pkgs:
+        let
+          sonarium-desktop = pkgs.callPackage ./packaging/nix/package.nix { };
+        in
+        {
+          default = sonarium-desktop;
+          inherit sonarium-desktop;
+        });
+
       formatter = forAllSystems (pkgs: pkgs.nixpkgs-fmt);
     };
 }
