@@ -296,11 +296,17 @@ async fn validate_restored_history_bytes(bytes: &[u8]) -> Result<(), String> {
         return Err("backup history database is not a valid SQLite file".to_string());
     }
 
-    let validation_dir = tempfile::tempdir()
+    let validation_dir = std::env::temp_dir().join(format!(
+        "sonarium-restore-validate-{}",
+        uuid::Uuid::new_v4()
+    ));
+    fs::create_dir_all(&validation_dir)
         .map_err(|error| format!("create validation directory: {error}"))?;
-    let path = validation_dir.path().join("restore-validate.db");
-    fs::write(&path, bytes)
-        .map_err(|error| format!("stage restored database for validation: {error}"))?;
+    let path = validation_dir.join("restore-validate.db");
+    if let Err(error) = fs::write(&path, bytes) {
+        let _ = fs::remove_dir_all(&validation_dir);
+        return Err(format!("stage restored database for validation: {error}"));
+    }
 
     let pool = crate::db::open(&path)
         .await
@@ -355,6 +361,7 @@ async fn validate_restored_history_bytes(bytes: &[u8]) -> Result<(), String> {
     .await;
     pool.close().await;
     remove_sqlite_sidecars(&path);
+    let _ = fs::remove_dir_all(&validation_dir);
     result
 }
 

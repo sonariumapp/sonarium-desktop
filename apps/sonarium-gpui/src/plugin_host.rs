@@ -348,7 +348,7 @@ async fn handle_command(
     // offline check before hitting net
     if requires_network(&item.method) {
         if let Err(err) = sonarium_core::offline::check_network() {
-            for event in offline_failure_events(item, err) {
+            for event in offline_failure_events(item, err.clone()) {
                 let _ = tx.send(event);
             }
             if item.method.as_str() == "stream.play_query" {

@@ -1390,15 +1390,17 @@ impl SonariumApp {
                 self.pending_online_search = false;
                 self.search_online();
             }
-            if self.view == View::Lyrics
-                && self.current_lyrics_key().is_some()
-                && self.lyrics_doc.is_none()
-                && self
-                    .lyrics_error
-                    .as_deref()
-                    .is_some_and(|err| err.to_ascii_lowercase().contains("offline"))
-            {
-                self.request_lyrics_for_current(false);
+            if self.view == View::Lyrics {
+                if let Some(key) = self.current_lyrics_key() {
+                    if self.lyrics.document_for(&key).is_none()
+                        && self
+                            .lyrics
+                            .error_for(&key)
+                            .is_some_and(|err| err.to_ascii_lowercase().contains("offline"))
+                    {
+                        self.request_lyrics_for_current(false);
+                    }
+                }
             }
             if self.view == View::Artists {
                 if let Some(artist) = self.selected_artist.clone() {
@@ -4186,9 +4188,7 @@ impl SonariumApp {
         self.unshuffled_remote_queue.clear();
         self.play_generation = self.play_generation.wrapping_add(1);
         self.crossfade_triggered_gen = u64::MAX;
-        self.lyrics_doc = None;
-        self.lyrics_loading_key = None;
-        self.lyrics_error = None;
+        self.lyrics.clear();
         self.discord.clear();
 
         let restored = library::load_restored_session(&self.data_dir);
