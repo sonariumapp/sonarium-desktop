@@ -2,11 +2,11 @@
 
 a desktop first music player. local files, downloads, playlists, lyrics, plugins.
 
-for linux, windows and macos, built on the nuclear backend.
+for linux, windows and macos, built on the sonarium core.
 
 ## what it is
 
-sonarium is a desktop music player built on the nuclear backend. it uses the sonarium plugin and theme registries.
+sonarium is a desktop music player built on the sonarium core. it uses the sonarium plugin and theme registries.
 
 it is an early port. the code is here, it is packaged and it is released.
 
@@ -58,9 +58,9 @@ if you have problem, open issue
 
 - linux: wayland, x11 and xwayland are the target; not hardware-verified yet
 - windows: webview2, msi/nsis and smtc are the target; not hardware-verified yet
-- macos: inherited from nuclear, not a focus
+- macos: not a focus
 - no stable release, no update channel and no signed desktop artifacts yet
 
-## attribution
+## license
 
-sonarium desktop is based on [nuclear](https://github.com/nukeop/nuclear), copyright nukeop and nuclear contributors, licensed AGPL-3.0-only. sonarium changes stay AGPL-3.0-only. the android app lives at [sonariumapp/sonarium](https://github.com/sonariumapp/sonarium).
+sonarium desktop is licensed AGPL-3.0-only. the android app lives at [sonariumapp/sonarium](https://github.com/sonariumapp/sonarium).

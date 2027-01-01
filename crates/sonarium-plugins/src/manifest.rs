@@ -21,7 +21,7 @@ pub struct PluginManifest {
     pub license: Option<String>,
     #[serde(rename = "main", default = "default_main")]
     pub entry: String,
-    pub nuclear: NuclearManifest,
+    pub sonarium: SonariumManifest,
 }
 
 fn default_main() -> String {
@@ -30,7 +30,7 @@ fn default_main() -> String {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct NuclearManifest {
+pub struct SonariumManifest {
     #[serde(default)]
     pub display_name: Option<String>,
     pub category: PluginCategory,
@@ -101,27 +101,27 @@ impl PluginManifest {
             return Err(ManifestError::InvalidVersion(self.version.clone()));
         }
         validate_entry(&self.entry)?;
-        if let Some(PluginIcon::Link { link }) = &self.nuclear.icon {
+        if let Some(PluginIcon::Link { link }) = &self.sonarium.icon {
             let parsed =
                 reqwest_url(link).ok_or_else(|| ManifestError::InvalidIcon(link.clone()))?;
             if parsed.scheme() != "https" || parsed.host_str().is_none() {
                 return Err(ManifestError::InvalidIcon(link.clone()));
             }
         }
-        if self.nuclear.permissions.len() > MAX_PERMISSION_ENTRIES {
+        if self.sonarium.permissions.len() > MAX_PERMISSION_ENTRIES {
             return Err(ManifestError::TooManyPermissions(
-                self.nuclear.permissions.len(),
+                self.sonarium.permissions.len(),
             ));
         }
         Ok(())
     }
 
     pub fn display_name(&self) -> &str {
-        self.nuclear.display_name.as_deref().unwrap_or(&self.name)
+        self.sonarium.display_name.as_deref().unwrap_or(&self.name)
     }
 
     pub fn permissions(&self) -> PermissionSet {
-        PermissionSet::parse(&self.nuclear.permissions)
+        PermissionSet::parse(&self.sonarium.permissions)
     }
 }
 
@@ -417,10 +417,10 @@ mod tests {
             name: "discogs-metadata".into(),
             version: "1.2.3".into(),
             description: "Fetch album metadata".into(),
-            author: "nukeop".into(),
+            author: "sonarium".into(),
             license: Some("MIT".into()),
             entry: "dist/index.js".into(),
-            nuclear: NuclearManifest {
+            sonarium: SonariumManifest {
                 display_name: Some("Discogs Metadata".into()),
                 category: PluginCategory::Metadata,
                 icon: Some(PluginIcon::Link {
@@ -437,10 +437,10 @@ mod tests {
             "name": "discogs-metadata",
             "version": "1.0.0",
             "description": "Fetch album and artist metadata from Discogs",
-            "author": "nukeop",
+            "author": "sonarium",
             "license": "MIT",
             "main": "dist/index.js",
-            "nuclear": {
+            "sonarium": {
                 "displayName": "Discogs Metadata",
                 "category": "metadata",
                 "icon": { "type": "link", "link": "https://example.com/icon.png" },
@@ -449,7 +449,7 @@ mod tests {
         }"#;
         let parsed = PluginManifest::parse(json).unwrap();
         assert_eq!(parsed.display_name(), "Discogs Metadata");
-        assert_eq!(parsed.nuclear.category, PluginCategory::Metadata);
+        assert_eq!(parsed.sonarium.category, PluginCategory::Metadata);
         let permissions = parsed.permissions();
         assert!(
             permissions.network
@@ -481,7 +481,7 @@ mod tests {
         ));
 
         let mut bad = manifest(vec!["none"]);
-        bad.nuclear.icon = Some(PluginIcon::Link {
+        bad.sonarium.icon = Some(PluginIcon::Link {
             link: "http://example.com/icon.png".into(),
         });
         assert!(matches!(bad.validate(), Err(ManifestError::InvalidIcon(_))));

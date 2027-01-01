@@ -300,7 +300,7 @@ mod tests {
               "description": "Declarative community archive search",
               "author": "community",
               "main": "index.js",
-              "nuclear": {
+              "sonarium": {
                 "displayName": "Archive Search",
                 "category": "metadata",
                 "permissions": ["network:archive.org"]
