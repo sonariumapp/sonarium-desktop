@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -70,7 +70,7 @@ pub(crate) fn render_home(
                     ))
                     .child(action_button(
                         "home-play-favs",
-                        format!("Liked Songs ({})", app.favorites.len()),
+                        format!("Liked Songs ({})", app.favorites_indices().len()),
                         ActionKind::Secondary,
                         theme,
                         !app.favorites.is_empty(),
@@ -980,13 +980,7 @@ pub(crate) fn render_artists(
     }
 
     if let Some(artist_name) = &app.selected_artist {
-        let indices: Vec<usize> = app
-            .library
-            .iter()
-            .enumerate()
-            .filter(|(_, t)| &t.artist == artist_name)
-            .map(|(i, _)| i)
-            .collect();
+        let indices = library::artist_track_indices(&app.library, artist_name);
         let artwork = indices
             .iter()
             .filter_map(|&i| app.library.get(i))
@@ -1213,18 +1207,8 @@ pub(crate) fn render_artists(
         return detail.into_any_element();
     }
 
-    let mut by_artist: BTreeMap<String, (usize, Option<PathBuf>)> = BTreeMap::new();
-    for track in &app.library {
-        let entry = by_artist
-            .entry(track.artist.clone())
-            .or_insert((0, None));
-        entry.0 += 1;
-        if entry.1.is_none() {
-            entry.1 = track.artwork_path.clone();
-        }
-    }
-
-    if by_artist.is_empty() {
+    let artist_groups = library::artist_groups(&app.library);
+    if artist_groups.is_empty() {
         return info_card(theme)
             .child(
                 div()
@@ -1236,8 +1220,13 @@ pub(crate) fn render_artists(
     }
 
     let mut grid = div().flex().flex_row().flex_wrap().gap(px(16.0));
-    for (artist, (count, art)) in by_artist {
-        let accent = album_accent(theme, &artist);
+    for (artist, indices) in &artist_groups {
+        let count = indices.len();
+        let art = indices
+            .iter()
+            .filter_map(|&index| app.library.get(index))
+            .find_map(|track| track.artwork_path.as_deref());
+        let accent = album_accent(theme, artist);
         let open_artist = artist.clone();
         grid = grid.child(
             div()
@@ -1256,7 +1245,7 @@ pub(crate) fn render_artists(
                     this.navigate_to(View::Artists, None, None, Some(open_artist.clone()));
                     cx.notify();
                 }))
-                .child(cover_art(theme, &artist, 144.0, accent, art.as_deref()))
+                .child(cover_art(theme, artist, 144.0, accent, art))
                 .child(
                     div()
                         .text_size(px(14.0))
@@ -1265,7 +1254,7 @@ pub(crate) fn render_artists(
                         .overflow_hidden()
                         .text_ellipsis()
                         .whitespace_nowrap()
-                        .child(SharedString::from(artist)),
+                        .child(SharedString::from(artist.clone())),
                 )
                 .child(
                     div()
@@ -1288,13 +1277,7 @@ pub(crate) fn render_albums(
 ) -> gpui::AnyElement {
     let colors = &theme.colors;
     if let Some((album_name, artist_name)) = &app.selected_album {
-        let indices: Vec<usize> = app
-            .library
-            .iter()
-            .enumerate()
-            .filter(|(_, t)| &t.album == album_name && &t.artist == artist_name)
-            .map(|(i, _)| i)
-            .collect();
+        let indices = library::album_track_indices(&app.library, album_name, artist_name);
         let total_ms: u64 = indices
             .iter()
             .filter_map(|&i| app.library.get(i))
@@ -1553,9 +1536,7 @@ pub(crate) fn render_playlists(
                 .tracks
                 .iter()
                 .filter_map(|path| {
-                    app.library
-                        .iter()
-                        .position(|t| &t.path == path)
+                    library::resolve_library_index(&app.library, path)
                         .map(|idx| (idx, path.clone()))
                 })
                 .collect();
