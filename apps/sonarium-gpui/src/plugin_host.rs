@@ -76,6 +76,7 @@ pub enum PluginHostEvent {
     OnlineResults {
         provider: String,
         items: Vec<OnlineTrack>,
+        generation: u64,
     },
     StreamCandidates {
         key: String,
@@ -251,6 +252,13 @@ fn spawn_connectivity_monitor() {
         });
 }
 
+fn params_generation(params: &Value) -> u64 {
+    params
+        .get("generation")
+        .and_then(Value::as_u64)
+        .unwrap_or(0)
+}
+
 fn requires_network(method: &str) -> bool {
     matches!(
         method,
@@ -301,6 +309,7 @@ fn offline_failure_events(item: &WorkItem, message: String) -> Vec<PluginHostEve
             events.push(PluginHostEvent::OnlineResults {
                 provider: item.plugin_id.clone(),
                 items: Vec::new(),
+                generation: params_generation(params),
             });
         }
         "online.artist.browse" => {
@@ -1042,6 +1051,7 @@ fn run_online_youtube_search(params: &Value, tx: &Sender<PluginHostEvent>) {
     if query.is_empty() {
         return;
     }
+    let generation = params_generation(params);
     if let Err(err) = sonarium_core::offline::check_network() {
         let _ = tx.send(PluginHostEvent::Status {
             plugin_id: "youtube".to_string(),
@@ -1051,6 +1061,7 @@ fn run_online_youtube_search(params: &Value, tx: &Sender<PluginHostEvent>) {
         let _ = tx.send(PluginHostEvent::OnlineResults {
             provider: "YouTube".to_string(),
             items: Vec::new(),
+            generation,
         });
         return;
     }
@@ -1072,6 +1083,7 @@ fn run_online_youtube_search(params: &Value, tx: &Sender<PluginHostEvent>) {
             let _ = tx.send(PluginHostEvent::OnlineResults {
                 provider: "YouTube".to_string(),
                 items: Vec::new(),
+                generation,
             });
             return;
         }
@@ -1087,6 +1099,7 @@ fn run_online_youtube_search(params: &Value, tx: &Sender<PluginHostEvent>) {
         let _ = tx.send(PluginHostEvent::OnlineResults {
             provider: "YouTube".to_string(),
             items: Vec::new(),
+            generation,
         });
         return;
     }
@@ -1102,6 +1115,7 @@ fn run_online_youtube_search(params: &Value, tx: &Sender<PluginHostEvent>) {
             let _ = tx.send(PluginHostEvent::OnlineResults {
                 provider: "YouTube".to_string(),
                 items: Vec::new(),
+                generation,
             });
             return;
         }
@@ -1111,6 +1125,7 @@ fn run_online_youtube_search(params: &Value, tx: &Sender<PluginHostEvent>) {
     let _ = tx.send(PluginHostEvent::OnlineResults {
         provider: "YouTube".to_string(),
         items,
+        generation,
     });
 }
 
@@ -1313,11 +1328,13 @@ async fn run_monochrome_search(
         .map(|value| value as usize)
         .unwrap_or(10);
     let (endpoint, _) = monochrome_endpoint_and_session(params);
+    let generation = params_generation(params);
     match monochrome_search(client, &endpoint, &query, limit).await {
         Ok(items) => {
             let _ = tx.send(PluginHostEvent::OnlineResults {
                 provider: "Monochrome".to_string(),
                 items,
+                generation,
             });
         }
         Err(err) => {
@@ -1329,6 +1346,7 @@ async fn run_monochrome_search(
             let _ = tx.send(PluginHostEvent::OnlineResults {
                 provider: "Monochrome".to_string(),
                 items: Vec::new(),
+                generation,
             });
         }
     }
@@ -2066,6 +2084,7 @@ async fn run_online_unified_search(
     if query.is_empty() {
         return;
     }
+    let generation = params_generation(params);
     if let Err(err) = sonarium_core::offline::check_network() {
         let _ = tx.send(PluginHostEvent::Status {
             plugin_id: "online".to_string(),
@@ -2075,6 +2094,7 @@ async fn run_online_unified_search(
         let _ = tx.send(PluginHostEvent::OnlineResults {
             provider: "Online".to_string(),
             items: Vec::new(),
+            generation,
         });
         return;
     }
@@ -2107,6 +2127,7 @@ async fn run_online_unified_search(
     let _ = tx.send(PluginHostEvent::OnlineResults {
         provider: "Online".to_string(),
         items: combined,
+        generation,
     });
 }
 
@@ -2273,6 +2294,7 @@ async fn run_online_archive_search(
     if query.is_empty() {
         return;
     }
+    let generation = params_generation(params);
     if let Err(err) = sonarium_core::offline::check_network() {
         let _ = tx.send(PluginHostEvent::Status {
             plugin_id: "archive.org".to_string(),
@@ -2282,6 +2304,7 @@ async fn run_online_archive_search(
         let _ = tx.send(PluginHostEvent::OnlineResults {
             provider: "archive.org".to_string(),
             items: Vec::new(),
+            generation,
         });
         return;
     }
@@ -2313,6 +2336,7 @@ async fn run_online_archive_search(
                 let _ = tx.send(PluginHostEvent::OnlineResults {
                     provider: "archive.org".to_string(),
                     items: Vec::new(),
+                    generation,
                 });
                 return;
             }
@@ -2326,6 +2350,7 @@ async fn run_online_archive_search(
             let _ = tx.send(PluginHostEvent::OnlineResults {
                 provider: "archive.org".to_string(),
                 items: Vec::new(),
+                generation,
             });
             return;
         }
@@ -2372,6 +2397,7 @@ async fn run_online_archive_search(
     let _ = tx.send(PluginHostEvent::OnlineResults {
         provider: "archive.org".to_string(),
         items,
+        generation,
     });
 }
 

@@ -1,5 +1,5 @@
 
-use gpui::{ClipboardItem, Context, KeyDownEvent};
+use gpui::{ClipboardItem, Context, KeyDownEvent, Modifiers};
 
 #[derive(Clone, Debug, Default)]
 pub struct TextState {
@@ -118,6 +118,19 @@ impl TextState {
         self.value.replace_range(start..end, "");
     }
 
+    pub fn is_consumed_key(key: &str, mods: Modifiers) -> bool {
+        if mods.control || mods.platform {
+            return matches!(key, "a" | "c" | "v" | "backspace");
+        }
+        if mods.alt {
+            return false;
+        }
+        matches!(
+            key,
+            "backspace" | "delete" | "left" | "right" | "home" | "end" | "up" | "down"
+        )
+    }
+
     // true on enter
     pub fn handle_key<V: 'static>(&mut self, event: &KeyDownEvent, cx: &mut Context<V>) -> bool {
         let key = event.keystroke.key.as_str();
@@ -227,6 +240,43 @@ mod tests {
         assert_eq!(st.value, "виктор");
         st.backspace_word();
         assert_eq!(st.value, "тор");
+    }
+
+    #[test]
+    fn consumed_edit_keys_do_not_leak_to_global_shortcuts() {
+        let plain = Modifiers::default();
+        for key in [
+            "backspace", "delete", "left", "right", "home", "end", "up", "down",
+        ] {
+            assert!(TextState::is_consumed_key(key, plain), "{key}");
+        }
+        for key in ["a", "c", "v", "backspace"] {
+            assert!(
+                TextState::is_consumed_key(
+                    key,
+                    Modifiers {
+                        control: true,
+                        ..Default::default()
+                    }
+                ),
+                "ctrl-{key}"
+            );
+        }
+        assert!(!TextState::is_consumed_key(
+            "f",
+            Modifiers {
+                control: true,
+                ..Default::default()
+            }
+        ));
+        assert!(!TextState::is_consumed_key(
+            "left",
+            Modifiers {
+                alt: true,
+                ..Default::default()
+            }
+        ));
+        assert!(!TextState::is_consumed_key("escape", plain));
     }
 
     #[test]

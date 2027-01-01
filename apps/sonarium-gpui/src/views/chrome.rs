@@ -315,6 +315,7 @@ pub(crate) fn render_header(
         )
         .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
             if event.keystroke.key.as_str() == "escape" {
+                this.search_input.handle_key(event, cx);
                 window.focus(&this.root_focus, cx);
                 cx.notify();
                 return;
@@ -323,8 +324,7 @@ pub(crate) fn render_header(
             let next_query = this.search_input.value.clone();
             if next_query != this.search_query {
                 this.search_query = next_query;
-                this.online_results.clear();
-                this.online_searching = false;
+                this.invalidate_online_search();
             }
             if !this.search_query.is_empty() && this.view != View::Search {
                 this.navigate_to(View::Search, None, None, None);
@@ -348,10 +348,7 @@ pub(crate) fn render_header(
                 .child("×")
                 .on_click(cx.listener(|this, _, _, cx| {
                     cx.stop_propagation();
-                    this.search_query.clear();
-                    this.search_input.clear();
-                    this.online_results.clear();
-                    this.online_searching = false;
+                    this.set_search_query(String::new());
                     cx.notify();
                 })),
         );

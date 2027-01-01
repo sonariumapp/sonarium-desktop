@@ -460,16 +460,16 @@ pub fn format_duration(duration_ms: u64) -> String {
 pub fn matches_query(track: &Track, query: &str) -> bool {
     let tokens: Vec<String> = query
         .split_whitespace()
-        .map(|token| token.to_ascii_lowercase())
+        .map(|token| token.to_lowercase())
         .collect();
     if tokens.is_empty() {
         return true;
     }
     let haystack = format!(
         "{} {} {}",
-        track.title.to_ascii_lowercase(),
-        track.artist.to_ascii_lowercase(),
-        track.album.to_ascii_lowercase()
+        track.title.to_lowercase(),
+        track.artist.to_lowercase(),
+        track.album.to_lowercase()
     );
     tokens.iter().all(|token| haystack.contains(token))
 }
@@ -1166,6 +1166,16 @@ mod tests {
         assert!(matches_query(&item, "pablo"));
         assert!(!matches_query(&item, "radiohead metal"));
         assert!(matches_query(&item, "   "));
+    }
+
+    #[test]
+    fn search_folds_unicode_case() {
+        let item = track("Віктор", "Кино", "Группа крови");
+        assert!(matches_query(&item, "віктор"));
+        assert!(matches_query(&item, "КИНО"));
+        assert!(matches_query(&item, "группа крови"));
+        let polish = track("Ojcze Nasz", "Mgła", "With Hearts Toward None");
+        assert!(matches_query(&polish, "MGŁA"));
     }
 
     #[test]
