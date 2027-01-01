@@ -6590,6 +6590,7 @@ dependencies = [
  "futures-util",
  "gpui",
  "gpui_platform",
+ "image",
  "lofty",
  "log",
  "pgp",

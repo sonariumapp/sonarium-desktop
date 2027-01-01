@@ -1346,6 +1346,19 @@ pub(crate) fn render_settings(
 }
 
 
+fn lyrics_columns(focus_left: gpui::Div, right_col: gpui::Div) -> gpui::Div {
+    div()
+        .flex()
+        .flex_row()
+        .flex_wrap()
+        .items_start()
+        .gap(px(20.0))
+        .w_full()
+        .min_w(px(0.0))
+        .child(focus_left)
+        .child(right_col)
+}
+
 pub(crate) fn render_lyrics(
     app: &SonariumApp,
     theme: &Theme,
@@ -1384,7 +1397,7 @@ pub(crate) fn render_lyrics(
     let visible_doc = app.lyrics.document_for(&key);
     let lyrics_error = app.lyrics.error_for(&key).map(str::to_string);
 
-    let mut content = div().flex().flex_col().gap(px(16.0));
+    let mut content = div().flex().flex_col().gap(px(16.0)).w_full().min_w(px(0.0));
 
     let source_label = visible_doc
         .map(|d| d.source.clone())
@@ -1429,7 +1442,7 @@ pub(crate) fn render_lyrics(
         ))
         .border(px(1.0))
         .border_color(gpui_color(colors.border))
-        .child(cover_art(theme, cover_label, 212.0, accent, art))
+        .child(cover_art(theme, cover_label, 210.0, accent, art))
         .child(
             div()
                 .flex()
@@ -1539,6 +1552,8 @@ pub(crate) fn render_lyrics(
         .items_center()
         .justify_between()
         .gap(px(12.0))
+        .w_full()
+        .min_w(px(0.0))
         .p(px(14.0))
         .rounded(px(12.0))
         .bg(gpui_color(colors.card))
@@ -1546,6 +1561,10 @@ pub(crate) fn render_lyrics(
         .border_color(gpui_color(colors.border))
         .child(
             div()
+                .flex_grow(1.0)
+                .flex_basis(px(160.0))
+                .min_w(px(0.0))
+                .whitespace_normal()
                 .text_size(px(12.0))
                 .text_color(gpui_color(colors.muted_foreground))
                 .child(SharedString::from(format!("Source: {source_label}"))),
@@ -1557,6 +1576,7 @@ pub(crate) fn render_lyrics(
                 .flex_wrap()
                 .items_center()
                 .gap(px(8.0))
+                .min_w(px(0.0))
                 .child(action_button(
                     "lyrics-offset-minus",
                     "−100ms",
@@ -1595,7 +1615,13 @@ pub(crate) fn render_lyrics(
                 )),
         );
 
-    let mut right_col = div().flex().flex_col().gap(px(14.0)).flex_grow(1.0).min_w(px(0.0));
+    let mut right_col = div()
+        .flex()
+        .flex_col()
+        .gap(px(14.0))
+        .flex_grow(1.0)
+        .flex_basis(px(300.0))
+        .min_w(px(0.0));
     right_col = right_col.child(toolbar);
 
     if is_loading {
@@ -1608,15 +1634,7 @@ pub(crate) fn render_lyrics(
             ),
         );
         return content
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_start()
-                    .gap(px(20.0))
-                    .child(focus_left)
-                    .child(right_col),
-            )
+            .child(lyrics_columns(focus_left, right_col))
             .into_any_element();
     }
 
@@ -1641,15 +1659,7 @@ pub(crate) fn render_lyrics(
             ),
         );
         return content
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_start()
-                    .gap(px(20.0))
-                    .child(focus_left)
-                    .child(right_col),
-            )
+            .child(lyrics_columns(focus_left, right_col))
             .into_any_element();
     };
 
@@ -1664,15 +1674,7 @@ pub(crate) fn render_lyrics(
             ),
         );
         return content
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_start()
-                    .gap(px(20.0))
-                    .child(focus_left)
-                    .child(right_col),
-            )
+            .child(lyrics_columns(focus_left, right_col))
             .into_any_element();
     }
 
@@ -1711,7 +1713,7 @@ pub(crate) fn render_lyrics(
             .flex_row()
             .w_full()
             .min_w(px(0.0))
-            .items_baseline()
+            .items_start()
             .gap(px(14.0))
             .px(px(12.0))
             .py(px(if is_active { 10.0 } else { 6.0 }))
@@ -1736,6 +1738,7 @@ pub(crate) fn render_lyrics(
                 div()
                     .w(px(46.0))
                     .flex_shrink_0()
+                    .pt(px(3.0))
                     .text_size(px(11.0))
                     .text_color(gpui_color(if is_active {
                         colors.primary
@@ -1774,15 +1777,7 @@ pub(crate) fn render_lyrics(
     }
 
     right_col = right_col.child(lines_box);
-    content = content.child(
-        div()
-            .flex()
-            .flex_row()
-            .items_start()
-            .gap(px(20.0))
-            .child(focus_left)
-            .child(right_col),
-    );
+    content = content.child(lyrics_columns(focus_left, right_col));
     content.into_any_element()
 }
 

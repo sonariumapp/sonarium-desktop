@@ -108,6 +108,20 @@ pub fn plan_stream_recovery(
     })
 }
 
+pub fn monochrome_fallback_allowed(
+    active_provider: &str,
+    failed_provider: &str,
+    fallback_attempted: bool,
+    fallback_enabled: bool,
+    network_allowed: bool,
+) -> bool {
+    !fallback_attempted
+        && network_allowed
+        && fallback_enabled
+        && canonical_provider(active_provider) == MONOCHROME_PROVIDER
+        && canonical_provider(failed_provider) == MONOCHROME_PROVIDER
+}
+
 pub fn track_key(artist: &str, title: &str) -> String {
     format!(
         "{}::{}",
@@ -197,6 +211,45 @@ mod tests {
         assert_eq!(retry.provider, "archive.org");
         assert!(retry.ignore_override);
         assert!(!retry.allow_fallback);
+    }
+
+    #[test]
+    fn monochrome_fallback_only_runs_once_for_monochrome_errors() {
+        assert!(monochrome_fallback_allowed(
+            "Monochrome",
+            "Monochrome",
+            false,
+            true,
+            true
+        ));
+        assert!(!monochrome_fallback_allowed(
+            "Monochrome",
+            "Monochrome",
+            true,
+            true,
+            true
+        ));
+        assert!(!monochrome_fallback_allowed(
+            "Monochrome",
+            "Monochrome",
+            false,
+            false,
+            true
+        ));
+        assert!(!monochrome_fallback_allowed(
+            "Monochrome",
+            "Monochrome",
+            false,
+            true,
+            false
+        ));
+        assert!(!monochrome_fallback_allowed(
+            "YouTube",
+            "Monochrome",
+            false,
+            true,
+            true
+        ));
     }
 
     #[test]
