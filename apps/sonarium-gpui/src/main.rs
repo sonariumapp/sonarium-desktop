@@ -260,9 +260,7 @@ pub(crate) struct SonariumApp {
     pub(crate) source_dir_focus: FocusHandle,
     pub(crate) restore_path_input: text_input::TextState,
     pub(crate) restore_path_focus: FocusHandle,
-    pub(crate) lyrics_doc: Option<lyrics::LyricsDocument>,
-    pub(crate) lyrics_loading_key: Option<String>,
-    pub(crate) lyrics_error: Option<String>,
+    pub(crate) lyrics: lyrics::LyricsState,
     pub(crate) lyrics_offsets: BTreeMap<String, i64>,
     pub(crate) seek_bounds: slider::SliderBounds,
     pub(crate) seek_scrub_ratio: Option<f32>,
@@ -490,9 +488,7 @@ impl SonariumApp {
             source_dir_focus: cx.focus_handle(),
             restore_path_input: text_input::TextState::default(),
             restore_path_focus: cx.focus_handle(),
-            lyrics_doc: None,
-            lyrics_loading_key: None,
-            lyrics_error: None,
+            lyrics: lyrics::LyricsState::default(),
             lyrics_offsets,
             seek_bounds: slider::new_slider_bounds(),
             seek_scrub_ratio: None,
@@ -655,6 +651,7 @@ impl SonariumApp {
                 .await;
             let Ok(keep_going) = this.update(cx, |this, cx| {
                 let mut changed = this.sync_connectivity();
+                this.sync_lyrics_track();
                 if this.poll_plugin_host() {
                     changed = true;
                 }
@@ -887,16 +884,11 @@ impl SonariumApp {
                 }
                 PluginHostEvent::LyricsLoaded {
                     key,
+                    request_id,
                     document,
                     error,
                 } => {
-                    if self.lyrics_loading_key.as_deref() == Some(key.as_str()) {
-                        self.lyrics_loading_key = None;
-                    }
-                    if self.current_lyrics_key().as_deref() == Some(key.as_str()) {
-                        self.lyrics_doc = document;
-                        self.lyrics_error = error;
-                    }
+                    self.lyrics.apply_response(&key, request_id, document, error);
                 }
                 PluginHostEvent::MetadataEnriched {
                     path,
@@ -1967,17 +1959,50 @@ impl SonariumApp {
         }
     }
 
-    pub(crate) fn current_lyrics_key(&self) -> Option<String> {
+    fn current_lyrics_identity(&self) -> Option<lyrics::TrackIdentity> {
         if let Some(track) = self.current_track.and_then(|i| self.library.get(i)) {
-            return Some(lyrics::track_key(&track.artist, &track.title));
+            return Some(lyrics::TrackIdentity {
+                provider: "local".to_string(),
+                id: track.path.to_string_lossy().to_string(),
+                artist: track.artist.clone(),
+                title: track.title.clone(),
+                duration_ms: track.duration_ms,
+            });
         }
         if let Some(stream) = self.stream_now_playing.as_ref() {
-            return Some(lyrics::track_key(&stream.artist, &stream.title));
+            let provider = match stream.album.as_str() {
+                "YouTube" => "youtube",
+                "archive.org" => "archive.org",
+                _ => "stream",
+            };
+            let id = stream
+                .path
+                .as_ref()
+                .map(|path| path.to_string_lossy().to_string())
+                .unwrap_or_default();
+            return Some(lyrics::TrackIdentity {
+                provider: provider.to_string(),
+                id,
+                artist: stream.artist.clone(),
+                title: stream.title.clone(),
+                duration_ms: stream.duration_ms,
+            });
         }
         None
     }
 
+    pub(crate) fn current_lyrics_key(&self) -> Option<String> {
+        self.current_lyrics_identity()
+            .map(|identity| lyrics::track_key(&identity))
+    }
+
+    pub(crate) fn sync_lyrics_track(&mut self) {
+        let key = self.current_lyrics_key();
+        self.lyrics.set_active_track(key);
+    }
+
     pub(crate) fn request_lyrics_for_current(&mut self, force: bool) {
+        self.sync_lyrics_track();
         let (title, artist, album, duration_ms, track_path) =
             if let Some(track) = self.current_track.and_then(|i| self.library.get(i)) {
                 (
@@ -1996,27 +2021,21 @@ impl SonariumApp {
                     None,
                 )
             } else {
-                self.lyrics_doc = None;
-                self.lyrics_loading_key = None;
-                self.lyrics_error = None;
                 return;
             };
 
-        let key = lyrics::track_key(&artist, &title);
-        if !force
-            && (self.lyrics_doc.as_ref().is_some_and(|d| d.key == key)
-                || self.lyrics_loading_key.as_deref() == Some(key.as_str()))
-        {
+        let Some(key) = self.current_lyrics_key() else {
             return;
-        }
-        self.lyrics_doc = None;
-        self.lyrics_error = None;
-        self.lyrics_loading_key = Some(key.clone());
+        };
+        let Some(request_id) = self.lyrics.begin_request(&key, force) else {
+            return;
+        };
         self.plugin_host.enqueue(
             "lyrics".to_string(),
             "lyrics.fetch".to_string(),
             serde_json::json!({
                 "key": key,
+                "request_id": request_id,
                 "title": title,
                 "artist": artist,
                 "album": album,
@@ -2767,6 +2786,7 @@ impl SonariumApp {
         let gen = self.play_generation;
         self.engine.stop();
         self.playing = false;
+        self.lyrics.clear();
         let cache_dir = self.data_dir.join("stream-cache");
         let endpoint = self.configured_monochrome_endpoint();
         let session = self.configured_monochrome_session();
@@ -3502,6 +3522,7 @@ impl SonariumApp {
             return false;
         };
         self.current_track = Some(track_index);
+        self.sync_lyrics_track();
         match self.engine.play(&track.path) {
             Ok(()) => {
                 self.playing = true;
@@ -3853,6 +3874,7 @@ impl SonariumApp {
         let gen = self.play_generation;
         self.engine.stop();
         self.playing = false;
+        self.lyrics.clear();
         let cache_dir = self.data_dir.join("stream-cache");
         self.pending_stream = Some(PendingStream {
             gen,
@@ -4323,6 +4345,7 @@ pub(crate) fn shuffle(indices: &mut [usize]) {
 
 impl Render for SonariumApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_lyrics_track();
         let theme = self.theme.clone();
         let colors = &theme.colors;
 
@@ -4451,8 +4474,12 @@ impl Render for SonariumApp {
             .when(self.playback_prefs.show_lyric_ticker, |el| {
                 let active_line = self
                     .current_lyrics_key()
-                    .zip(self.lyrics_doc.as_ref())
-                    .filter(|(k, d)| d.key == *k && d.kind == lyrics::LyricsKind::Synced)
+                    .and_then(|k| {
+                        self.lyrics
+                            .document_for(&k)
+                            .filter(|d| d.kind == lyrics::LyricsKind::Synced)
+                            .map(|d| (k, d))
+                    })
                     .and_then(|(k, d)| {
                         let offset = self.lyrics_offsets.get(&k).copied().unwrap_or(0);
                         let pos = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
