@@ -12,6 +12,11 @@ import { Logger } from './logger';
 
 const DISCORD_ENABLED_SETTING = 'core.integrations.discord.enabled';
 
+type DiscordPresenceButton = {
+  label: string;
+  url: string;
+};
+
 type TrackPresence = {
   title: string;
   artist: string;
@@ -20,20 +25,99 @@ type TrackPresence = {
   trackUrl?: string;
   artistUrl?: string;
   albumUrl?: string;
+  buttons?: DiscordPresenceButton[];
   startTimestamp?: number;
   endTimestamp?: number;
 };
 
+const MAX_TEXT_LENGTH = 128;
+const MAX_BUTTON_LABEL_LENGTH = 32;
 const MAX_FIELD_URL_LENGTH = 256;
+const MAX_BUTTON_URL_LENGTH = 512;
+const MAX_BUTTONS = 2;
+const SEEK_TOLERANCE_SECONDS = 3;
+
+const compactText = (value: string): string =>
+  value.replace(/\s+/g, ' ').trim();
+
+const fitText = (value: string, maxLength: number): string => {
+  const chars = Array.from(value);
+  if (chars.length <= maxLength) {
+    return value;
+  }
+  if (maxLength <= 1) {
+    return maxLength === 1 ? '…' : '';
+  }
+  return `${chars
+    .slice(0, maxLength - 1)
+    .join('')
+    .trimEnd()}…`;
+};
+
+const validHttpUrl = (
+  value: unknown,
+  maxLength: number,
+): string | undefined => {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const text = value.trim();
+  if (!text || Array.from(text).length > maxLength) {
+    return undefined;
+  }
+  if (/\s/.test(text) || /[\u0000-\u001f\u007f-\u009f]/.test(text)) {
+    return undefined;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(text);
+  } catch {
+    return undefined;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return undefined;
+  }
+  return text;
+};
+
+const normalizeButtons = (
+  buttons: DiscordPresenceButton[] | undefined,
+): DiscordPresenceButton[] | undefined => {
+  if (!Array.isArray(buttons)) {
+    return undefined;
+  }
+  const result: DiscordPresenceButton[] = [];
+  for (const button of buttons) {
+    if (result.length >= MAX_BUTTONS) {
+      break;
+    }
+    if (!button || typeof button !== 'object') {
+      continue;
+    }
+    const label = fitText(
+      compactText(typeof button.label === 'string' ? button.label : ''),
+      MAX_BUTTON_LABEL_LENGTH,
+    );
+    const url = validHttpUrl(button.url, MAX_BUTTON_URL_LENGTH);
+    if (!label || !url) {
+      continue;
+    }
+    if (result.some((item) => item.label === label && item.url === url)) {
+      continue;
+    }
+    result.push({ label, url });
+  }
+  return result.length > 0 ? result : undefined;
+};
 
 const searchLinks = (track: Track) => {
-  const artist = formatArtistNames(track.artists).replace(/\s+/g, ' ').trim();
-  const album = (track.album?.title ?? '').replace(/\s+/g, ' ').trim();
-  const title = (track.title ?? '').replace(/\s+/g, ' ').trim();
+  const artist = compactText(formatArtistNames(track.artists));
+  const album = compactText(track.album?.title ?? '');
+  const title = compactText(track.title ?? '');
   const quoted = (field: string, value: string) =>
     `${field}:${JSON.stringify(value)}`;
   const fit = (url: string | undefined) =>
-    url && url.length <= MAX_FIELD_URL_LENGTH ? url : undefined;
+    url ? validHttpUrl(url, MAX_FIELD_URL_LENGTH) : undefined;
   const artistUrl = artist
     ? fit(
         `https://musicbrainz.org/search?query=${encodeURIComponent(
@@ -111,11 +195,21 @@ const isEnabled = () => getSetting(DISCORD_ENABLED_SETTING);
 
 const playbackTimestamps = (seek: number, duration: number) => {
   const nowSeconds = Math.floor(Date.now() / 1000);
-
-  return {
-    startTimestamp: nowSeconds - Math.floor(seek),
-    endTimestamp: nowSeconds + Math.floor(duration - seek),
-  };
+  const positionSeconds =
+    Number.isFinite(seek) && seek > 0 ? Math.floor(seek) : 0;
+  const durationSeconds =
+    Number.isFinite(duration) && duration > 0 ? Math.floor(duration) : 0;
+  const startTimestamp = nowSeconds - positionSeconds;
+  if (startTimestamp <= 0) {
+    return {};
+  }
+  if (durationSeconds > 0) {
+    const endTimestamp = startTimestamp + durationSeconds;
+    if (endTimestamp > startTimestamp) {
+      return { startTimestamp, endTimestamp };
+    }
+  }
+  return { startTimestamp };
 };
 
 const buildPresence = (
@@ -123,14 +217,57 @@ const buildPresence = (
   status: SoundStatus,
   seek: number,
   duration: number,
-): TrackPresence => ({
-  title: track.title,
-  artist: formatArtistNames(track.artists),
-  album: track.album?.title,
-  artworkUrl: track.artwork?.items[0]?.url,
-  ...searchLinks(track),
-  ...(status === 'playing' ? playbackTimestamps(seek, duration) : {}),
-});
+): TrackPresence => {
+  const title =
+    fitText(compactText(track.title ?? '') || 'Unknown track', MAX_TEXT_LENGTH);
+  const artist = fitText(
+    compactText(formatArtistNames(track.artists)) || 'Unknown artist',
+    MAX_TEXT_LENGTH,
+  );
+  const album = fitText(
+    compactText(track.album?.title ?? ''),
+    MAX_TEXT_LENGTH,
+  );
+  const artworkUrl = validHttpUrl(
+    track.artwork?.items?.[0]?.url,
+    MAX_BUTTON_URL_LENGTH,
+  );
+  return {
+    title,
+    artist,
+    ...(album ? { album } : {}),
+    ...(artworkUrl ? { artworkUrl } : {}),
+    ...searchLinks(track),
+    ...(status === 'playing' ? playbackTimestamps(seek, duration) : {}),
+  };
+};
+
+const samePresence = (a: TrackPresence, b: TrackPresence): boolean => {
+  if (
+    a.title !== b.title ||
+    a.artist !== b.artist ||
+    (a.album ?? '') !== (b.album ?? '') ||
+    (a.artworkUrl ?? '') !== (b.artworkUrl ?? '') ||
+    (a.trackUrl ?? '') !== (b.trackUrl ?? '') ||
+    (a.artistUrl ?? '') !== (b.artistUrl ?? '') ||
+    (a.albumUrl ?? '') !== (b.albumUrl ?? '') ||
+    JSON.stringify(a.buttons ?? []) !== JSON.stringify(b.buttons ?? [])
+  ) {
+    return false;
+  }
+  const closeTimestamp = (left?: number, right?: number): boolean => {
+    if (left === undefined || right === undefined) {
+      return left === right;
+    }
+    return Math.abs(left - right) <= SEEK_TOLERANCE_SECONDS;
+  };
+  return (
+    closeTimestamp(a.startTimestamp, b.startTimestamp) &&
+    closeTimestamp(a.endTimestamp, b.endTimestamp)
+  );
+};
+
+let lastPresence: TrackPresence | undefined;
 
 const updatePresence = () => {
   if (!isEnabled()) {
@@ -141,12 +278,37 @@ const updatePresence = () => {
   const { status, seek, duration } = useSoundStore.getState();
 
   if (!currentItem || status === 'stopped') {
+    lastPresence = undefined;
     clearActivity().catch(() => {});
     return;
   }
 
-  const presence = buildPresence(currentItem.track, status, seek, duration);
-  setActivity(presence).catch((err) => onDiscordUnavailable(err));
+  const rawPresence = buildPresence(
+    currentItem.track,
+    status,
+    seek,
+    duration,
+  );
+  const buttons = normalizeButtons(rawPresence.buttons);
+  const presence: TrackPresence = buttons
+    ? { ...rawPresence, buttons }
+    : rawPresence;
+
+  if (
+    discordAvailable &&
+    lastPresence &&
+    samePresence(lastPresence, presence)
+  ) {
+    return;
+  }
+  setActivity(presence)
+    .then(() => {
+      lastPresence = presence;
+    })
+    .catch((err) => {
+      lastPresence = undefined;
+      onDiscordUnavailable(err);
+    });
 };
 
 const watchPlayback = () => {
@@ -186,6 +348,7 @@ const watchSettings = () => {
     }
     previouslyEnabled = enabled;
 
+    lastPresence = undefined;
     if (enabled) {
       connect()
         .then(() => updatePresence())
