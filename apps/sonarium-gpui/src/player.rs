@@ -7,7 +7,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
+use rodio::cpal::traits::HostTrait;
+use rodio::{cpal, Decoder, DeviceSinkBuilder, DeviceTrait, MixerDeviceSink, Player};
 
 use crate::dsp::{DspConfig, DspSource, DspState, MAX_REPLAY_GAIN_LINEAR};
 use crate::library::{clamp_volume, DEFAULT_VOLUME};
@@ -31,8 +32,169 @@ pub fn clamp_replay_gain(linear: f32) -> f32 {
     }
 }
 
+pub fn preferred_audio_device(data_dir: Option<&Path>) -> Option<String> {
+    let env_value = std::env::var("SONARIUM_AUDIO_DEVICE").ok();
+    let file_value = data_dir
+        .map(|dir| dir.join("audio-device.txt"))
+        .and_then(|path| std::fs::read_to_string(path).ok());
+    resolve_preferred_device(env_value.as_deref(), file_value.as_deref())
+}
+
+fn resolve_preferred_device(env_value: Option<&str>, file_value: Option<&str>) -> Option<String> {
+    env_value
+        .and_then(|value| {
+            let trimmed = value.trim();
+            (!trimmed.is_empty()).then(|| trimmed.to_string())
+        })
+        .or_else(|| {
+            file_value.and_then(|value| {
+                let trimmed = value.trim();
+                (!trimmed.is_empty()).then(|| trimmed.to_string())
+            })
+        })
+}
+
+fn find_output_device(target: &str) -> Option<cpal::Device> {
+    let needle = target.to_ascii_lowercase();
+    let devices = cpal::default_host().output_devices().ok()?;
+    for device in devices {
+        let Ok(description) = device.description() else {
+            continue;
+        };
+        let name = description.name().to_ascii_lowercase();
+        let driver = description
+            .driver()
+            .map(str::to_ascii_lowercase)
+            .unwrap_or_default();
+        if name == needle
+            || driver == needle
+            || name.contains(&needle)
+            || (!driver.is_empty() && driver.contains(&needle))
+        {
+            return Some(device);
+        }
+    }
+    None
+}
+
+fn open_with_pipewire_node(node_id: &str) -> Result<MixerDeviceSink, String> {
+    // PipeWire's ALSA plugin reads PIPEWIRE_NODE only while opening the PCM, so
+    // scope the override to the open call. A numeric PipeWire node id is
+    // required here; WirePlumber ignores node names in target.object.
+    let previous = std::env::var_os("PIPEWIRE_NODE");
+    std::env::set_var("PIPEWIRE_NODE", node_id);
+    let opened = DeviceSinkBuilder::open_default_sink().map_err(|error| error.to_string());
+    match previous {
+        Some(value) => std::env::set_var("PIPEWIRE_NODE", value),
+        None => std::env::remove_var("PIPEWIRE_NODE"),
+    }
+    opened
+}
+
+#[cfg(target_os = "linux")]
+fn match_pipewire_sink_id(dump: &serde_json::Value, target: &str) -> Option<String> {
+    let wanted = target.to_ascii_lowercase();
+    for node in dump.as_array()? {
+        if node.get("type").and_then(|value| value.as_str()) != Some("PipeWire:Interface:Node") {
+            continue;
+        }
+        let Some(props) = node.pointer("/info/props") else {
+            continue;
+        };
+        let media_class = props
+            .get("media.class")
+            .and_then(|value| value.as_str())
+            .unwrap_or("");
+        if !media_class.starts_with("Audio/Sink") {
+            continue;
+        }
+        let name = props
+            .get("node.name")
+            .and_then(|value| value.as_str())
+            .unwrap_or("");
+        let description = props
+            .get("node.description")
+            .and_then(|value| value.as_str())
+            .unwrap_or("");
+        let matched = name.eq_ignore_ascii_case(target)
+            || description.to_ascii_lowercase().contains(&wanted)
+            || name.to_ascii_lowercase().contains(&wanted);
+        if matched {
+            if let Some(id) = node.get("id").and_then(|value| value.as_u64()) {
+                return Some(id.to_string());
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "linux")]
+enum PipewireLookup {
+    Resolved(String),
+    NotFound,
+    Unavailable,
+}
+
+#[cfg(target_os = "linux")]
+fn resolve_pipewire_sink(target: &str) -> PipewireLookup {
+    if !target.is_empty() && target.chars().all(|character| character.is_ascii_digit()) {
+        return PipewireLookup::Resolved(target.to_string());
+    }
+    let output = match std::process::Command::new("pw-dump").output() {
+        Ok(output) if output.status.success() => output,
+        _ => return PipewireLookup::Unavailable,
+    };
+    let Ok(dump) = serde_json::from_slice::<serde_json::Value>(&output.stdout) else {
+        return PipewireLookup::Unavailable;
+    };
+    match match_pipewire_sink_id(&dump, target) {
+        Some(id) => PipewireLookup::Resolved(id),
+        None => PipewireLookup::NotFound,
+    }
+}
+
+fn open_output_stream(preferred: Option<&str>) -> Result<MixerDeviceSink, String> {
+    if let Some(target) = preferred.map(str::trim).filter(|value| !value.is_empty()) {
+        #[cfg(target_os = "linux")]
+        match resolve_pipewire_sink(target) {
+            PipewireLookup::Resolved(node_id) => return open_with_pipewire_node(&node_id),
+            PipewireLookup::NotFound => {
+                if let Some(device) = find_output_device(target) {
+                    return DeviceSinkBuilder::from_device(device)
+                        .map_err(|error| error.to_string())?
+                        .open_sink_or_fallback()
+                        .map_err(|error| error.to_string());
+                }
+                return Err(format!("configured output device `{target}` was not found"));
+            }
+            PipewireLookup::Unavailable => {
+                if let Some(device) = find_output_device(target) {
+                    return DeviceSinkBuilder::from_device(device)
+                        .map_err(|error| error.to_string())?
+                        .open_sink_or_fallback()
+                        .map_err(|error| error.to_string());
+                }
+                return open_with_pipewire_node(target);
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            if let Some(device) = find_output_device(target) {
+                return DeviceSinkBuilder::from_device(device)
+                    .map_err(|error| error.to_string())?
+                    .open_sink_or_fallback()
+                    .map_err(|error| error.to_string());
+            }
+            return Err(format!("configured output device `{target}` was not found"));
+        }
+    }
+    DeviceSinkBuilder::open_default_sink()
+        .map_err(|error| format!("No audio output device: {error}"))
+}
+
 pub struct AudioEngine {
     stream: Option<MixerDeviceSink>,
+    preferred_device: Option<String>,
     player: Option<Player>,
     dsp: Arc<DspState>,
     volume: f32,
@@ -46,8 +208,13 @@ pub struct AudioEngine {
 
 impl AudioEngine {
     pub fn new(dsp_cfg: &DspConfig) -> Self {
+        Self::new_with_device(dsp_cfg, None)
+    }
+
+    pub fn new_with_device(dsp_cfg: &DspConfig, preferred_device: Option<String>) -> Self {
         let mut engine = Self {
             stream: None,
+            preferred_device,
             player: None,
             dsp: DspState::new(dsp_cfg),
             volume: DEFAULT_VOLUME,
@@ -144,14 +311,20 @@ impl AudioEngine {
         if self.stream.is_some() {
             return true;
         }
-        match DeviceSinkBuilder::open_default_sink() {
+        let preferred = self.preferred_device.clone();
+        match open_output_stream(preferred.as_deref()) {
             Ok(stream) => {
                 self.stream = Some(stream);
                 self.error = None;
                 true
             }
             Err(error) => {
-                self.error = Some(format!("No audio output device: {error}"));
+                self.error = Some(match preferred {
+                    Some(target) if !target.trim().is_empty() => {
+                        format!("Audio output device `{target}`: {error}")
+                    }
+                    _ => error,
+                });
                 false
             }
         }
@@ -296,6 +469,75 @@ impl Default for AudioEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preferred_audio_device_prefers_env_then_file() {
+        assert_eq!(
+            resolve_preferred_device(Some("  swordfish  "), Some("file-device")),
+            Some("swordfish".to_string())
+        );
+        assert_eq!(
+            resolve_preferred_device(Some("  "), Some(" file-device\n")),
+            Some("file-device".to_string())
+        );
+        assert_eq!(resolve_preferred_device(None, Some("  ")), None);
+    }
+
+    #[test]
+    fn preferred_audio_device_reads_data_dir_file() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("audio-device.txt"), "alsa_output.test\n").unwrap();
+        let previous = std::env::var_os("SONARIUM_AUDIO_DEVICE");
+        std::env::remove_var("SONARIUM_AUDIO_DEVICE");
+        assert_eq!(
+            preferred_audio_device(Some(dir.path())),
+            Some("alsa_output.test".to_string())
+        );
+        if let Some(value) = previous {
+            std::env::set_var("SONARIUM_AUDIO_DEVICE", value);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn matches_pipewire_sinks_by_node_name_or_description() {
+        let dump = serde_json::json!([
+            {
+                "id": 57,
+                "type": "PipeWire:Interface:Node",
+                "info": {
+                    "props": {
+                        "media.class": "Audio/Sink",
+                        "node.name": "alsa_output.usb-Sharkoon_Sharkoon_Gaming_DAC_Pro_S-00.analog-stereo",
+                        "node.description": "Sharkoon Gaming DAC Pro S Analog Stereo"
+                    }
+                }
+            },
+            {
+                "id": 83,
+                "type": "PipeWire:Interface:Node",
+                "info": {
+                    "props": {
+                        "media.class": "Audio/Sink",
+                        "node.name": "easyeffects_sink",
+                        "node.description": "Easy Effects Sink"
+                    }
+                }
+            }
+        ]);
+        assert_eq!(
+            match_pipewire_sink_id(
+                &dump,
+                "alsa_output.usb-Sharkoon_Sharkoon_Gaming_DAC_Pro_S-00.analog-stereo"
+            ),
+            Some("57".to_string())
+        );
+        assert_eq!(
+            match_pipewire_sink_id(&dump, "Sharkoon Gaming DAC Pro S Analog Stereo"),
+            Some("57".to_string())
+        );
+        assert_eq!(match_pipewire_sink_id(&dump, "missing sink"), None);
+    }
 
     #[test]
     fn volume_and_speed_clamp_non_finite_inputs() {

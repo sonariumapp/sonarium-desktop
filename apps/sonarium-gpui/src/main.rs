@@ -210,6 +210,7 @@ pub(crate) struct PendingStream {
     pub(crate) explicit_override: bool,
     pub(crate) attempts: u8,
     pub(crate) fallback_attempted: bool,
+    pub(crate) fallback_error: Option<String>,
 }
 
 pub(crate) struct SonariumApp {
@@ -549,7 +550,10 @@ impl SonariumApp {
             queue_pos: 0,
             current_track: None,
             playing: false,
-            engine: AudioEngine::new(&dsp_config),
+            engine: AudioEngine::new_with_device(
+                &dsp_config,
+                player::preferred_audio_device(Some(&data_dir)),
+            ),
             volume,
             search_query: String::new(),
             search_input: text_input::TextState::default(),
@@ -2916,9 +2920,10 @@ impl SonariumApp {
             self.status_message = self.network_block_message();
             return;
         }
-        self.stream_remote_track_inner(title, artist, false, 1, None, false);
+        self.stream_remote_track_inner(title, artist, false, 1, None, false, None);
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn stream_remote_track_inner(
         &mut self,
         title: String,
@@ -2927,6 +2932,7 @@ impl SonariumApp {
         attempts: u8,
         forced_provider: Option<&str>,
         fallback_attempted: bool,
+        fallback_error: Option<String>,
     ) {
         let key = stream_overrides::track_key(&artist, &title);
         let override_entry = if is_recovery || forced_provider.is_some() {
@@ -2951,6 +2957,7 @@ impl SonariumApp {
                 explicit_override: true,
                 attempts,
                 fallback_attempted,
+                fallback_error: fallback_error.clone(),
             });
             self.status_message = format!("Streaming {title} — {artist} via {provider}…");
             self.plugin_host.enqueue(
@@ -2993,8 +3000,11 @@ impl SonariumApp {
             explicit_override: false,
             attempts,
             fallback_attempted,
+            fallback_error: fallback_error.clone(),
         });
-        self.status_message = if is_recovery {
+        self.status_message = if let Some(reason) = fallback_error.as_deref() {
+            format!("Trying {provider} for {title} — {artist} (Monochrome failed: {reason})")
+        } else if is_recovery {
             format!("Retrying {title} — {artist} on {provider}…")
         } else {
             format!("Streaming {title} — {artist} via {provider}…")
@@ -3028,7 +3038,7 @@ impl SonariumApp {
             return;
         }
         let active = stream_overrides::canonical_provider(&self.active_streaming_provider);
-        let (attempts, explicit_override, fallback_attempted) = self
+        let (attempts, explicit_override, fallback_attempted, fallback_error) = self
             .pending_stream
             .as_ref()
             .filter(|pending| gen == 0 || pending.gen == gen)
@@ -3037,9 +3047,10 @@ impl SonariumApp {
                     pending.attempts,
                     pending.explicit_override,
                     pending.fallback_attempted,
+                    pending.fallback_error.clone(),
                 )
             })
-            .unwrap_or((1, false, false));
+            .unwrap_or((1, false, false, None));
         let pending_title = self
             .pending_stream
             .as_ref()
@@ -3073,16 +3084,17 @@ impl SonariumApp {
                 plan.attempt,
                 None,
                 false,
+                None,
             );
             return;
         }
-        let failed = stream_overrides::canonical_provider(failed_provider);
-        if !fallback_attempted
-            && active == stream_overrides::MONOCHROME_PROVIDER
-            && failed == stream_overrides::MONOCHROME_PROVIDER
-            && self.configured_monochrome_fallback()
-            && self.network_allowed()
-        {
+        if stream_overrides::monochrome_fallback_allowed(
+            &active,
+            failed_provider,
+            fallback_attempted,
+            self.configured_monochrome_fallback(),
+            self.network_allowed(),
+        ) {
             self.pending_stream = None;
             self.status_message =
                 format!("Monochrome unavailable ({error}) — trying YouTube…");
@@ -3096,6 +3108,7 @@ impl SonariumApp {
                 1,
                 Some(stream_overrides::YOUTUBE_PROVIDER),
                 true,
+                Some(error),
             );
             return;
         }
@@ -3103,7 +3116,12 @@ impl SonariumApp {
         self.playing = false;
         self.stream_now_playing = None;
         let provider = stream_overrides::canonical_provider(failed_provider);
-        self.status_message = format!("{provider}: {error}");
+        self.status_message = match fallback_error.as_deref() {
+            Some(original) => {
+                format!("{provider}: {error} (Monochrome fallback failed too: {original})")
+            }
+            None => format!("{provider}: {error}"),
+        };
         self.effect_log
             .push(format!("stream error ({provider}): {error}"));
         self.sync_discord_presence();
@@ -4128,6 +4146,7 @@ impl SonariumApp {
             explicit_override: true,
             attempts: 1,
             fallback_attempted: false,
+            fallback_error: None,
         });
         self.status_message = format!("Loading {provider} stream: {}…", track.title);
         self.plugin_host.enqueue(
@@ -5830,9 +5849,56 @@ fn count_quickjs_plugins(data_dir: &std::path::Path) -> usize {
     loaded
 }
 
+fn windowing_mode_from_env(
+    windowing: Option<&str>,
+    force_x11: Option<&str>,
+    force_wayland: Option<&str>,
+) -> Option<&'static str> {
+    match windowing.map(str::trim).map(str::to_ascii_lowercase).as_deref() {
+        Some("x11") => Some("x11"),
+        Some("wayland") => Some("wayland"),
+        _ => {
+            if force_x11.is_some_and(|value| value.trim() == "1") {
+                Some("x11")
+            } else if force_wayland.is_some_and(|value| value.trim() == "1") {
+                Some("wayland")
+            } else {
+                None
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn wayland_display_connectable(
+    display: &std::ffi::OsStr,
+    runtime_dir: Option<&std::ffi::OsStr>,
+) -> bool {
+    if display.is_empty() {
+        return false;
+    }
+    let display = PathBuf::from(display);
+    let socket = if display.is_absolute() {
+        display
+    } else {
+        let Some(dir) = runtime_dir.filter(|dir| !dir.is_empty()) else {
+            return false;
+        };
+        PathBuf::from(dir).join(display)
+    };
+    std::os::unix::net::UnixStream::connect(socket).is_ok()
+}
+
 #[cfg(target_os = "linux")]
 fn configure_linux_windowing() {
-    match std::env::var("SONARIUM_WINDOWING").ok().as_deref() {
+    let windowing = std::env::var("SONARIUM_WINDOWING").ok();
+    let force_x11 = std::env::var("SONARIUM_FORCE_X11").ok();
+    let force_wayland = std::env::var("SONARIUM_FORCE_WAYLAND").ok();
+    match windowing_mode_from_env(
+        windowing.as_deref(),
+        force_x11.as_deref(),
+        force_wayland.as_deref(),
+    ) {
         Some("x11") => {
             std::env::remove_var("WAYLAND_DISPLAY");
             std::env::remove_var("WAYLAND_SOCKET");
@@ -5841,26 +5907,22 @@ fn configure_linux_windowing() {
             std::env::remove_var("DISPLAY");
         }
         _ => {
-            let wayland_ok = if std::env::var_os("WAYLAND_SOCKET").is_some() {
-                true
-            } else {
-                match (
-                    std::env::var_os("XDG_RUNTIME_DIR"),
-                    std::env::var_os("WAYLAND_DISPLAY"),
-                ) {
-                    (Some(dir), Some(display)) => {
-                        let display = PathBuf::from(display);
-                        let socket = if display.is_absolute() {
-                            display
-                        } else {
-                            PathBuf::from(dir).join(display)
-                        };
-                        socket.exists()
-                    }
-                    _ => false,
-                }
-            };
-            if !wayland_ok && std::env::var_os("DISPLAY").is_some() {
+            let wayland_ok = std::env::var_os("WAYLAND_SOCKET")
+                .filter(|value| !value.is_empty())
+                .is_some()
+                || (std::env::var_os("WAYLAND_DISPLAY")
+                    .filter(|value| !value.is_empty())
+                    .is_some_and(|display| {
+                        wayland_display_connectable(
+                            &display,
+                            std::env::var_os("XDG_RUNTIME_DIR").as_deref(),
+                        )
+                    }));
+            if !wayland_ok
+                && std::env::var_os("DISPLAY")
+                    .filter(|value| !value.is_empty())
+                    .is_some()
+            {
                 std::env::remove_var("WAYLAND_DISPLAY");
                 std::env::remove_var("WAYLAND_SOCKET");
             }
@@ -5870,6 +5932,13 @@ fn configure_linux_windowing() {
 
 #[cfg(not(target_os = "linux"))]
 fn configure_linux_windowing() {}
+
+fn window_icon() -> Option<std::sync::Arc<image::RgbaImage>> {
+    let bytes = include_bytes!("../assets/sonarium-logo.png");
+    image::load_from_memory(bytes)
+        .ok()
+        .map(|logo| std::sync::Arc::new(logo.thumbnail(128, 128).to_rgba8()))
+}
 
 fn main() {
     configure_linux_windowing();
@@ -5884,6 +5953,7 @@ fn main() {
                 }),
                 app_id: Some("sonarium".to_string()),
                 window_min_size: Some(gpui::size(px(880.0), px(600.0))),
+                icon: window_icon(),
                 ..Default::default()
             },
             |_, cx| cx.new(SonariumApp::new),
@@ -5904,6 +5974,43 @@ mod tests {
         assert_eq!(dark.name, "Sonarium Void");
         assert!(dark.colors.background.to_rgba8()[0] <= 16);
         assert!(file.resolve(ThemeMode::Light).is_ok());
+    }
+
+    #[test]
+    fn windowing_override_accepts_new_and_legacy_env() {
+        assert_eq!(windowing_mode_from_env(Some(" X11 "), None, None), Some("x11"));
+        assert_eq!(
+            windowing_mode_from_env(Some("wayland"), Some("1"), None),
+            Some("wayland")
+        );
+        assert_eq!(windowing_mode_from_env(None, Some("1"), None), Some("x11"));
+        assert_eq!(
+            windowing_mode_from_env(None, None, Some("1")),
+            Some("wayland")
+        );
+        assert_eq!(windowing_mode_from_env(None, Some("0"), None), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn stale_wayland_socket_is_not_considered_connectable() {
+        let dir = tempfile::tempdir().unwrap();
+        let stale = dir.path().join("wayland-stale");
+        std::fs::write(&stale, b"not a socket").unwrap();
+        assert!(!wayland_display_connectable(
+            stale.as_os_str(),
+            Some(dir.path().as_os_str())
+        ));
+        assert!(!wayland_display_connectable(
+            std::ffi::OsStr::new("missing-wayland"),
+            Some(dir.path().as_os_str())
+        ));
+        let listener = std::os::unix::net::UnixListener::bind(dir.path().join("wayland-live")).unwrap();
+        assert!(wayland_display_connectable(
+            std::ffi::OsStr::new("wayland-live"),
+            Some(dir.path().as_os_str())
+        ));
+        drop(listener);
     }
 
     #[test]

@@ -325,7 +325,7 @@ impl MonochromePlugin {
                             "monochrome.fallback",
                             "Fall back to other providers",
                             true,
-                            "Try other providers when Monochrome has no match. A selected provider error still stays on Monochrome.",
+                            "Try YouTube when Monochrome cannot resolve or play a track, including when no playback session is set.",
                         ),
                     ],
                 ),
@@ -1246,13 +1246,14 @@ mod tests {
                 json!({
                     "monochrome.quality": "high",
                     "monochrome.fallback": false,
+                    "monochrome.session": "playback-session-token",
                     "monochrome.endpoint": "https://mono.example"
                 }),
             ))
             .unwrap();
         assert_eq!(update.effects.len(), 2);
         assert!(
-            matches!(&update.effects[0], PluginEffect::SaveSettings { values, .. } if values["monochrome.quality"] == json!("high"))
+            matches!(&update.effects[0], PluginEffect::SaveSettings { values, .. } if values["monochrome.quality"] == json!("high") && values["monochrome.session"] == json!("playback-session-token"))
         );
         assert!(
             matches!(&update.effects[1], PluginEffect::Command { method, .. } if method == "monochrome.configure")

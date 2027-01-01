@@ -526,11 +526,13 @@ pub(crate) fn render_player_bar(
         .items_center()
         .gap(px(12.0))
         .flex_grow(1.0)
-        .flex_basis(px(220.0))
+        .flex_basis(px(300.0))
         .min_w(px(0.0))
         .child(
             div()
                 .id("player-now-playing")
+                .role(gpui::Role::Button)
+                .aria_label(format!("Open lyrics for {title} by {artist}"))
                 .flex()
                 .flex_row()
                 .items_center()
@@ -571,22 +573,23 @@ pub(crate) fn render_player_bar(
                                 .whitespace_nowrap()
                                 .child(SharedString::from(title)),
                         )
-                        .child(
+                        .child({
+                            let can_jump = (current.is_some() || stream.is_some())
+                                && !artist.trim().is_empty();
+                            let artist_jump = artist.clone();
                             div()
                                 .id("player-artist-link")
                                 .text_size(px(12.0))
                                 .text_color(gpui_color(colors.muted_foreground))
-                                .hover(|s| s.underline())
                                 .overflow_hidden()
                                 .text_ellipsis()
                                 .whitespace_nowrap()
-                                .cursor_pointer()
-                                .child(SharedString::from(artist.clone()))
-                                .on_click({
-                                    let artist_jump = artist.clone();
-                                    let can_jump = current.is_some();
-                                    cx.listener(move |this, _, window, cx| {
-                                        if can_jump {
+                                .when(can_jump, |el| {
+                                    el.role(gpui::Role::Button)
+                                        .aria_label(format!("Browse artist {artist_jump}"))
+                                        .hover(|s| s.underline())
+                                        .cursor_pointer()
+                                        .on_click(cx.listener(move |this, _, window, cx| {
                                             cx.stop_propagation();
                                             window.focus(&this.root_focus, cx);
                                             this.navigate_to(
@@ -596,10 +599,10 @@ pub(crate) fn render_player_bar(
                                                 Some(artist_jump.clone()),
                                             );
                                             cx.notify();
-                                        }
-                                    })
-                                }),
-                        ),
+                                        }))
+                                })
+                                .child(SharedString::from(artist.clone()))
+                        }),
                 ),
         )
         .when_some(
@@ -611,6 +614,8 @@ pub(crate) fn render_player_bar(
                     .child(
                         div()
                             .id("player-change-stream")
+                            .role(gpui::Role::Button)
+                            .aria_label("Change stream source")
                             .flex()
                             .flex_row()
                             .items_center()
@@ -637,6 +642,8 @@ pub(crate) fn render_player_bar(
                     .child(
                         div()
                             .id("player-save-stream")
+                            .role(gpui::Role::Button)
+                            .aria_label("Save stream to library")
                             .flex()
                             .flex_row()
                             .items_center()
@@ -665,6 +672,8 @@ pub(crate) fn render_player_bar(
             element.child(
                 div()
                     .id("player-share")
+                    .role(gpui::Role::Button)
+                    .aria_label("Share current track")
                     .flex()
                     .items_center()
                     .justify_center()
@@ -684,6 +693,8 @@ pub(crate) fn render_player_bar(
             element.child(
                 div()
                     .id("player-reveal-folder")
+                    .role(gpui::Role::Button)
+                    .aria_label("Reveal track in folder")
                     .flex()
                     .items_center()
                     .justify_center()
@@ -703,6 +714,12 @@ pub(crate) fn render_player_bar(
             element.child(
                 div()
                     .id("player-favorite")
+                    .role(gpui::Role::Button)
+                    .aria_label(if favorite {
+                        "Remove track from favorites"
+                    } else {
+                        "Add track to favorites"
+                    })
                     .flex()
                     .items_center()
                     .justify_center()
@@ -782,7 +799,7 @@ pub(crate) fn render_player_bar(
         .items_center()
         .gap(px(4.0))
         .flex_grow(2.0)
-        .flex_basis(px(340.0))
+        .flex_basis(px(230.0))
         .min_w(px(0.0))
         .child(
             div()
@@ -793,6 +810,8 @@ pub(crate) fn render_player_bar(
                 .child(
                     div()
                         .id("player-shuffle")
+                        .role(gpui::Role::Button)
+                        .aria_label("Toggle shuffle")
                         .flex()
                         .items_center()
                         .justify_center()
@@ -809,6 +828,8 @@ pub(crate) fn render_player_bar(
                 .child(
                     div()
                         .id("player-prev")
+                        .role(gpui::Role::Button)
+                        .aria_label("Previous track")
                         .flex()
                         .items_center()
                         .justify_center()
@@ -825,6 +846,8 @@ pub(crate) fn render_player_bar(
                 .child(
                     div()
                         .id("player-toggle")
+                        .role(gpui::Role::Button)
+                        .aria_label(if app.playing { "Pause" } else { "Play" })
                         .flex()
                         .items_center()
                         .justify_center()
@@ -845,6 +868,8 @@ pub(crate) fn render_player_bar(
                 .child(
                     div()
                         .id("player-next")
+                        .role(gpui::Role::Button)
+                        .aria_label("Next track")
                         .flex()
                         .items_center()
                         .justify_center()
@@ -861,6 +886,8 @@ pub(crate) fn render_player_bar(
                 .child(
                     div()
                         .id("player-loop")
+                        .role(gpui::Role::Button)
+                        .aria_label("Cycle loop mode")
                         .flex()
                         .items_center()
                         .justify_center()
@@ -926,7 +953,7 @@ pub(crate) fn render_player_bar(
         .justify_end()
         .gap(px(6.0))
         .flex_grow(1.0)
-        .flex_basis(px(230.0))
+        .flex_basis(px(250.0))
         .min_w(px(0.0))
         .when((app.playback_prefs.speed - 1.0).abs() >= 0.01, |el| {
             el.child(
@@ -950,6 +977,8 @@ pub(crate) fn render_player_bar(
         .child(
             div()
                 .id("player-lyrics-toggle")
+                .role(gpui::Role::Button)
+                .aria_label("Toggle lyrics view")
                 .flex()
                 .items_center()
                 .justify_center()
@@ -980,6 +1009,8 @@ pub(crate) fn render_player_bar(
         .child(
             div()
                 .id("player-queue-toggle")
+                .role(gpui::Role::Button)
+                .aria_label("Toggle queue sidebar")
                 .flex()
                 .items_center()
                 .justify_center()
@@ -1004,6 +1035,8 @@ pub(crate) fn render_player_bar(
         .child(
             div()
                 .id("player-volume-mute")
+                .role(gpui::Role::Button)
+                .aria_label(if app.volume <= 0.001 { "Unmute" } else { "Mute" })
                 .flex()
                 .items_center()
                 .justify_center()

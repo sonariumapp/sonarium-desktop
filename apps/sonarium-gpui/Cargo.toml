@@ -18,6 +18,7 @@ sonarium-plugins = { path = "../../crates/sonarium-plugins" }
 sonarium-themes = { path = "../../crates/sonarium-themes" }
 gpui = "0.3"
 gpui_platform = "0.3"
+image = { version = "0.25", default-features = false, features = ["png"] }
 rodio = { version = "0.23", default-features = false, features = [
   "playback",
   "flac",
