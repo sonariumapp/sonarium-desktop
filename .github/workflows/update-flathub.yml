@@ -2,12 +2,12 @@ name: Update Flathub
 
 on:
   workflow_run:
-    workflows: ['Release Player']
+    workflows: ['Release Desktop']
     types: [completed]
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to publish (e.g., 1.38.0)'
+        description: 'Version to publish (e.g., 1.0.0-beta.1 or v1.0.0-beta.1)'
         required: true
 
 permissions:
@@ -31,24 +31,25 @@ jobs:
       - name: Resolve version
         id: version
         shell: bash
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          RUN_TITLE: ${{ github.event.workflow_run.display_title }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            VERSION="${{ github.event.inputs.version }}"
+            VERSION="$INPUT_VERSION"
           else
-            TAG="${{ github.event.workflow_run.head_branch }}"
-            VERSION="${TAG#player@}"
+            TAG="${RUN_TITLE#Release Desktop }"
+            if [[ "$TAG" == "$RUN_TITLE" || -z "$TAG" ]]; then
+              TAG="$HEAD_BRANCH"
+            fi
+            VERSION="$TAG"
           fi
+          VERSION="${VERSION#v}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7.1.0
-        with:
-          node-version: '24'
-
-      - name: Install source generators
-        run: |
-          pip install --force-reinstall --no-cache-dir git+https://github.com/flatpak/flatpak-builder-tools.git#subdirectory=node
-          pip install tomlkit aiohttp toml
+      - name: Install source generator dependencies
+        run: pip install --no-cache-dir tomlkit aiohttp toml
 
       - name: Open Flathub update PR
         env:

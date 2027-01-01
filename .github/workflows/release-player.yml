@@ -157,31 +157,8 @@ jobs:
           manifest-path: flatpak/com.sonarium.desktop.yml
           cache-key: flatpak-builder-${{ github.sha }}
 
-  snap:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7.0.1
-
-      - name: Generate snapcraft.yaml from template
-        run: |
-          SNAP_VERSION="${GITHUB_REF_NAME#player@}" envsubst '$SNAP_VERSION' < snap/snapcraft.yaml > snap/snapcraft.resolved.yaml
-          mv snap/snapcraft.resolved.yaml snap/snapcraft.yaml
-
-      - name: Build snap
-        uses: snapcore/action-build@v1.3.0
-        id: snapcraft
-
-      - name: Upload snap
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: snap
-          if-no-files-found: error
-          path: ${{ steps.snapcraft.outputs.snap }}
-
   publish:
-    needs: [build, flatpak, snap]
+    needs: [build, flatpak]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -1327,7 +1327,7 @@ pub(crate) fn render_settings(
 
     content = content.child(
         settings_card("About", theme)
-            .child(settings_line("Sonarium GPUI", "0.1.0", theme))
+            .child(settings_line("Sonarium GPUI", env!("CARGO_PKG_VERSION"), theme))
             .child(settings_line("UI", "Native GPUI · no webview", theme))
             .child(settings_line("Audio", "rodio + 5-band DSP + symphonia", theme))
             .child(settings_line(

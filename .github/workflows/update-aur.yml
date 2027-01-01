@@ -2,12 +2,12 @@ name: Update AUR
 
 on:
   workflow_run:
-    workflows: ['Release Player']
+    workflows: ['Release Desktop']
     types: [completed]
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to publish (e.g., 1.23.2)'
+        description: 'Version to publish (e.g., 1.0.0-beta.1 or v1.0.0-beta.1)'
         required: true
       pkgrel:
         description: 'AUR package release; bump it to republish the same version with packaging changes'
@@ -38,13 +38,23 @@ jobs:
           known_hosts: ${{ secrets.AUR_KNOWN_HOSTS }}
 
       - name: Update sonarium-desktop-bin
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_PKGREL: ${{ github.event.inputs.pkgrel }}
+          RUN_TITLE: ${{ github.event.workflow_run.display_title }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            VERSION="${{ github.event.inputs.version }}"
-            PKGREL="${{ github.event.inputs.pkgrel }}"
+            VERSION="$INPUT_VERSION"
+            PKGREL="$INPUT_PKGREL"
           else
-            TAG="${{ github.event.workflow_run.head_branch }}"
-            VERSION="${TAG#player@}"
+            TAG="${RUN_TITLE#Release Desktop }"
+            if [[ "$TAG" == "$RUN_TITLE" || -z "$TAG" ]]; then
+              TAG="$HEAD_BRANCH"
+            fi
+            VERSION="${TAG#v}"
             PKGREL=1
           fi
+          VERSION="${VERSION#v}"
           ./aur/update-aur.sh --version "${VERSION}" --pkgrel "${PKGREL}"

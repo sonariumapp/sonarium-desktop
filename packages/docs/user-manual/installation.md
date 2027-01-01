@@ -67,6 +67,8 @@ You only need to do this once.
 | `Nuclear_x.y.z_amd64.deb` | Debian package for Ubuntu, Debian, Pop!_OS, and other Debian-based distributions. |
 | `Nuclear-x.y.z-1.x86_64.rpm` | RPM package for Fedora, openSUSE, and other RPM-based distributions. |
 
+snap packages are not supported. use [unsnap](https://github.com/popey/unsnap) (and the active forks [ptrlow1/unsnap](https://github.com/ptrlow1/unsnap) / [robje/unsnap](https://github.com/robje/unsnap) with the current snap-to-flatpak list) to migrate from snap to Flatpak.
+
 ### Flatpak
 
 Nuclear is available on [Flathub](https://flathub.org/en/apps/com.nuclearplayer.Nuclear). This is the recommended way to install on Linux if your distribution supports Flatpak, since Flathub handles updates automatically.
@@ -76,14 +78,6 @@ flatpak install flathub com.nuclearplayer.Nuclear
 ```
 
 Note that the Flatpak sandbox may prevent some features from working. If you run into issues, try the `.deb`, `.rpm`, or AppImage instead.
-
-### Snap
-
-Nuclear is published to the [Snap Store](https://snapcraft.io) on the stable channel. If your distribution supports Snap:
-
-```bash
-sudo snap install nuclear
-```
 
 ### Arch Linux
 
@@ -97,6 +91,15 @@ Install with your AUR helper of choice, e.g.:
 ```bash
 yay -S nuclear-player-bin
 ```
+
+If the AUR is unreachable, [VAUR](https://github.com/bflycomputer/vaur) is a drop-in verified AUR replacement. On yay:
+
+```bash
+yay --aururl https://vaur.butterfly.so --aurrpcurl https://vaur.butterfly.so/rpc --save
+yay -Scc --aur
+```
+
+On paru, set `AurUrl = https://vaur.butterfly.so` under `[options]` in `/etc/paru.conf` (or `~/.config/paru/paru.conf`) and clear the cache with `paru -Sccd --aur`.
 
 {% endtab %}
 

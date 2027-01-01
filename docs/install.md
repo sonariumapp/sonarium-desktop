@@ -1,8 +1,15 @@
 # install
 
-the desktop port is not released yet. there is no public download, no package
-and no supported install path. the scripts below exist so the first release
-can be installed without a manual download.
+sonarium desktop v1.0.0-beta.1 is the first public beta; there is no stable
+release yet. Linux packages: AppImage, tar.gz, .deb, .rpm, Flatpak and
+Arch/AUR PKGBUILDs, including [VAUR](https://github.com/bflycomputer/vaur).
+snap packages are not supported; if you are migrating off snap, see
+[unsnap](https://github.com/popey/unsnap) and its active forks
+([ptrlow1/unsnap](https://github.com/ptrlow1/unsnap),
+[robje/unsnap](https://github.com/robje/unsnap)) for the current snap to
+Flatpak app list.
+
+the release notes are in [docs/releases/1.0.0-beta.1.md](releases/1.0.0-beta.1.md).
 
 ## linux
 
@@ -10,13 +17,16 @@ can be installed without a manual download.
 curl -fsSL https://raw.githubusercontent.com/sonariumapp/sonarium-desktop/main/install.sh | sh
 ```
 
-installs the AppImage to `~/.local/bin/sonarium`, verifies its `.sha256` when
-the release has one, and writes a desktop entry and icon. while the release is
-private or absent the script stops with a clear message.
+installs the AppImage to `~/.local/bin/sonarium`, verifies it against
+`SHA256SUMS.txt` (or a per-file `.sha256`) when present, and writes a
+`com.sonarium.desktop.desktop` entry and `com.sonarium.desktop` icon. for the
+beta, pin the version: `SONARIUM_VERSION=1.0.0-beta.1`. without a pin the
+script uses the latest release, falling back to the newest release entry when
+no stable release exists.
 
 environment:
 
-- `SONARIUM_VERSION` pin a version, e.g. `1.2.0`
+- `SONARIUM_VERSION` pin a version, e.g. `1.2.0` or `1.0.0-beta.1`
 - `SONARIUM_INSTALL_DIR` install somewhere other than `~/.local/bin`
 - `SONARIUM_NO_DESKTOP=1` skip the desktop entry and icon
 
@@ -31,12 +41,36 @@ runs it silently. `SONARIUM_VERSION` pins a version.
 
 ## distro packages
 
-appimage, flatpak, deb, rpm, nix, aur, void and gentoo are the targets. see
-`docs/platform-support.md` and `packaging/` as they land. nothing there is
-built or tested yet.
+appimage, tar.gz, flatpak, deb, rpm and Arch/AUR packages are supported for the
+1.0.0-beta.1 release. see `docs/platform-support.md`, `packaging/` and `aur/`.
+snap is not supported.
+
+### flatpak
+
+build a bundle locally with `./packaging/build-flatpak.sh`, or install from
+Flathub once the `com.sonarium.desktop` manifest update is merged:
+
+```sh
+flatpak install flathub com.sonarium.desktop
+```
+
+### arch linux (aur / vaur)
+
+the AUR recipes live in `aur/` (`sonarium-desktop-bin` and
+`sonarium-desktop`). if the AUR is unreachable, [VAUR](https://github.com/bflycomputer/vaur)
+is a drop-in verified AUR replacement:
+
+```sh
+yay --aururl https://vaur.butterfly.so --aurrpcurl https://vaur.butterfly.so/rpc --save
+yay -Scc --aur
+```
+
+for paru, set `AurUrl = https://vaur.butterfly.so` under `[options]` in
+`/etc/paru.conf` (or `~/.config/paru/paru.conf`) and clear the cache with
+`paru -Sccd --aur`.
 
 ## uninstall
 
-- linux: remove `~/.local/bin/sonarium`, `~/.local/share/applications/sonarium.desktop`
-  and `~/.local/share/icons/hicolor/scalable/apps/sonarium.svg`
+- linux: remove `~/.local/bin/sonarium`, `~/.local/share/applications/com.sonarium.desktop.desktop`
+  and `~/.local/share/icons/hicolor/scalable/apps/com.sonarium.desktop.svg`
 - windows: uninstall Sonarium from settings, apps

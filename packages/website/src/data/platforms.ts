@@ -117,12 +117,6 @@ export const platforms: Platform[] = [
         command: 'flatpak install flathub com.nuclearplayer.Nuclear',
       },
       {
-        name: 'Snapcraft',
-        icon: 'simple-icons:snapcraft',
-        url: 'https://snapcraft.io/nuclear',
-        command: 'sudo snap install nuclear',
-      },
-      {
         name: 'AUR',
         icon: 'simple-icons:archlinux',
         url: 'https://aur.archlinux.org/packages/nuclear-player-bin',

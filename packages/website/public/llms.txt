@@ -22,7 +22,7 @@ Installation:
 
 - Windows: download the .exe installer or the .msi package, or run `winget install nukeop.nuclear`.
 - macOS: download the .dmg for Apple Silicon or Intel, or run `brew install --cask nuclearplayer/tap/nuclear`.
-- Linux: download the AppImage, .deb, .rpm, or Flatpak bundle. You can also install from Flathub with `flatpak install flathub com.nuclearplayer.Nuclear`, from Snapcraft with `sudo snap install nuclear`, or from the AUR with `yay -S nuclear-player-bin`.
+- Linux: download the AppImage, .deb, .rpm, or Flatpak bundle. You can also install from Flathub with `flatpak install flathub com.nuclearplayer.Nuclear`, or from the AUR with `yay -S nuclear-player-bin`.
 - Nuclear has no Android or iOS app.
 
 ## Website

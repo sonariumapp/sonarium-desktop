@@ -11,20 +11,22 @@ core and is not a focus.
 - no gnome or kde dependency; xdg desktop portals for file dialogs
 - mpris for media keys and playerctl
 - a tray is a target, not implemented yet
-- pulseaudio through gstreamer; pipewire through its pulse server. raw alsa and a device picker are not implemented yet
-- gst-libav plus the good, bad and ugly plugin sets are runtime dependencies
+- native audio through ALSA/PipeWire (rodio); an optional preferred output device can be pinned via `audio-device.txt` or `SONARIUM_AUDIO_DEVICE`
+- no gstreamer, webkit2gtk or gtk runtime dependency for the native GPUI shell
 
-built today: appimage, deb and rpm. flatpak, snap and aur manifests are in the tree but not hardware-verified. nix, void and gentoo are targets.
+packages for 1.0.0-beta.1: AppImage, tar.gz, .deb, .rpm, Flatpak and Arch/AUR PKGBUILDs, including VAUR (https://github.com/bflycomputer/vaur). `packaging/` builds them; `.github/workflows/release-desktop.yml` is the native release workflow.
+
+snap is not supported. snap confinement and the snap store create packaging and runtime friction for a native Wayland/X11 player; use `unsnap` (https://github.com/popey/unsnap) or an active fork with the updated snap-to-flatpak list (https://github.com/ptrlow1/unsnap, https://github.com/robje/unsnap) to migrate to Flatpak. nix, void and gentoo are targets.
 
 ## windows
 
-- windows 10 1809+ and windows 11; webview2 runtime required (silent evergreen bootstrapper)
-- msi and nsis (.exe) installers; nsis is per-user
-- smtc media controls, taskbar thumbar and tray
+- native GPUI shell builds for windows 10 and 11; not hardware-verified yet
+- msi and nsis (.exe) installers are the target; not packaged for 1.0.0-beta.1
+- smtc media controls, taskbar thumbar and tray are targets
 - wasapi output through the system audio stack
 
 ## macos
 
-- not built or tested by the sonarium project yet
+- native GPUI shell builds; not built or tested by the sonarium project yet
 
 nothing here is hardware-verified. treat it as the target, not a claim.

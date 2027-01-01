@@ -1,9 +1,10 @@
 # gpui architecture and shared core
 
-Sonarium's native desktop shell lives in the root Cargo workspace on the `gpui`
-branch. It is intentionally separate from `packages/player/src-tauri` so the
+Sonarium's native desktop shell is `apps/sonarium-gpui` in the root Cargo
+workspace. It is intentionally separate from `packages/player/src-tauri` so the
 shared crates can be consumed by the Android app without pulling in Tauri or a
-desktop GUI toolkit.
+desktop GUI toolkit. `v1.0.0-beta.1` is the first public release of the native
+GPUI shell.
 
 ## Workspace layout
 
@@ -15,9 +16,10 @@ desktop GUI toolkit.
 | `crates/sonarium-plugins` | Typed plugin manifests and permissions, native core plugins (Monochrome, YouTube, archive.org, e2e sync, Spotify public sync), and the QuickJS JSON-RPC 2.0 host for community plugins (`ui.render`, `ui.action`). |
 | `apps/sonarium-gpui` | Native GPUI desktop shell that renders plugin `UiDocument`s with themes resolved from the shared theme crate. |
 
-The existing Tauri package is excluded from the workspace (`exclude =
-["packages/player/src-tauri"]`); it keeps its own build and remains the current
-shipping desktop shell while the GPUI shell grows.
+The legacy Tauri package is excluded from the workspace (`exclude =
+["packages/player/src-tauri"]`); it keeps its own upstream build and is not the
+shipping desktop shell. The native GPUI shell is what `packaging/` packages as
+AppImage, tar.gz, deb, rpm, Flatpak and Arch/AUR.
 
 ## Plugin UI contract
 
@@ -38,26 +40,28 @@ ports read the same palette files without CSS/Tailwind forks.
 
 ## Security parity with mobile
 
-The Tauri desktop shell has been brought in line with the hardened mobile
+The native desktop shell has been brought in line with the hardened mobile
 modules: private-network/SSRF validation (`net.rs`), strict offline enforcement
-incl. downloads/yt-dlp/album art/Jam settings protection (`offline.rs`,
-`commands.rs`, `ytdlp*.rs`, `http_api`), token-authenticated local stream server
-(`stream_server.rs`, with desktop karaoke route preserved and frontend auth
-wiring), and adblock hosts. Mobile gained the desktop SQLite corruption
-quarantine/recovery flow (`db.rs`, `history/mod.rs`, `history_take_recovery_notice`
-plus the frontend toast) and keeps its Android-specific `HistoryDb` locking,
-Media3/native plugin paths, and backup format. Desktop-only features
-(local library, MCP, Jam views/UI, self-update, tray/windows) remain in the
-desktop shell.
+incl. downloads/yt-dlp/album art/Jam settings protection, token-authenticated
+local stream server (`stream_server.rs`), and adblock hosts. Mobile gained the
+desktop SQLite corruption quarantine/recovery flow plus its Android-specific
+`HistoryDb` locking, Media3/native plugin paths, and backup format. Desktop
+features (local library, Jam views/UI and remote control, MPRIS, Discord Rich
+Presence and MPD) live in the native GPUI shell.
 
 ## Building and testing
 
 ```sh
 cargo test --workspace
-cargo check -p sonarium-gpui
+cargo build --release --locked -p sonarium-gpui
 ```
 
 On Linux, GPUI needs the X11/xkbcommon development libraries at link time
-(`libxcb`, `libxkbcommon`, `libxkbcommon-x11`). If they are installed outside the
-default linker search path (for example under Homebrew on an immutable distro),
-export `LIBRARY_PATH` to that library directory before building or testing.
+(`libxcb`, `libxkbcommon`, `libxkbcommon-x11`), plus `libasound2-dev` and
+`libvulkan-dev`. If they are installed outside the default linker search path
+(for example under Homebrew on an immutable distro), export `LIBRARY_PATH` to
+that library directory before building or testing.
+
+Linux packages are built with `./packaging/build-linux.sh` and
+`./packaging/build-flatpak.sh`; the release workflow is
+`.github/workflows/release-desktop.yml`.

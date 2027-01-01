@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.sonarium.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>Sonarium</name>
+  <summary>Native desktop music player</summary>
+  <description>
+    <p>Sonarium is a native desktop music player for local files, downloads, streams, playlists, lyrics, plugins and themes.</p>
+    <p>The native GPUI shell runs on Wayland and X11 with ALSA/PipeWire audio, MPRIS, Discord Rich Presence and a local library.</p>
+  </description>
+  <launchable type="desktop-id">com.sonarium.desktop.desktop</launchable>
+  <url type="homepage">https://sonariumapp.github.io</url>
+  <url type="bugtracker">https://github.com/sonariumapp/sonarium-desktop/issues</url>
+  <developer id="com.sonarium">
+    <name>Sonarium</name>
+  </developer>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Player</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0-beta.1" date="2027-01-01">
+      <description>
+        <p>First public beta of the native GPUI Sonarium desktop player: Wayland/X11, local library and artwork, favorites and playlists, lyrics, streaming providers, DSP/EQ, MPRIS, Jam remote, Discord Rich Presence and offline mode.</p>
+      </description>
+    </release>
+  </releases>
+</component>

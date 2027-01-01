@@ -6186,7 +6186,7 @@ fn main() {
                     title: Some("Sonarium".into()),
                     ..Default::default()
                 }),
-                app_id: Some("sonarium".to_string()),
+                app_id: Some("com.sonarium.desktop".to_string()),
                 window_min_size: Some(gpui::size(px(880.0), px(600.0))),
                 icon: window_icon(),
                 ..Default::default()

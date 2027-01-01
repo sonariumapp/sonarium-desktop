@@ -8,7 +8,7 @@ for linux, windows and macos, built on the sonarium core.
 
 sonarium is a desktop music player built on the sonarium core. it uses the sonarium plugin and theme registries.
 
-it is an early port. the code is here, it is packaged and it is released.
+v1.0.0-beta.1 is the first public beta. it is packaged and released as AppImage, tar.gz, .deb, .rpm, Flatpak and Arch/AUR packages (AUR PKGBUILDs are in `aur/`). snap is not supported.
 
 ## what it does
 
@@ -22,9 +22,9 @@ it is an early port. the code is here, it is packaged and it is released.
 
 ## install
 
-released. there is a download and a supported package.
+released as `v1.0.0-beta.1`. Linux packages: AppImage, tar.gz, .deb, .rpm, Flatpak and Arch/AUR (including [VAUR](https://github.com/bflycomputer/vaur)). use `SONARIUM_VERSION=1.0.0-beta.1 sh install.sh` for the AppImage, or see [docs/install.md](docs/install.md) and the [1.0.0-beta.1 release notes](docs/releases/1.0.0-beta.1.md).
 
-`install.sh` (linux) and `install.ps1` (windows) exist for the first release, but they stop until a public release asset exists. see [docs/install.md](docs/install.md).
+snap is not supported. if you are moving off snap use [unsnap](https://github.com/popey/unsnap) / [ptrlow1/unsnap](https://github.com/ptrlow1/unsnap) / [robje/unsnap](https://github.com/robje/unsnap) to migrate to Flatpak.
 
 ## build
 
@@ -37,7 +37,7 @@ cargo test --workspace
 cargo build --release -p sonarium-gpui
 ```
 
-package locally on linux (produces `.tar.gz`, `.deb`, `.rpm` and `SHA256SUMS.txt` in `dist/`):
+package locally on linux (produces `.tar.gz`, `.deb`, `.rpm`, `.AppImage` and checksums in `dist/`; see also `packaging/build-flatpak.sh` and `aur/`):
 
 ```sh
 ./packaging/build-linux.sh
@@ -56,10 +56,10 @@ if you have problem, open issue
 
 ## status
 
-- linux: wayland, x11 and xwayland are the target; not hardware-verified yet
-- windows: webview2, msi/nsis and smtc are the target; not hardware-verified yet
+- linux: native wayland and x11/xwayland with automatic fallback; tested on KDE Plasma 6
+- windows: native shell builds, msi/nsis packaging and smtc are the target; not hardware-verified yet
 - macos: not a focus
-- no stable release, no update channel and no signed desktop artifacts yet
+- 1.0.0-beta.1 is the first public beta; there is no stable release yet and some theme/layout polish issues remain
 
 ## license
 

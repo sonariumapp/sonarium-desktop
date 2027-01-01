@@ -48,8 +48,4 @@ export const releaseLayout = (version) => [
     artifact: `Nuclear_${version}_x86_64-x86_64.flatpak`,
     path: `Nuclear_${version}_x86_64.flatpak`,
   },
-  {
-    artifact: 'snap',
-    path: `nuclear_${version}_amd64.snap`,
-  },
 ];
