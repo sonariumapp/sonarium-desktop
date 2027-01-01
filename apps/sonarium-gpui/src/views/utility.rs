@@ -1725,8 +1725,9 @@ pub(crate) fn render_lyrics(
             .border_color(gpui_color(colors.primary));
 
         if let Some(ts) = target_ms {
+            let seek_ms = (ts as i64 - offset_ms).max(0) as u64;
             row = row.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| {
-                this.seek_to(ts);
+                this.seek_to(seek_ms);
                 cx.notify();
             }));
         }
