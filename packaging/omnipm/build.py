@@ -28,6 +28,18 @@ DEPS = [
     "wireplumber",
 ]
 POST_INSTALL = """\
+if [ -d /usr/lib64/alsa-lib ] && [ ! -e /usr/lib/alsa-lib ] && [ ! -L /usr/lib/alsa-lib ]; then
+  mkdir -p /usr/lib
+  ln -sfn ../lib64/alsa-lib /usr/lib/alsa-lib
+fi
+if [ -d /usr/share/alsa/alsa.conf.d ]; then
+  mkdir -p /etc/alsa/conf.d
+  for conf in 50-pipewire.conf 99-pipewire-default.conf; do
+    if [ -e "/usr/share/alsa/alsa.conf.d/$conf" ] && [ ! -e "/etc/alsa/conf.d/$conf" ] && [ ! -L "/etc/alsa/conf.d/$conf" ]; then
+      ln -sfn "/usr/share/alsa/alsa.conf.d/$conf" "/etc/alsa/conf.d/$conf"
+    fi
+  done
+fi
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database /usr/share/applications 2>/dev/null || true
 fi

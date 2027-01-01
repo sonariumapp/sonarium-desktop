@@ -58,9 +58,15 @@ runtime `.PKGINFO` depends: `libxcb`, `libxkbcommon`, `libxkbcommon-x11`,
 `alsa-lib`, `vulkan-icd-loader`, `wayland`, `mesa`, `pipewire`, `wireplumber`.
 all are recipe names in the OmniOS `packages/recipes/` tree. audio output goes
 through ALSA to PipeWire (`pipewire` provides the server, ALSA plugin and
-`pw-dump`; `wireplumber` is the session manager). the optional pinned output
-device (`audio-device.txt` / `SONARIUM_AUDIO_DEVICE`) resolves PipeWire sinks
-via `pw-dump`, or ALSA device names directly.
+`pw-dump`; `wireplumber` is the session manager). `post_install`/`post_upgrade`
+also create the ALSA→PipeWire compatibility symlinks when missing
+(`/usr/lib/alsa-lib -> ../lib64/alsa-lib`,
+`/etc/alsa/conf.d/{50-pipewire.conf,99-pipewire-default.conf}` →
+`/usr/share/alsa/alsa.conf.d/`), so Sonarium follows PipeWire's default sink
+instead of falling back to the first raw HDMI device on OmniOS installs whose
+pipewire package predates commit `193a89e`. the optional pinned output device
+(`audio-device.txt` / `SONARIUM_AUDIO_DEVICE`) resolves PipeWire sinks via
+`pw-dump`, or ALSA device names directly.
 
 ## bumping the version
 

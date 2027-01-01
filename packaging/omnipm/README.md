@@ -59,7 +59,12 @@ deps use the same runtime library names as the other Linux packages:
 `libxcb`, `libxkbcommon`, `libxkbcommon-x11`, `alsa-lib`, `vulkan-icd-loader`,
 `wayland`, `mesa`, `pipewire`, `wireplumber`. audio uses ALSA through PipeWire
 (`pipewire` provides the server/ALSA plugin and `pw-dump`, `wireplumber` the
-session manager). OmniPM checks these against installed Omni
+session manager). `post_install`/`post_upgrade` also create the OmniOS
+ALSA→PipeWire compatibility symlinks when missing
+(`/usr/lib/alsa-lib -> ../lib64/alsa-lib`,
+`/etc/alsa/conf.d/{50-pipewire.conf,99-pipewire-default.conf}`) so audio
+follows PipeWire's default sink on installs whose pipewire package predates
+OmniOS commit `193a89e`. OmniPM checks these against installed Omni
 packages, the host package manager's names and `base-provides.json`; on hosts
 with different package names, seed base provides (`omni base-provides --db
 <path>`) or pass `force=True` to the native API.

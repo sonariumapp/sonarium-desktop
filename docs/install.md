@@ -93,7 +93,10 @@ build the same `.omni` locally with `./packaging/build-omnios.sh`
 runtime deps: `libxcb`, `libxkbcommon`, `libxkbcommon-x11`, `alsa-lib`,
 `vulkan-icd-loader`, `wayland`, `mesa`, `pipewire`, `wireplumber`. audio uses
 ALSA through PipeWire; the package pulls `pipewire` and `wireplumber` for the
-server/session manager and `pw-dump` device lookup.
+server/session manager and `pw-dump` device lookup. its install/upgrade
+scriptlets also add the ALSA→PipeWire symlinks if the host's pipewire package
+predates OmniOS commit `193a89e`, so output follows PipeWire's default sink
+instead of the first raw HDMI device.
 
 OmniPM's own native format (`.omni.tar.zst` with `.omni-meta.json`) is built by
 `./packaging/build-omnipm.sh` (`dist/sonarium-desktop-1.0.0-beta.1-x86_64.omni.tar.zst`);
