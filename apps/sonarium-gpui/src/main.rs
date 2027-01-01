@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod artwork_server;
 mod discord;
+mod discord_artwork;
 mod dsp;
 mod file_dialog;
 mod health;
@@ -28,7 +28,7 @@ use views::browse::*;
 use views::chrome::*;
 use views::utility::*;
 use views::{action_button, gpui_color, icon, mix, tone_color};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui::{
@@ -332,7 +332,7 @@ pub(crate) struct SonariumApp {
     pub(crate) toasts: Vec<ToastItem>,
     pub(crate) next_toast_id: u64,
     pub(crate) discord: discord::DiscordPresence,
-    pub(crate) artwork_server: artwork_server::ArtworkServer,
+    pub(crate) discord_artwork: discord_artwork::DiscordArtwork,
     pub(crate) last_discord_refresh: Instant,
 }
 
@@ -443,6 +443,7 @@ impl SonariumApp {
                 .and_then(|raw| serde_json::from_str(&raw).ok())
                 .unwrap_or_default();
         let history = history_store::HistoryStore::new(data_dir.clone());
+        let discord_artwork = discord_artwork::DiscordArtwork::start(&data_dir);
         let mut app = Self {
             plugins,
             selected_plugin: 0,
@@ -569,7 +570,7 @@ impl SonariumApp {
             next_toast_id: 1,
             status_message,
             discord: discord::DiscordPresence::new(discord_enabled),
-            artwork_server: artwork_server::ArtworkServer::start(),
+            discord_artwork,
             last_discord_refresh: Instant::now(),
         };
         app.engine.set_volume(volume);
@@ -659,6 +660,9 @@ impl SonariumApp {
             let Ok(keep_going) = this.update(cx, |this, cx| {
                 let mut changed = this.sync_connectivity();
                 this.sync_lyrics_track();
+                if this.poll_discord_artwork() {
+                    changed = true;
+                }
                 if this.poll_plugin_host() {
                     changed = true;
                 }
@@ -926,11 +930,17 @@ impl SonariumApp {
                         if let Some(art) = override_data.artwork_path {
                             track.artwork_path = Some(art);
                         }
+                        if let Some(url) = override_data.artwork_url {
+                            track.artwork_url = discord_artwork::public_artwork_url(&url);
+                        }
                         self.status_message = format!(
                             "Enriched metadata: {} — {}",
                             track.title, track.artist
                         );
                         self.cached_albums = library::album_groups(&self.library);
+                    }
+                    if self.discord.enabled && !self.media_shield {
+                        self.sync_discord_presence();
                     }
                 }
                 PluginHostEvent::TrackDownloaded {
@@ -1332,41 +1342,79 @@ impl SonariumApp {
             duration_ms: stream.duration_ms,
             modified_s: 0,
             artwork_path: stream.artwork_path.clone(),
+            artwork_url: None,
             replaygain_track_gain_db: None,
             replaygain_track_peak: None,
         })
     }
 
-    fn current_artwork_path(&self) -> Option<&Path> {
-        self.current_track
-            .and_then(|index| self.library.get(index))
-            .and_then(|track| track.artwork_path.as_deref())
-            .or_else(|| {
-                self.stream_now_playing
-                    .as_ref()
-                    .and_then(|stream| stream.artwork_path.as_deref())
-            })
+    fn current_discord_artwork_key(&self) -> Option<String> {
+        let track = self.current_discord_track()?;
+        Some(discord_artwork::artwork_key(
+            &track.title,
+            &track.artist,
+            &track.album,
+        ))
     }
 
-    pub(crate) fn sync_discord_presence(&self) {
+    fn discord_artwork_url(&mut self, track: &Track) -> Option<String> {
+        if let Some(url) = track
+            .artwork_url
+            .as_deref()
+            .and_then(discord_artwork::public_artwork_url)
+        {
+            return Some(url);
+        }
+        let allow_lookup = self.network_allowed();
+        self.discord_artwork.url_for(
+            &track.title,
+            &track.artist,
+            &track.album,
+            allow_lookup,
+        )
+    }
+
+    pub(crate) fn poll_discord_artwork(&mut self) -> bool {
+        let resolved = self.discord_artwork.poll();
+        if resolved.is_empty() {
+            return false;
+        }
+        if self.discord.enabled
+            && !self.media_shield
+            && self
+                .current_discord_artwork_key()
+                .is_some_and(|key| resolved.contains(&key))
+        {
+            self.sync_discord_presence();
+        }
+        false
+    }
+
+    pub(crate) fn sync_discord_presence(&mut self) {
         if self.media_shield {
             self.discord.clear();
             return;
         }
         let track = self.current_discord_track();
-        let artwork_url = self.artwork_server.url_for(self.current_artwork_path());
+        let artwork_url = match track.as_ref() {
+            Some(track) => self.discord_artwork_url(track),
+            None => None,
+        };
         let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
         self.discord
             .update(track.as_ref(), self.playing, pos_ms, artwork_url.as_deref());
     }
 
-    pub(crate) fn refresh_discord_presence(&self) {
+    pub(crate) fn refresh_discord_presence(&mut self) {
         if self.media_shield {
             self.discord.clear();
             return;
         }
         let track = self.current_discord_track();
-        let artwork_url = self.artwork_server.url_for(self.current_artwork_path());
+        let artwork_url = match track.as_ref() {
+            Some(track) => self.discord_artwork_url(track),
+            None => None,
+        };
         let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
         self.discord.refresh_if_disconnected(
             track.as_ref(),
@@ -2655,6 +2703,13 @@ impl SonariumApp {
         let mut overrides = metadata::load_overrides(&self.data_dir);
         let key = metadata::path_key(&path);
         let mut entry = overrides.remove(&key).unwrap_or_default();
+        if entry.title.as_deref() != Some(final_title.as_str())
+            || entry.artist.as_deref() != Some(final_artist.as_str())
+            || entry.album.as_deref() != Some(final_album.as_str())
+        {
+            entry.artwork_url = None;
+            track.artwork_url = None;
+        }
         entry.title = Some(final_title.clone());
         entry.artist = Some(final_artist);
         entry.album = Some(final_album);

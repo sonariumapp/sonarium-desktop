@@ -3752,6 +3752,11 @@ async fn run_metadata_enrich(
         return;
     };
 
+    let artwork_url = entry
+        .get("artworkUrl100")
+        .and_then(Value::as_str)
+        .map(|url| url.replace("100x100bb", "600x600bb"))
+        .and_then(|url| crate::discord_artwork::public_artwork_url(&url));
     let mut ov = MetadataOverride {
         title: entry
             .get("trackName")
@@ -3779,14 +3784,11 @@ async fn run_metadata_enrich(
             .and_then(|s| s.get(..4))
             .and_then(|y| y.parse::<u32>().ok()),
         artwork_path: None,
+        artwork_url,
     };
 
-    if let (Some(dir), Some(art_url)) = (
-        data_dir,
-        entry.get("artworkUrl100").and_then(Value::as_str),
-    ) {
-        let hi_res = art_url.replace("100x100bb", "600x600bb");
-        if let Ok(resp) = client.get(&hi_res).send().await {
+    if let (Some(dir), Some(art_url)) = (data_dir, ov.artwork_url.clone()) {
+        if let Ok(resp) = client.get(&art_url).send().await {
             if resp.status().is_success() {
                 if let Ok(bytes) = resp.bytes().await {
                     let cache = ArtworkCache::new(dir.join("artwork"));

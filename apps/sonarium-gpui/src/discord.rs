@@ -565,7 +565,7 @@ fn build_activity(input: &ActivityInput<'_>) -> Value {
     let mut assets = serde_json::Map::new();
     let artwork = input
         .artwork_url
-        .and_then(|url| valid_http_url(url, MAX_BUTTON_URL_LENGTH))
+        .and_then(crate::discord_artwork::public_artwork_url)
         .unwrap_or_else(|| SONARIUM_ARTWORK_URL.to_string());
     assets.insert("large_image".to_string(), Value::String(artwork));
     let album = input
@@ -663,6 +663,7 @@ mod tests {
             duration_ms: 200_000,
             modified_s: 0,
             artwork_path: None,
+            artwork_url: None,
             replaygain_track_gain_db: None,
             replaygain_track_peak: None,
         }
@@ -887,7 +888,7 @@ mod tests {
             title: "   ",
             artist: "\n",
             album: Some("  "),
-            artwork_url: Some("https://127.0.0.1/art.jpg"), // http(s) url, accepted by generic builder
+            artwork_url: Some("https://127.0.0.1/art.jpg"), // loopback fails Discord's media proxy
             details_url: Some(long_url.as_str()),
             state_url: None,
             large_url: None,
@@ -899,8 +900,25 @@ mod tests {
         assert_eq!(activity["details"], "Unknown track");
         assert_eq!(activity["state"], "Unknown artist");
         assert_eq!(activity["assets"]["large_text"], "Sonarium");
-        assert_eq!(activity["assets"]["large_image"], "https://127.0.0.1/art.jpg");
+        assert_eq!(activity["assets"]["large_image"], SONARIUM_ARTWORK_URL);
         assert!(activity.get("timestamps").is_none());
+
+        let public_art = build_activity(&ActivityInput {
+            title: "Song",
+            artist: "Artist",
+            album: Some("Album"),
+            artwork_url: Some("https://is1-ssl.mzstatic.com/image/thumb/Music/a/600x600bb.jpg"),
+            details_url: None,
+            state_url: None,
+            large_url: None,
+            start_timestamp: None,
+            end_timestamp: None,
+            buttons: &[],
+        });
+        assert_eq!(
+            public_art["assets"]["large_image"],
+            "https://is1-ssl.mzstatic.com/image/thumb/Music/a/600x600bb.jpg"
+        );
 
         let valid = build_activity(&ActivityInput {
             title: "Song",

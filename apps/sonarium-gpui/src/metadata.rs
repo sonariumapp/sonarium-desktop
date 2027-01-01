@@ -19,6 +19,9 @@ pub struct MetadataOverride {
     pub year: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub artwork_path: Option<PathBuf>,
+    /// Public artwork URL from metadata enrichment, safe to hand to Discord.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artwork_url: Option<String>,
 }
 
 pub type MetadataMap = BTreeMap<String, MetadataOverride>;
