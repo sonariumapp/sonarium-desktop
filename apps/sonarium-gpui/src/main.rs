@@ -32,7 +32,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui::{
     div, prelude::*, px, App, Bounds, Context, FocusHandle, FontWeight, KeyDownEvent, MouseButton,
-    NavigationDirection, SharedString, Window, WindowBounds, WindowOptions,
+    NavigationDirection, SharedString, TitlebarOptions, Window, WindowBounds, WindowOptions,
 };
 use gpui_platform::application;
 use library::{AlbumGroup, Playlist, Track};
@@ -208,6 +208,7 @@ pub(crate) struct PendingStream {
     pub(crate) artist: String,
     pub(crate) explicit_override: bool,
     pub(crate) attempts: u8,
+    pub(crate) fallback_attempted: bool,
 }
 
 pub(crate) struct SonariumApp {
@@ -729,7 +730,7 @@ impl SonariumApp {
                     && this.last_discord_refresh.elapsed() >= Duration::from_secs(5)
                 {
                     this.last_discord_refresh = Instant::now();
-                    if this.current_track.is_some() {
+                    if this.current_track.is_some() || this.stream_now_playing.is_some() {
                         this.refresh_discord_presence();
                     }
                 }
@@ -805,6 +806,7 @@ impl SonariumApp {
                             title,
                         );
                         self.request_lyrics_for_current(false);
+                        self.sync_discord_presence();
                     }
                     Err(err) => {
                         self.playing = false;
@@ -871,6 +873,7 @@ impl SonariumApp {
                             title,
                         );
                         self.request_lyrics_for_current(false);
+                        self.sync_discord_presence();
                     }
                     Err(err) => {
                         self.handle_stream_failure(gen, &provider, &title, &artist, err);
@@ -1310,14 +1313,35 @@ impl SonariumApp {
         library::save_volume(&self.data_dir, self.volume);
     }
 
+    fn current_discord_track(&self) -> Option<Track> {
+        if let Some(track) = self.current_track.and_then(|index| self.library.get(index)) {
+            return Some(track.clone());
+        }
+        self.stream_now_playing.as_ref().map(|stream| Track {
+            path: PathBuf::new(),
+            title: stream.title.clone(),
+            artist: stream.artist.clone(),
+            album: stream.album.clone(),
+            album_artist: None,
+            genre: None,
+            year: None,
+            track_no: None,
+            duration_ms: stream.duration_ms,
+            modified_s: 0,
+            artwork_path: stream.artwork_path.clone(),
+            replaygain_track_gain_db: None,
+            replaygain_track_peak: None,
+        })
+    }
+
     pub(crate) fn sync_discord_presence(&self) {
         if self.media_shield {
             self.discord.clear();
             return;
         }
-        let track = self.current_track.and_then(|index| self.library.get(index));
+        let track = self.current_discord_track();
         let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
-        self.discord.update(track, self.playing, pos_ms);
+        self.discord.update(track.as_ref(), self.playing, pos_ms);
     }
 
     pub(crate) fn refresh_discord_presence(&self) {
@@ -1325,10 +1349,10 @@ impl SonariumApp {
             self.discord.clear();
             return;
         }
-        let track = self.current_track.and_then(|index| self.library.get(index));
+        let track = self.current_discord_track();
         let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
         self.discord
-            .refresh_if_disconnected(track, self.playing, pos_ms);
+            .refresh_if_disconnected(track.as_ref(), self.playing, pos_ms);
     }
 
     pub(crate) fn toggle_discord_rpc(&mut self) {
@@ -1549,6 +1573,17 @@ impl SonariumApp {
             .unwrap_or("")
             .trim()
             .to_string()
+    }
+
+    pub(crate) fn configured_monochrome_fallback(&self) -> bool {
+        self.plugin_inputs
+            .get("monochrome")
+            .and_then(|m| {
+                m.get("monochrome.fallback")
+                    .or_else(|| m.get("fallback"))
+            })
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(true)
     }
 
     pub(crate) fn set_active_streaming_provider(&mut self, provider: &str) {
@@ -2230,6 +2265,31 @@ impl SonariumApp {
         }
         let key = event.keystroke.key.as_str();
         let mods = event.keystroke.modifiers;
+        if self.view == View::Search && !mods.control && !mods.alt && !mods.platform {
+            let before = self.search_input.value.clone();
+            let enter = self.search_input.handle_key(event, cx);
+            if enter {
+                self.search_query = self.search_input.value.clone();
+                if !self.search_query.trim().is_empty() {
+                    self.search_online();
+                }
+                return;
+            }
+            if self.search_input.value != before {
+                self.search_query = self.search_input.value.clone();
+                self.online_results.clear();
+                self.online_searching = false;
+                return;
+            }
+            if event
+                .keystroke
+                .key_char
+                .as_ref()
+                .is_some_and(|ch| !ch.is_empty())
+            {
+                return;
+            }
+        }
         if (mods.control || mods.platform) && key == "f" {
             window.focus(&self.search_focus, cx);
             return;
@@ -2780,7 +2840,7 @@ impl SonariumApp {
             self.status_message = self.network_block_message();
             return;
         }
-        self.stream_remote_track_inner(title, artist, false, 1);
+        self.stream_remote_track_inner(title, artist, false, 1, None, false);
     }
 
     fn stream_remote_track_inner(
@@ -2789,9 +2849,11 @@ impl SonariumApp {
         artist: String,
         is_recovery: bool,
         attempts: u8,
+        forced_provider: Option<&str>,
+        fallback_attempted: bool,
     ) {
         let key = stream_overrides::track_key(&artist, &title);
-        let override_entry = if is_recovery {
+        let override_entry = if is_recovery || forced_provider.is_some() {
             None
         } else {
             self.stream_overrides.get(&key).cloned()
@@ -2812,6 +2874,7 @@ impl SonariumApp {
                 artist: artist.clone(),
                 explicit_override: true,
                 attempts,
+                fallback_attempted,
             });
             self.status_message = format!("Streaming {title} — {artist} via {provider}…");
             self.plugin_host.enqueue(
@@ -2832,7 +2895,18 @@ impl SonariumApp {
             );
             return;
         }
-        let mut provider = stream_overrides::canonical_provider(&self.active_streaming_provider);
+        let mut provider = forced_provider
+            .map(stream_overrides::canonical_provider)
+            .filter(|provider| !provider.is_empty())
+            .unwrap_or_else(|| {
+                let active =
+                    stream_overrides::canonical_provider(&self.active_streaming_provider);
+                if active.is_empty() {
+                    stream_overrides::DEFAULT_STREAMING_PROVIDER.to_string()
+                } else {
+                    active
+                }
+            });
         if provider.is_empty() {
             provider = stream_overrides::DEFAULT_STREAMING_PROVIDER.to_string();
         }
@@ -2842,6 +2916,7 @@ impl SonariumApp {
             artist: artist.clone(),
             explicit_override: false,
             attempts,
+            fallback_attempted,
         });
         self.status_message = if is_recovery {
             format!("Retrying {title} — {artist} on {provider}…")
@@ -2877,12 +2952,18 @@ impl SonariumApp {
             return;
         }
         let active = stream_overrides::canonical_provider(&self.active_streaming_provider);
-        let (attempts, explicit_override) = self
+        let (attempts, explicit_override, fallback_attempted) = self
             .pending_stream
             .as_ref()
             .filter(|pending| gen == 0 || pending.gen == gen)
-            .map(|pending| (pending.attempts, pending.explicit_override))
-            .unwrap_or((1, false));
+            .map(|pending| {
+                (
+                    pending.attempts,
+                    pending.explicit_override,
+                    pending.fallback_attempted,
+                )
+            })
+            .unwrap_or((1, false, false));
         let pending_title = self
             .pending_stream
             .as_ref()
@@ -2893,12 +2974,17 @@ impl SonariumApp {
             .as_ref()
             .map(|pending| pending.artist.clone())
             .unwrap_or_else(|| artist.to_string());
-        if let Some(plan) = stream_overrides::plan_stream_recovery(
-            &active,
-            failed_provider,
-            attempts,
-            explicit_override,
-        ) {
+        let recovery_plan = if fallback_attempted {
+            None
+        } else {
+            stream_overrides::plan_stream_recovery(
+                &active,
+                failed_provider,
+                attempts,
+                explicit_override,
+            )
+        };
+        if let Some(plan) = recovery_plan {
             self.pending_stream = None;
             self.status_message = format!(
                 "{failed_provider} failed: {error} — retrying with {}…",
@@ -2909,16 +2995,42 @@ impl SonariumApp {
                 pending_artist,
                 true,
                 plan.attempt,
+                None,
+                false,
             );
-        } else {
-            self.pending_stream = None;
-            self.playing = false;
-            self.stream_now_playing = None;
-            let provider = stream_overrides::canonical_provider(failed_provider);
-            self.status_message = format!("{provider}: {error}");
-            self.effect_log
-                .push(format!("stream error ({provider}): {error}"));
+            return;
         }
+        let failed = stream_overrides::canonical_provider(failed_provider);
+        if !fallback_attempted
+            && active == stream_overrides::MONOCHROME_PROVIDER
+            && failed == stream_overrides::MONOCHROME_PROVIDER
+            && self.configured_monochrome_fallback()
+            && self.network_allowed()
+        {
+            self.pending_stream = None;
+            self.status_message =
+                format!("Monochrome unavailable ({error}) — trying YouTube…");
+            self.effect_log.push(format!(
+                "monochrome fallback: {error} -> trying YouTube"
+            ));
+            self.stream_remote_track_inner(
+                pending_title,
+                pending_artist,
+                true,
+                1,
+                Some(stream_overrides::YOUTUBE_PROVIDER),
+                true,
+            );
+            return;
+        }
+        self.pending_stream = None;
+        self.playing = false;
+        self.stream_now_playing = None;
+        let provider = stream_overrides::canonical_provider(failed_provider);
+        self.status_message = format!("{provider}: {error}");
+        self.effect_log
+            .push(format!("stream error ({provider}): {error}"));
+        self.sync_discord_presence();
     }
 
     pub(crate) fn play_remote_queue(&mut self, tracks: Vec<library::RemoteTrackRef>, start: usize) {
@@ -3939,6 +4051,7 @@ impl SonariumApp {
             artist: track.artist.clone(),
             explicit_override: true,
             attempts: 1,
+            fallback_attempted: false,
         });
         self.status_message = format!("Loading {provider} stream: {}…", track.title);
         self.plugin_host.enqueue(
@@ -5641,12 +5754,60 @@ fn count_quickjs_plugins(data_dir: &std::path::Path) -> usize {
     loaded
 }
 
+#[cfg(target_os = "linux")]
+fn configure_linux_windowing() {
+    match std::env::var("SONARIUM_WINDOWING").ok().as_deref() {
+        Some("x11") => {
+            std::env::remove_var("WAYLAND_DISPLAY");
+            std::env::remove_var("WAYLAND_SOCKET");
+        }
+        Some("wayland") => {
+            std::env::remove_var("DISPLAY");
+        }
+        _ => {
+            let wayland_ok = if std::env::var_os("WAYLAND_SOCKET").is_some() {
+                true
+            } else {
+                match (
+                    std::env::var_os("XDG_RUNTIME_DIR"),
+                    std::env::var_os("WAYLAND_DISPLAY"),
+                ) {
+                    (Some(dir), Some(display)) => {
+                        let display = PathBuf::from(display);
+                        let socket = if display.is_absolute() {
+                            display
+                        } else {
+                            PathBuf::from(dir).join(display)
+                        };
+                        socket.exists()
+                    }
+                    _ => false,
+                }
+            };
+            if !wayland_ok && std::env::var_os("DISPLAY").is_some() {
+                std::env::remove_var("WAYLAND_DISPLAY");
+                std::env::remove_var("WAYLAND_SOCKET");
+            }
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn configure_linux_windowing() {}
+
 fn main() {
+    configure_linux_windowing();
     application().run(|cx: &mut App| {
         let bounds = Bounds::centered(None, gpui::size(px(1180.0), px(800.0)), cx);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("Sonarium".into()),
+                    ..Default::default()
+                }),
+                app_id: Some("sonarium".to_string()),
+                window_min_size: Some(gpui::size(px(880.0), px(600.0))),
                 ..Default::default()
             },
             |_, cx| cx.new(SonariumApp::new),

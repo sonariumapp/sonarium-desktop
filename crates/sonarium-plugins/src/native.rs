@@ -332,6 +332,12 @@ impl MonochromePlugin {
                 section(
                     "Service",
                     vec![
+                        password_input(
+                            "monochrome.session",
+                            "Playback session",
+                            "Optional playback session token",
+                            "Monochrome playback requires a session from monochrome.st. Leave empty to use provider fallback when enabled.",
+                        ),
                         text_input(
                             "monochrome.endpoint",
                             "API URL",
@@ -413,6 +419,7 @@ impl NativePlugin for MonochromePlugin {
                             method: "monochrome.configure".into(),
                             params: json!({
                                 "endpoint": endpoint,
+                                "session": values["monochrome.session"],
                                 "quality": values["monochrome.quality"],
                                 "fallback": values["monochrome.fallback"],
                             }),

@@ -592,16 +592,22 @@ pub fn save_discord_enabled(dir: &Path, enabled: bool) {
     let _ = fs::write(dir.join("discord-rpc.txt"), if enabled { "1" } else { "0" });
 }
 
-/// Media privacy shield is on by default: hide shared media metadata,
-/// artwork and remote API track details unless the user turns it off.
-pub const MEDIA_SHIELD_DEFAULT: bool = true;
+/// Desktop media privacy shield is opt-in so system media controls, MPRIS and
+/// Discord presence work out of the box; turning it on hides shared metadata.
+pub const MEDIA_SHIELD_DEFAULT: bool = false;
 
 pub fn load_media_shield(dir: &Path) -> bool {
     fs::read_to_string(dir.join("media_shield.txt"))
         .ok()
         .map(|raw| {
             let value = raw.trim();
-            !(value == "0" || value.eq_ignore_ascii_case("false"))
+            if value == "1" || value.eq_ignore_ascii_case("true") {
+                true
+            } else if value == "0" || value.eq_ignore_ascii_case("false") {
+                false
+            } else {
+                MEDIA_SHIELD_DEFAULT
+            }
         })
         .unwrap_or(MEDIA_SHIELD_DEFAULT)
 }
@@ -1313,7 +1319,7 @@ mod tests {
     }
 
     #[test]
-    fn media_privacy_shield_defaults_on_and_persists() {
+    fn media_privacy_shield_defaults_off_and_persists() {
         let base = env::temp_dir().join(format!(
             "sonarium-gpui-shield-test-{}-{}",
             std::process::id(),
@@ -1323,13 +1329,13 @@ mod tests {
                 .as_nanos()
         ));
         fs::create_dir_all(&base).unwrap();
-        assert!(load_media_shield(&base));
-        save_media_shield(&base, false);
         assert!(!load_media_shield(&base));
         save_media_shield(&base, true);
         assert!(load_media_shield(&base));
+        save_media_shield(&base, false);
+        assert!(!load_media_shield(&base));
         fs::write(base.join("media_shield.txt"), "garbage").unwrap();
-        assert!(load_media_shield(&base));
+        assert!(!load_media_shield(&base));
         let _ = fs::remove_dir_all(base);
     }
 

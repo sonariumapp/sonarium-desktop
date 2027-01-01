@@ -116,7 +116,11 @@ pub(crate) fn render_sidebar(
                     .child(SharedString::from(text)),
             )
             .on_click(cx.listener(move |this, _, window, cx| {
-                window.focus(&this.root_focus, cx);
+                if view == View::Search {
+                    window.focus(&this.search_focus, cx);
+                } else {
+                    window.focus(&this.root_focus, cx);
+                }
                 this.navigate_to(view, None, None, None);
                 cx.notify();
             }))
@@ -316,7 +320,12 @@ pub(crate) fn render_header(
                 return;
             }
             let enter = this.search_input.handle_key(event, cx);
-            this.search_query = this.search_input.value.clone();
+            let next_query = this.search_input.value.clone();
+            if next_query != this.search_query {
+                this.search_query = next_query;
+                this.online_results.clear();
+                this.online_searching = false;
+            }
             if !this.search_query.is_empty() && this.view != View::Search {
                 this.navigate_to(View::Search, None, None, None);
             }
@@ -341,6 +350,8 @@ pub(crate) fn render_header(
                     cx.stop_propagation();
                     this.search_query.clear();
                     this.search_input.clear();
+                    this.online_results.clear();
+                    this.online_searching = false;
                     cx.notify();
                 })),
         );

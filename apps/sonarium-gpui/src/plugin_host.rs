@@ -1364,7 +1364,7 @@ async fn resolve_monochrome_stream(
         let status = response.status();
         let code = status.as_u16();
         if code == 401 {
-            return Err("Monochrome session was rejected; complete the playback check and try again".to_string());
+            return Err("Monochrome requires a playback session (SESSION_REQUIRED)".to_string());
         }
         if code == 404 {
             return Err("Monochrome has no stream for this track".to_string());
