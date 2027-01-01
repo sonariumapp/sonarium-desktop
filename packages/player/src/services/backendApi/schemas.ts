@@ -299,3 +299,49 @@ export const latestReleaseSchema = z
   }));
 
 export type LatestRelease = z.infer<typeof latestReleaseSchema>;
+
+export const desktopReleaseAssetSchema = z
+  .object({
+    name: z.string().nullable().optional(),
+    url: z.string().nullable().optional(),
+    browser_download_url: z.string().nullable().optional(),
+    size: z.number().nullable().optional(),
+    sha256: z.string().nullable().optional(),
+    platform: z.string().nullable().optional(),
+    arch: z.string().nullable().optional(),
+    architecture: z.string().nullable().optional(),
+  })
+  .passthrough()
+  .transform((wire) => ({
+    name: wire.name ?? '',
+    url: wire.url ?? wire.browser_download_url ?? '',
+    size: wire.size ?? null,
+    sha256: wire.sha256 ?? null,
+    platform: wire.platform ?? null,
+    arch: wire.arch ?? wire.architecture ?? null,
+  }));
+
+export type DesktopReleaseAsset = z.infer<typeof desktopReleaseAssetSchema>;
+
+export const desktopReleaseSchema = z
+  .object({
+    version: z.string().nullable().optional(),
+    tag: z.string().nullable().optional(),
+    prerelease: z.boolean().nullable().optional(),
+    published_at: z.string().nullable().optional(),
+    download: desktopReleaseAssetSchema.nullable().optional(),
+    assets: z.array(desktopReleaseAssetSchema).nullable().optional(),
+    checksums: z.unknown().optional(),
+  })
+  .passthrough()
+  .transform((wire) => ({
+    version: wire.version ?? '',
+    tag: wire.tag ?? '',
+    prerelease: wire.prerelease ?? false,
+    publishedAt: wire.published_at ?? null,
+    download: wire.download ?? null,
+    assets: wire.assets ?? [],
+    checksums: wire.checksums ?? null,
+  }));
+
+export type DesktopRelease = z.infer<typeof desktopReleaseSchema>;

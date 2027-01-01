@@ -18,6 +18,7 @@ mod plugin_host;
 mod slider;
 mod stream_overrides;
 mod text_input;
+mod updater;
 mod ytdlp_setup;
 mod ytdlp_verify;
 mod views;
@@ -258,6 +259,11 @@ pub(crate) struct SonariumApp {
     pub(crate) registry_plugins: Vec<RegistryPluginEntry>,
     pub(crate) registry_plugins_verified: bool,
     pub(crate) registry_plugins_loading: bool,
+    pub(crate) backend_api_url: String,
+    pub(crate) backend_url_input: text_input::TextState,
+    pub(crate) backend_url_focus: FocusHandle,
+    pub(crate) update_status: updater::UpdateStatus,
+    pub(crate) update_check_rx: Option<std::sync::mpsc::Receiver<updater::UpdateStatus>>,
     pub(crate) playlist_url_input: text_input::TextState,
     pub(crate) playlist_url_focus: FocusHandle,
     pub(crate) source_dir_input: text_input::TextState,
@@ -450,6 +456,8 @@ impl SonariumApp {
             .ok()
             .is_some_and(|s| s.trim() == "1");
         sonarium_core::offline::set_strict_offline(strict_offline);
+        let backend_api_url = updater::load_backend_url(&data_dir);
+        let backend_url_input = text_input::TextState::new(backend_api_url.clone());
         let history_artwork: BTreeMap<String, PathBuf> =
             std::fs::read_to_string(data_dir.join("history-artwork.json"))
                 .ok()
@@ -502,6 +510,11 @@ impl SonariumApp {
             registry_plugins: Vec::new(),
             registry_plugins_verified: false,
             registry_plugins_loading: false,
+            backend_api_url,
+            backend_url_input,
+            backend_url_focus: cx.focus_handle(),
+            update_status: updater::UpdateStatus::default(),
+            update_check_rx: None,
             playlist_url_input: text_input::TextState::default(),
             playlist_url_focus: cx.focus_handle(),
             source_dir_input: text_input::TextState::default(),
@@ -693,6 +706,9 @@ impl SonariumApp {
                     changed = true;
                 }
                 if this.poll_history() {
+                    changed = true;
+                }
+                if this.poll_update_check() {
                     changed = true;
                 }
                 if this.sync_toasts() {
@@ -4771,6 +4787,85 @@ impl SonariumApp {
             "registry.fetch_plugins".to_string(),
             serde_json::json!({}),
         );
+    }
+
+    pub(crate) fn save_backend_api_url(&mut self) {
+        let normalized = updater::normalize_backend_url(self.backend_url_input.as_str());
+        self.backend_api_url = normalized.clone();
+        self.backend_url_input.set(normalized.clone());
+        match updater::save_backend_url(&self.data_dir, &normalized) {
+            Ok(()) => self.status_message = format!("Backend API URL saved: {normalized}"),
+            Err(error) => {
+                self.status_message = format!("Failed to save backend API URL: {error}")
+            }
+        }
+    }
+
+    pub(crate) fn check_for_updates(&mut self, cx: &mut Context<Self>) {
+        if !self.network_allowed() {
+            let message = self.network_block_message();
+            self.update_status = updater::UpdateStatus::Error(message.clone());
+            self.status_message = message;
+            cx.notify();
+            return;
+        }
+        if matches!(self.update_status, updater::UpdateStatus::Checking) {
+            return;
+        }
+        let base_url = updater::normalize_backend_url(&self.backend_api_url);
+        let platform = updater::current_platform().to_string();
+        let arch = updater::current_arch().to_string();
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.update_check_rx = Some(rx);
+        self.update_status = updater::UpdateStatus::Checking;
+        self.status_message = "Checking for updates…".to_string();
+        let spawn = std::thread::Builder::new()
+            .name("sonarium-update-check".to_string())
+            .spawn(move || {
+                let result = match tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                {
+                    Ok(rt) => rt.block_on(updater::check_latest_release(
+                        &base_url, &platform, &arch,
+                    )),
+                    Err(error) => updater::UpdateStatus::Error(format!(
+                        "could not start update check runtime: {error}"
+                    )),
+                };
+                let _ = tx.send(result);
+            });
+        if let Err(error) = spawn {
+            self.update_check_rx = None;
+            self.update_status = updater::UpdateStatus::Error(format!(
+                "could not start update check: {error}"
+            ));
+            self.status_message = self.update_status.message();
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn poll_update_check(&mut self) -> bool {
+        let Some(rx) = &self.update_check_rx else {
+            return false;
+        };
+        match rx.try_recv() {
+            Ok(status) => {
+                self.update_check_rx = None;
+                self.status_message = status.message();
+                self.update_status = status;
+                true
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => false,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.update_check_rx = None;
+                self.update_status = updater::UpdateStatus::Error(
+                    "update check stopped before returning a result".to_string(),
+                );
+                self.status_message = self.update_status.message();
+                true
+            }
+        }
     }
 
     pub(crate) fn reload_themes(&mut self) {

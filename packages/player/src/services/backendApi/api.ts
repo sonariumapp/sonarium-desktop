@@ -3,6 +3,7 @@ import { deviceTokenStore } from './deviceTokenStore';
 import {
   accountSchema,
   catalogTrackSchema,
+  desktopReleaseSchema,
   downloadsSchema,
   favoritesSchema,
   historyAppendSchema,
@@ -18,6 +19,7 @@ import {
   topMappingSchema,
   type Account,
   type CatalogTrack,
+  type DesktopRelease,
   type Download,
   type DownloadStatus,
   type Favorite,
@@ -382,3 +384,12 @@ export const reportStreamHealth = async (
 
 export const getLatestRelease = (): Promise<LatestRelease> =>
   backendHttp.get('/v1/releases/latest', { schema: latestReleaseSchema });
+
+export const getLatestDesktopRelease = (
+  platform: string,
+  arch?: string,
+): Promise<DesktopRelease> =>
+  backendHttp.get('/v1/releases/desktop/latest', {
+    query: { platform, ...(arch ? { arch } : {}) },
+    schema: desktopReleaseSchema,
+  });

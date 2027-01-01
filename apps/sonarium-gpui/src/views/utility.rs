@@ -11,6 +11,7 @@ use sonarium_themes::{Theme, ThemeMode};
 
 use super::*;
 use crate::icons::*;
+use crate::updater::UpdateStatus;
 use crate::{dsp, health, library, lyrics, slider, ytdlp_setup, HistoryRange, SonariumApp};
 
 pub(crate) fn render_plugins(
@@ -758,6 +759,123 @@ pub(crate) fn render_settings(
                 |this, _| this.toggle_discord_rpc(),
             )),
     );
+
+    let update_status_text = app.update_status.message();
+    let update_status_color = match &app.update_status {
+        UpdateStatus::Available(_) => colors.accent_green,
+        UpdateStatus::Error(_) => colors.accent_red,
+        UpdateStatus::Checking => colors.primary,
+        _ => colors.muted_foreground,
+    };
+    let update_checking = matches!(app.update_status, UpdateStatus::Checking);
+    let mut updates_card = settings_card("Updates", theme)
+        .child(settings_line(
+            "Current version",
+            env!("CARGO_PKG_VERSION"),
+            theme,
+        ))
+        .child(settings_line("Backend API", &app.backend_api_url, theme))
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .flex_wrap()
+                .items_center()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .id("backend-url-input")
+                        .track_focus(&app.backend_url_focus)
+                        .flex_grow(1.0)
+                        .min_w(px(220.0))
+                        .h(px(38.0))
+                        .px(px(12.0))
+                        .flex()
+                        .items_center()
+                        .rounded(px(8.0))
+                        .bg(gpui_color(colors.input))
+                        .border(px(1.0))
+                        .border_color(gpui_color(colors.border))
+                        .text_size(px(12.0))
+                        .text_color(gpui_color(colors.input_foreground))
+                        .cursor_pointer()
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, window, cx| {
+                                window.focus(&this.backend_url_focus, cx);
+                                cx.notify();
+                            }),
+                        )
+                        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                            if this.backend_url_input.handle_key(event, cx) {
+                                this.save_backend_api_url();
+                            }
+                            cx.notify();
+                        }))
+                        .child(SharedString::from(app.backend_url_input.display_text(
+                            sonarium_core::api::DEFAULT_BASE_URL,
+                            false,
+                            false,
+                        ))),
+                )
+                .child(action_button(
+                    "settings-save-backend-url",
+                    "Save URL",
+                    ActionKind::Secondary,
+                    theme,
+                    true,
+                    cx,
+                    |this, _| this.save_backend_api_url(),
+                )),
+        )
+        .child(
+            div()
+                .text_size(px(12.0))
+                .text_color(gpui_color(colors.muted_foreground))
+                .child("Checks the Sonarium API backend for the latest desktop release. Downloads open in your browser; nothing installs automatically."),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap_4()
+                .child(
+                    div()
+                        .text_size(px(13.0))
+                        .text_color(gpui_color(colors.muted_foreground))
+                        .child("Status"),
+                )
+                .child(
+                    div()
+                        .text_size(px(13.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(gpui_color(update_status_color))
+                        .child(SharedString::from(update_status_text)),
+                ),
+        )
+        .child(
+            div().flex().flex_row().flex_wrap().items_center().gap(px(8.0)).child(
+                action_button(
+                    "settings-check-updates",
+                    if update_checking {
+                        "Checking…"
+                    } else {
+                        "Check for updates"
+                    },
+                    ActionKind::Primary,
+                    theme,
+                    app.network_allowed() && !update_checking,
+                    cx,
+                    |this, cx| this.check_for_updates(cx),
+                ),
+            ),
+        );
+    if let Some(url) = app.update_status.download_url() {
+        updates_card = updates_card.child(settings_line("Download", url, theme));
+    }
+    content = content.child(updates_card);
 
     content = content.child(
         settings_card("Data", theme)

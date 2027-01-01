@@ -279,6 +279,43 @@ impl SonariumApi {
         self.request(Method::GET, "/v1/releases/latest", None, false)
             .await
     }
+
+    pub async fn desktop_release(
+        &self,
+        platform: &str,
+        arch: Option<&str>,
+    ) -> Result<DesktopRelease, ApiError> {
+        let path = desktop_release_path(platform, arch);
+        self.request(Method::GET, &path, None, false).await
+    }
+}
+
+const QUERY_VALUE_ENCODE_SET: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'~');
+
+pub fn desktop_release_path(platform: &str, arch: Option<&str>) -> String {
+    let mut path = format!(
+        "/v1/releases/desktop/latest?platform={}",
+        percent_encoding::utf8_percent_encode(platform.trim(), QUERY_VALUE_ENCODE_SET)
+    );
+    if let Some(arch) = arch.map(str::trim).filter(|arch| !arch.is_empty()) {
+        path.push_str(&format!(
+            "&arch={}",
+            percent_encoding::utf8_percent_encode(arch, QUERY_VALUE_ENCODE_SET)
+        ));
+    }
+    path
+}
+
+fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
 fn fallback_code(status: StatusCode) -> &'static str {
@@ -347,6 +384,56 @@ pub struct ListResponse {
     pub items: Vec<Value>,
     #[serde(default)]
     pub next_cursor: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Deserialize, Serialize)]
+pub struct DesktopReleaseAsset {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default, alias = "browser_download_url")]
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+    #[serde(
+        default,
+        alias = "architecture",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub arch: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Deserialize, Serialize)]
+pub struct DesktopRelease {
+    #[serde(default)]
+    pub version: String,
+    #[serde(default)]
+    pub tag: String,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub prerelease: bool,
+    #[serde(default)]
+    pub published_at: Option<String>,
+    #[serde(default)]
+    pub download: Option<DesktopReleaseAsset>,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub assets: Vec<DesktopReleaseAsset>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checksums: Option<Value>,
+}
+
+impl DesktopRelease {
+    pub fn effective_version(&self) -> &str {
+        let raw = if self.version.trim().is_empty() {
+            self.tag.trim()
+        } else {
+            self.version.trim()
+        };
+        let stripped = raw.strip_prefix('v').or_else(|| raw.strip_prefix('V'));
+        stripped.unwrap_or(raw)
+    }
 }
 
 #[cfg(test)]
@@ -430,6 +517,131 @@ mod tests {
         api.set_token(Some("secret".into()));
         let me = api.me().await.unwrap();
         assert_eq!(me.account["id"], "a1");
+    }
+
+    #[test]
+    fn builds_desktop_release_paths() {
+        assert_eq!(
+            desktop_release_path("linux", None),
+            "/v1/releases/desktop/latest?platform=linux"
+        );
+        assert_eq!(
+            desktop_release_path("windows", Some("x86_64")),
+            "/v1/releases/desktop/latest?platform=windows&arch=x86_64"
+        );
+        assert_eq!(
+            desktop_release_path("macos", Some("  ")),
+            "/v1/releases/desktop/latest?platform=macos"
+        );
+        assert_eq!(
+            desktop_release_path("linux", Some("aarch64")),
+            "/v1/releases/desktop/latest?platform=linux&arch=aarch64"
+        );
+    }
+
+    #[test]
+    fn decodes_desktop_release_payloads_robustly() {
+        let full: DesktopRelease = serde_json::from_value(serde_json::json!({
+            "version": "1.0.0-beta.2",
+            "tag": "v1.0.0-beta.2",
+            "prerelease": true,
+            "published_at": "2026-12-30T12:00:00Z",
+            "download": {
+                "name": "sonarium-linux-x86_64.AppImage",
+                "url": "https://cdn.sonarium.app/linux.AppImage",
+                "size": 12345,
+                "sha256": "abc"
+            },
+            "assets": [
+                {
+                    "name": "sonarium-windows-x86_64.exe",
+                    "url": "https://cdn.sonarium.app/win.exe",
+                    "size": null,
+                    "sha256": null
+                }
+            ],
+            "checksums": { "sonarium-windows-x86_64.exe": "def" }
+        }))
+        .unwrap();
+        assert_eq!(full.effective_version(), "1.0.0-beta.2");
+        assert!(full.prerelease);
+        let download = full.download.as_ref().unwrap();
+        assert_eq!(download.name, "sonarium-linux-x86_64.AppImage");
+        assert_eq!(download.url, "https://cdn.sonarium.app/linux.AppImage");
+        assert_eq!(download.size, Some(12345));
+        assert_eq!(full.assets.len(), 1);
+        assert_eq!(full.assets[0].size, None);
+        assert_eq!(
+            full.checksums.as_ref().unwrap()["sonarium-windows-x86_64.exe"],
+            "def"
+        );
+
+        let minimal: DesktopRelease = serde_json::from_value(serde_json::json!({
+            "tag": "v1.0.0-beta.1",
+            "prerelease": null,
+            "download": null,
+            "assets": null
+        }))
+        .unwrap();
+        assert_eq!(minimal.effective_version(), "1.0.0-beta.1");
+        assert!(!minimal.prerelease);
+        assert!(minimal.download.is_none());
+        assert!(minimal.assets.is_empty());
+
+        let legacy_asset: DesktopRelease = serde_json::from_value(serde_json::json!({
+            "version": "1.0.0",
+            "assets": [{
+                "name": "sonarium-macos-universal.dmg",
+                "browser_download_url": "https://example.invalid/sonarium.dmg"
+            }]
+        }))
+        .unwrap();
+        assert_eq!(
+            legacy_asset.assets[0].url,
+            "https://example.invalid/sonarium.dmg"
+        );
+    }
+
+    #[tokio::test]
+    async fn calls_desktop_release_endpoint_without_auth() {
+        use axum::http::{HeaderMap, Uri};
+        use axum::routing::get;
+        use axum::Router;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let app = Router::new().route(
+            "/v1/releases/desktop/latest",
+            get(|headers: HeaderMap, uri: Uri| async move {
+                assert!(headers.get("authorization").is_none());
+                assert_eq!(uri.query(), Some("platform=linux&arch=x86_64"));
+                axum::Json(serde_json::json!({
+                    "version": "1.0.0-beta.2",
+                    "tag": "v1.0.0-beta.2",
+                    "prerelease": true,
+                    "download": {
+                        "name": "sonarium-linux-x86_64.AppImage",
+                        "url": "https://cdn.sonarium.app/linux.AppImage",
+                        "size": 42,
+                        "sha256": "abc"
+                    },
+                    "assets": [],
+                    "checksums": {}
+                }))
+            }),
+        );
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let api = SonariumApi::new(format!("http://127.0.0.1:{port}")).unwrap();
+        api.set_token(Some("secret".into()));
+        let release = api.desktop_release("linux", Some("x86_64")).await.unwrap();
+        assert_eq!(release.effective_version(), "1.0.0-beta.2");
+        assert_eq!(
+            release.download.unwrap().url,
+            "https://cdn.sonarium.app/linux.AppImage"
+        );
     }
 
     #[tokio::test]

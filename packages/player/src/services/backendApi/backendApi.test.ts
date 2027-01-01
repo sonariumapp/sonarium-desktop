@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BackendApiError,
   deviceTokenStore,
+  getLatestDesktopRelease,
   getLyrics,
   getSettings,
   isInsecureRemoteBackendUrl,
@@ -177,6 +178,91 @@ describe('backendApi', () => {
     const headers = init.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer secret-token');
     expect(headers['x-request-id']).toBeUndefined();
+  });
+
+  it('requests the desktop release feed with platform and arch query params', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        version: '1.0.0-beta.2',
+        tag: 'v1.0.0-beta.2',
+        prerelease: true,
+        published_at: INSTANT,
+        download: {
+          name: 'sonarium-linux-x86_64.AppImage',
+          url: 'https://cdn.sonarium.app/sonarium.AppImage',
+          size: 42,
+          sha256: 'abc',
+        },
+        assets: [
+          {
+            name: 'sonarium-linux-x86_64.AppImage',
+            browser_download_url: 'https://cdn.sonarium.app/sonarium.AppImage',
+            size: null,
+          },
+        ],
+        checksums: { 'sonarium-linux-x86_64.AppImage': 'abc' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const release = await getLatestDesktopRelease('linux', 'x86_64');
+
+    expect(release).toEqual({
+      version: '1.0.0-beta.2',
+      tag: 'v1.0.0-beta.2',
+      prerelease: true,
+      publishedAt: INSTANT,
+      download: {
+        name: 'sonarium-linux-x86_64.AppImage',
+        url: 'https://cdn.sonarium.app/sonarium.AppImage',
+        size: 42,
+        sha256: 'abc',
+        platform: null,
+        arch: null,
+      },
+      assets: [
+        {
+          name: 'sonarium-linux-x86_64.AppImage',
+          url: 'https://cdn.sonarium.app/sonarium.AppImage',
+          size: null,
+          sha256: null,
+          platform: null,
+          arch: null,
+        },
+      ],
+      checksums: { 'sonarium-linux-x86_64.AppImage': 'abc' },
+    });
+
+    const requested = new URL(fetchMock.mock.calls[0]?.[0] as string);
+    expect(requested.pathname).toBe('/v1/releases/desktop/latest');
+    expect(requested.searchParams.get('platform')).toBe('linux');
+    expect(requested.searchParams.get('arch')).toBe('x86_64');
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(
+      (init.headers as Record<string, string>).Authorization,
+    ).toBeUndefined();
+  });
+
+  it('accepts sparse desktop release payloads', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse({
+          tag: 'v1.0.0-beta.3',
+          prerelease: null,
+          download: null,
+          assets: null,
+        }),
+      ),
+    );
+
+    const release = await getLatestDesktopRelease('windows');
+
+    expect(release.version).toBe('');
+    expect(release.tag).toBe('v1.0.0-beta.3');
+    expect(release.prerelease).toBe(false);
+    expect(release.download).toBeNull();
+    expect(release.assets).toEqual([]);
   });
 
   it('flags non-loopback http URLs as insecure', () => {

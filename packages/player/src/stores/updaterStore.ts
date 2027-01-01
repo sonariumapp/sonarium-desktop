@@ -6,6 +6,12 @@ import { check, type Update } from '@tauri-apps/plugin-updater';
 import { toast } from 'sonner';
 import { create } from 'zustand';
 
+import {
+  BACKEND_API_URL_SETTING,
+  getLatestDesktopRelease,
+  isBackendApiEnabled,
+  type DesktopRelease,
+} from '../services/backendApi';
 import { Logger } from '../services/logger';
 import { errorMessage } from '../utils/errorMessage';
 import { reportError } from '../utils/logging';
@@ -18,9 +24,12 @@ const GITHUB_LATEST_RELEASE_URL =
 const externalFallbackUpdates = new WeakSet<object>();
 const externalFallbackUrls = new WeakMap<object, string>();
 
-type GitHubReleaseAsset = {
+type ReleaseAsset = {
   name?: string;
   browser_download_url?: string;
+  url?: string;
+  platform?: string | null;
+  arch?: string | null;
 };
 
 type GitHubLatestRelease = {
@@ -28,37 +37,97 @@ type GitHubLatestRelease = {
   html_url?: string;
   published_at?: string;
   body?: string;
-  assets?: GitHubReleaseAsset[];
+  assets?: ReleaseAsset[];
 };
 
-const parseVersionTuple = (raw: string): [number, number, number] | null => {
-  const cleaned = raw.trim().replace(/^v/i, '').split('-')[0];
-  const match = /^(\d+)\.(\d+)(?:\.(\d+))?$/.exec(cleaned);
+type ParsedVersion = {
+  major: number;
+  minor: number;
+  patch: number;
+  prerelease: (string | number)[];
+};
+
+const parseVersion = (raw: string): ParsedVersion | null => {
+  const cleaned = raw.trim().replace(/^v/i, '');
+  const [withoutBuild] = cleaned.split('+');
+  const dash = withoutBuild.indexOf('-');
+  const core = dash >= 0 ? withoutBuild.slice(0, dash) : withoutBuild;
+  const prereleaseRaw = dash >= 0 ? withoutBuild.slice(dash + 1) : '';
+  const match = /^(\d+)\.(\d+)(?:\.(\d+))?$/.exec(core);
   if (!match) {
     return null;
   }
-  return [
-    Number.parseInt(match[1], 10),
-    Number.parseInt(match[2], 10),
-    Number.parseInt(match[3] ?? '0', 10),
-  ];
+  return {
+    major: Number.parseInt(match[1], 10),
+    minor: Number.parseInt(match[2], 10),
+    patch: Number.parseInt(match[3] ?? '0', 10),
+    prerelease: prereleaseRaw
+      ? prereleaseRaw
+          .split('.')
+          .map((part) =>
+            /^\d+$/.test(part) ? Number.parseInt(part, 10) : part,
+          )
+      : [],
+  };
 };
 
-const isNewerVersion = (candidate: string, current: string): boolean => {
-  const a = parseVersionTuple(candidate);
-  const b = parseVersionTuple(current);
+const comparePrerelease = (
+  a: (string | number)[],
+  b: (string | number)[],
+): number => {
+  if (a.length === 0 && b.length === 0) {
+    return 0;
+  }
+  if (a.length === 0) {
+    return 1;
+  }
+  if (b.length === 0) {
+    return -1;
+  }
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i++) {
+    const left = a[i];
+    const right = b[i];
+    if (left === undefined) {
+      return -1;
+    }
+    if (right === undefined) {
+      return 1;
+    }
+    if (left === right) {
+      continue;
+    }
+    const leftNumeric = typeof left === 'number';
+    const rightNumeric = typeof right === 'number';
+    if (leftNumeric && rightNumeric) {
+      return left > right ? 1 : -1;
+    }
+    if (leftNumeric) {
+      return -1;
+    }
+    if (rightNumeric) {
+      return 1;
+    }
+    return String(left) < String(right) ? -1 : 1;
+  }
+  return 0;
+};
+
+export const isNewerVersion = (candidate: string, current: string): boolean => {
+  const a = parseVersion(candidate);
+  const b = parseVersion(current);
   if (!a || !b) {
     return false;
   }
-  for (let i = 0; i < 3; i++) {
-    if (a[i] > b[i]) {
+  for (const key of ['major', 'minor', 'patch'] as const) {
+    if (a[key] > b[key]) {
       return true;
     }
-    if (a[i] < b[i]) {
+    if (a[key] < b[key]) {
       return false;
     }
   }
-  return false;
+  return comparePrerelease(a.prerelease, b.prerelease) > 0;
 };
 
 const openDownloadUrl = async (url: string): Promise<void> => {
@@ -81,23 +150,105 @@ type RuntimePlatformInfo = {
   package_type: string;
 };
 
-const pickBestReleaseAsset = (
-  assets: GitHubReleaseAsset[],
+const normalizePlatform = (value?: string | null): string | null => {
+  const lower = (value ?? '').trim().toLowerCase();
+  if (!lower) {
+    return null;
+  }
+  if (lower === 'windows' || lower === 'win' || lower === 'win32') {
+    return 'windows';
+  }
+  if (
+    lower === 'macos' ||
+    lower === 'mac' ||
+    lower === 'darwin' ||
+    lower === 'osx'
+  ) {
+    return 'macos';
+  }
+  if (lower === 'linux') {
+    return 'linux';
+  }
+  if (lower === 'android') {
+    return 'android';
+  }
+  return lower;
+};
+
+const normalizeArch = (value?: string | null): string | null => {
+  const lower = (value ?? '').trim().toLowerCase();
+  if (!lower) {
+    return null;
+  }
+  if (lower === 'aarch64' || lower === 'arm64') {
+    return 'arm64';
+  }
+  if (lower === 'x86_64' || lower === 'x64' || lower === 'amd64') {
+    return 'x86_64';
+  }
+  return lower;
+};
+
+const assetUrl = (asset: ReleaseAsset): string =>
+  (asset.browser_download_url ?? asset.url ?? '').trim();
+
+const assetMatchesPlatform = (
+  asset: ReleaseAsset,
   platform: RuntimePlatformInfo,
-): GitHubReleaseAsset | undefined => {
-  const byExt = (ext: string, filterFn?: (lowerName: string) => boolean) =>
-    assets.find((asset) => {
+): boolean => {
+  if (!asset.platform) {
+    return true;
+  }
+  const assetPlatform = normalizePlatform(asset.platform);
+  const target = normalizePlatform(platform.os);
+  return !assetPlatform || !target || assetPlatform === target;
+};
+
+const assetMatchesArch = (
+  asset: ReleaseAsset,
+  platform: RuntimePlatformInfo,
+): boolean => {
+  if (!asset.arch) {
+    return true;
+  }
+  const assetArch = normalizeArch(asset.arch);
+  const target = normalizeArch(platform.arch);
+  return !assetArch || !target || assetArch === target;
+};
+
+const pickBestReleaseAsset = (
+  assets: ReleaseAsset[],
+  platform: RuntimePlatformInfo,
+): ReleaseAsset | undefined => {
+  const compatible = assets.filter(
+    (asset) =>
+      assetUrl(asset) &&
+      assetMatchesPlatform(asset, platform) &&
+      assetMatchesArch(asset, platform),
+  );
+  const pool = compatible.length > 0 ? compatible : assets;
+  const byExt = (
+    ext: string,
+    filterFn?: (asset: ReleaseAsset, lowerName: string) => boolean,
+  ) =>
+    pool.find((asset) => {
       const lower = (asset.name ?? '').toLowerCase();
-      return lower.endsWith(ext) && (filterFn ? filterFn(lower) : true);
+      return lower.endsWith(ext) && (filterFn ? filterFn(asset, lower) : true);
     });
 
   if (platform.os === 'android') {
     return byExt('.apk');
   }
 
-  const isArm = platform.arch === 'aarch64' || platform.arch === 'arm64';
-  const matchesArch = (lowerName: string) =>
-    isArm ? /arm64|aarch64/.test(lowerName) : !/arm64|aarch64/.test(lowerName);
+  const isArm = normalizeArch(platform.arch) === 'arm64';
+  const matchesArch = (asset: ReleaseAsset, lowerName: string) => {
+    if (asset.arch) {
+      return assetMatchesArch(asset, platform);
+    }
+    return isArm
+      ? /arm64|aarch64/.test(lowerName)
+      : !/arm64|aarch64/.test(lowerName);
+  };
 
   if (platform.os === 'windows') {
     return (
@@ -121,6 +272,136 @@ const pickBestReleaseAsset = (
   return byExt('.appimage', matchesArch);
 };
 
+const platformFromRuntime = async (): Promise<RuntimePlatformInfo> => {
+  const isAndroid =
+    typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+  return (
+    (await invoke<RuntimePlatformInfo>('get_runtime_platform').catch(
+      () => null,
+    )) ?? {
+      os: isAndroid
+        ? 'android'
+        : typeof navigator !== 'undefined' && /Win/i.test(navigator.userAgent)
+          ? 'windows'
+          : typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent)
+            ? 'macos'
+            : 'linux',
+      arch: 'x86_64',
+      package_type: isAndroid ? 'apk' : 'appimage',
+    }
+  );
+};
+
+const createExternalUpdate = (
+  version: string,
+  date: string,
+  body: string,
+  downloadUrl: string,
+): Update => {
+  const isAndroid =
+    typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+  const syntheticUpdate = {
+    version,
+    currentVersion: CURRENT_RELEASE_VERSION,
+    date,
+    body,
+    downloadAndInstall: async () => {
+      await openDownloadUrl(downloadUrl);
+      toast.info(
+        isAndroid
+          ? `Downloading Nuclear v${version} APK...`
+          : `Opening Nuclear v${version} download...`,
+      );
+    },
+  } as unknown as Update;
+
+  externalFallbackUpdates.add(syntheticUpdate);
+  externalFallbackUrls.set(syntheticUpdate, downloadUrl);
+  return syntheticUpdate;
+};
+
+const isBackendUpdateConfigured = (): boolean => {
+  if (isBackendApiEnabled()) {
+    return true;
+  }
+  const configured = getSetting(BACKEND_API_URL_SETTING);
+  return typeof configured === 'string' && configured.trim().length > 0;
+};
+
+export const pickDesktopReleaseDownloadUrl = (
+  release: DesktopRelease,
+  platform: RuntimePlatformInfo,
+): string | null => {
+  if (release.download) {
+    const download: ReleaseAsset = {
+      name: release.download.name,
+      url: release.download.url,
+      platform: release.download.platform,
+      arch: release.download.arch,
+    };
+    if (
+      assetUrl(download) &&
+      assetMatchesPlatform(download, platform) &&
+      assetMatchesArch(download, platform)
+    ) {
+      return assetUrl(download);
+    }
+  }
+  const assets: ReleaseAsset[] = release.assets.map((asset) => ({
+    name: asset.name,
+    url: asset.url,
+    platform: asset.platform,
+    arch: asset.arch,
+  }));
+  const preferred = pickBestReleaseAsset(assets, platform);
+  const preferredUrl = preferred ? assetUrl(preferred) : '';
+  if (preferredUrl) {
+    return preferredUrl;
+  }
+  if (release.download) {
+    const downloadUrl = assetUrl({
+      url: release.download.url,
+      browser_download_url: release.download.url,
+    });
+    if (downloadUrl) {
+      return downloadUrl;
+    }
+  }
+  const fallback = assets.find((asset) => assetUrl(asset));
+  return fallback ? assetUrl(fallback) : null;
+};
+
+const checkBackendDesktopRelease = async (
+  platform: RuntimePlatformInfo,
+): Promise<Update | null> => {
+  const backendPlatform = normalizePlatform(platform.os);
+  if (
+    backendPlatform !== 'linux' &&
+    backendPlatform !== 'windows' &&
+    backendPlatform !== 'macos'
+  ) {
+    throw new Error(`Unsupported desktop platform: ${platform.os}`);
+  }
+  const release = await getLatestDesktopRelease(backendPlatform, platform.arch);
+  const rawVersion = release.version.trim() || release.tag.trim();
+  const version = rawVersion.replace(/^v/i, '');
+  if (!version || !isNewerVersion(version, CURRENT_RELEASE_VERSION)) {
+    return null;
+  }
+  const downloadUrl = pickDesktopReleaseDownloadUrl(release, platform);
+  if (!downloadUrl) {
+    throw new Error(
+      `No download available for ${backendPlatform}/${platform.arch}`,
+    );
+  }
+  return createExternalUpdate(
+    version,
+    release.publishedAt ?? '',
+    '',
+    downloadUrl,
+  );
+};
+
 const checkGitHubReleaseFallback = async (): Promise<Update | null> => {
   const response = await fetch(GITHUB_LATEST_RELEASE_URL, {
     headers: { Accept: 'application/vnd.github+json' },
@@ -135,46 +416,19 @@ const checkGitHubReleaseFallback = async (): Promise<Update | null> => {
   }
 
   const version = tag.replace(/^v/i, '');
-  const isAndroid =
-    typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
   const assets = release.assets ?? [];
-  const platform = (await invoke<RuntimePlatformInfo>(
-    'get_runtime_platform',
-  ).catch(() => null)) ?? {
-    os: isAndroid
-      ? 'android'
-      : typeof navigator !== 'undefined' && /Win/i.test(navigator.userAgent)
-        ? 'windows'
-        : typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent)
-          ? 'macos'
-          : 'linux',
-    arch: 'x86_64',
-    package_type: isAndroid ? 'apk' : 'appimage',
-  };
+  const platform = await platformFromRuntime();
   const preferredAsset = pickBestReleaseAsset(assets, platform);
   const downloadUrl =
-    preferredAsset?.browser_download_url ??
-    release.html_url ??
+    (preferredAsset ? assetUrl(preferredAsset) : '') ||
+    release.html_url ||
     'https://github.com/sonariumapp/sonarium-desktop/releases/latest';
-
-  const syntheticUpdate = {
+  return createExternalUpdate(
     version,
-    currentVersion: CURRENT_RELEASE_VERSION,
-    date: release.published_at ?? '',
-    body: release.body ?? '',
-    downloadAndInstall: async () => {
-      await openDownloadUrl(downloadUrl);
-      toast.info(
-        isAndroid
-          ? `Downloading Nuclear v${version} APK...`
-          : `Opening Nuclear v${version} download...`,
-      );
-    },
-  } as unknown as Update;
-
-  externalFallbackUpdates.add(syntheticUpdate);
-  externalFallbackUrls.set(syntheticUpdate, downloadUrl);
-  return syntheticUpdate;
+    release.published_at ?? '',
+    release.body ?? '',
+    downloadUrl,
+  );
 };
 
 type UpdaterState = {
@@ -214,8 +468,11 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
 
     let tauriCheckError: unknown = null;
     let update: Update | null = null;
+    const isAndroid =
+      typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+    const useBackend = !isAndroid && isBackendUpdateConfigured();
 
-    if (isTestEnv) {
+    if (isTestEnv && !useBackend) {
       try {
         update = await check();
       } catch (error) {
@@ -223,7 +480,19 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
       }
     } else {
       try {
-        update = await checkGitHubReleaseFallback();
+        if (useBackend) {
+          try {
+            const platform = await platformFromRuntime();
+            update = await checkBackendDesktopRelease(platform);
+          } catch (backendError) {
+            Logger.updates.warn(
+              `Backend update check failed, falling back to GitHub: ${errorMessage(backendError)}`,
+            );
+            update = await checkGitHubReleaseFallback();
+          }
+        } else {
+          update = await checkGitHubReleaseFallback();
+        }
       } catch (fallbackError) {
         tauriCheckError = fallbackError;
       }
@@ -248,8 +517,6 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
       error: null,
     });
 
-    const isAndroid =
-      typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
     if (
       update !== null &&
       (!externalFallbackUpdates.has(update) || !isAndroid)
