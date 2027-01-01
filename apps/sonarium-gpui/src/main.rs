@@ -202,6 +202,14 @@ pub(crate) struct StreamTrack {
     pub(crate) artwork_path: Option<PathBuf>,
 }
 
+pub(crate) struct PendingStream {
+    pub(crate) gen: u64,
+    pub(crate) title: String,
+    pub(crate) artist: String,
+    pub(crate) explicit_override: bool,
+    pub(crate) attempts: u8,
+}
+
 pub(crate) struct SonariumApp {
     pub(crate) plugins: Vec<Box<dyn NativePlugin>>,
     pub(crate) selected_plugin: usize,
@@ -229,6 +237,8 @@ pub(crate) struct SonariumApp {
     pub(crate) stream_candidates: Vec<OnlineTrack>,
     pub(crate) stream_candidates_loading: bool,
     pub(crate) stream_overrides: BTreeMap<String, stream_overrides::StreamOverride>,
+    pub(crate) active_streaming_provider: String,
+    pub(crate) pending_stream: Option<PendingStream>,
     pub(crate) remote_favorites: Vec<library::RemoteTrackRef>,
     pub(crate) online_artist_data: Option<(String, Vec<OnlineAlbum>, Vec<OnlineTrack>)>,
     pub(crate) online_artist_loading: bool,
@@ -368,6 +378,7 @@ impl SonariumApp {
         let mut playlists = library::load_playlists(&data_dir);
         let remote_favorites = library::load_remote_favorites(&data_dir);
         let stream_overrides = stream_overrides::load_overrides(&data_dir);
+        let active_streaming_provider = stream_overrides::load_active_provider(&data_dir);
         let playback_prefs = library::load_playback_prefs(&data_dir);
 
         let mut import_note = String::new();
@@ -454,6 +465,8 @@ impl SonariumApp {
             stream_candidates: Vec::new(),
             stream_candidates_loading: false,
             stream_overrides,
+            active_streaming_provider,
+            pending_stream: None,
             remote_favorites,
             online_artist_data: None,
             online_artist_loading: false,
@@ -791,6 +804,7 @@ impl SonariumApp {
                 },
                 PluginHostEvent::StreamFileReady {
                     gen,
+                    provider,
                     title,
                     artist,
                     album,
@@ -803,6 +817,9 @@ impl SonariumApp {
                     }
                     match self.engine.play(&path) {
                     Ok(()) => {
+                        if self.pending_stream.as_ref().is_some_and(|pending| pending.gen == gen) {
+                            self.pending_stream = None;
+                        }
                         if let Some(ref art) = artwork_path {
                             let nt: String = title
                                 .chars()
@@ -838,7 +855,7 @@ impl SonariumApp {
                         self.history.record_play(
                             title.clone(),
                             artist.clone(),
-                            Some("YouTube / Online".to_string()),
+                            Some(provider.clone()),
                             duration_ms,
                             "stream",
                             title,
@@ -846,11 +863,18 @@ impl SonariumApp {
                         self.request_lyrics_for_current(false);
                     }
                     Err(err) => {
-                        self.playing = false;
-                        self.status_message = err.clone();
-                        self.effect_log.push(format!("stream error: {err}"));
+                        self.handle_stream_failure(gen, &provider, &title, &artist, err);
                     }
                 }
+                }
+                PluginHostEvent::StreamFailed {
+                    gen,
+                    provider,
+                    title,
+                    artist,
+                    error,
+                } => {
+                    self.handle_stream_failure(gen, &provider, &title, &artist, error);
                 }
                 PluginHostEvent::LyricsLoaded {
                     key,
@@ -1427,6 +1451,48 @@ impl SonariumApp {
             .to_string()
     }
 
+    pub(crate) fn configured_monochrome_endpoint(&self) -> String {
+        self.plugin_inputs
+            .get("monochrome")
+            .and_then(|m| {
+                m.get("monochrome.endpoint")
+                    .or_else(|| m.get("endpoint"))
+            })
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or(sonarium_plugins::monochrome::API_ROOT)
+            .to_string()
+    }
+
+    pub(crate) fn configured_monochrome_session(&self) -> String {
+        self.plugin_inputs
+            .get("monochrome")
+            .and_then(|m| {
+                m.get("monochrome.session")
+                    .or_else(|| m.get("session"))
+            })
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    }
+
+    pub(crate) fn set_active_streaming_provider(&mut self, provider: &str) {
+        let next = stream_overrides::canonical_provider(provider);
+        if next.is_empty() {
+            return;
+        }
+        self.active_streaming_provider = next.clone();
+        stream_overrides::save_active_provider(&self.data_dir, &next);
+        // Drop cached picker candidates from the previous provider so they
+        // cannot be reused after switching.
+        self.stream_candidates
+            .retain(|candidate| stream_overrides::candidate_matches_provider(&candidate.provider, &next));
+        self.stream_candidates_loading = false;
+        self.status_message = format!("Streaming provider: {next}");
+    }
+
     pub(crate) fn search_online(&mut self) {
         let query = self.search_query.trim().to_string();
         if query.is_empty() {
@@ -1440,6 +1506,7 @@ impl SonariumApp {
             serde_json::json!({
                 "query": query,
                 "binary": self.configured_ytdlp_binary(),
+                "endpoint": self.configured_monochrome_endpoint(),
             }),
         );
     }
@@ -1589,6 +1656,7 @@ impl SonariumApp {
             serde_json::json!({
                 "query": query,
                 "binary": self.configured_ytdlp_binary(),
+                "endpoint": self.configured_monochrome_endpoint(),
             }),
         );
     }
@@ -1614,26 +1682,7 @@ impl SonariumApp {
         let Some(track) = self.online_results.get(idx).cloned() else {
             return;
         };
-        self.play_generation = self.play_generation.wrapping_add(1);
-        let gen = self.play_generation;
-        self.engine.stop();
-        self.playing = false;
-        let cache_dir = self.data_dir.join("stream-cache");
-        self.status_message = format!("Loading {} stream: {}…", track.provider, track.title);
-        self.plugin_host.enqueue(
-            track.provider.clone(),
-            "online.play".to_string(),
-            serde_json::json!({
-                "gen": gen,
-                "provider": track.provider,
-                "id": track.id,
-                "title": track.title,
-                "artist": track.artist,
-                "duration_ms": track.duration_ms,
-                "binary": self.configured_ytdlp_binary(),
-                "cache_dir": cache_dir.to_string_lossy().to_string(),
-            }),
-        );
+        self.start_explicit_stream(track);
     }
 
     pub(crate) fn play_list(&mut self, indices: Vec<usize>, start: usize) {
@@ -2593,23 +2642,144 @@ impl SonariumApp {
     }
 
     pub(crate) fn stream_remote_track(&mut self, title: String, artist: String) {
+        self.stream_remote_track_inner(title, artist, false, 1);
+    }
+
+    fn stream_remote_track_inner(
+        &mut self,
+        title: String,
+        artist: String,
+        is_recovery: bool,
+        attempts: u8,
+    ) {
+        let key = stream_overrides::track_key(&artist, &title);
+        let override_entry = if is_recovery {
+            None
+        } else {
+            self.stream_overrides.get(&key).cloned()
+        };
         self.play_generation = self.play_generation.wrapping_add(1);
         let gen = self.play_generation;
         self.engine.stop();
         self.playing = false;
         let cache_dir = self.data_dir.join("stream-cache");
-        self.status_message = format!("Streaming {title} — {artist}…");
+        let endpoint = self.configured_monochrome_endpoint();
+        let session = self.configured_monochrome_session();
+        if let Some(ov) = override_entry {
+            let provider = stream_overrides::canonical_provider(&ov.provider);
+            self.pending_stream = Some(PendingStream {
+                gen,
+                title: title.clone(),
+                artist: artist.clone(),
+                explicit_override: true,
+                attempts,
+            });
+            self.status_message = format!("Streaming {title} — {artist} via {provider}…");
+            self.plugin_host.enqueue(
+                provider.clone(),
+                "online.play".to_string(),
+                serde_json::json!({
+                    "gen": gen,
+                    "provider": provider,
+                    "id": ov.id,
+                    "title": title,
+                    "artist": if artist.is_empty() { ov.channel } else { artist },
+                    "duration_ms": ov.duration_ms,
+                    "binary": self.configured_ytdlp_binary(),
+                    "cache_dir": cache_dir.to_string_lossy().to_string(),
+                    "endpoint": endpoint,
+                    "session": session,
+                }),
+            );
+            return;
+        }
+        let mut provider = stream_overrides::canonical_provider(&self.active_streaming_provider);
+        if provider.is_empty() {
+            provider = stream_overrides::DEFAULT_STREAMING_PROVIDER.to_string();
+        }
+        self.pending_stream = Some(PendingStream {
+            gen,
+            title: title.clone(),
+            artist: artist.clone(),
+            explicit_override: false,
+            attempts,
+        });
+        self.status_message = if is_recovery {
+            format!("Retrying {title} — {artist} on {provider}…")
+        } else {
+            format!("Streaming {title} — {artist} via {provider}…")
+        };
         self.plugin_host.enqueue(
-            "youtube".to_string(),
-            "online.youtube.play_query".to_string(),
+            provider.clone(),
+            "stream.play_query".to_string(),
             serde_json::json!({
                 "gen": gen,
+                "provider": provider,
                 "title": title,
                 "artist": artist,
                 "binary": self.configured_ytdlp_binary(),
                 "cache_dir": cache_dir.to_string_lossy().to_string(),
+                "endpoint": endpoint,
+                "session": session,
+                "skip_override": is_recovery,
             }),
         );
+    }
+
+    pub(crate) fn handle_stream_failure(
+        &mut self,
+        gen: u64,
+        failed_provider: &str,
+        title: &str,
+        artist: &str,
+        error: String,
+    ) {
+        if gen != 0 && gen != self.play_generation {
+            return;
+        }
+        let active = stream_overrides::canonical_provider(&self.active_streaming_provider);
+        let (attempts, explicit_override) = self
+            .pending_stream
+            .as_ref()
+            .filter(|pending| gen == 0 || pending.gen == gen)
+            .map(|pending| (pending.attempts, pending.explicit_override))
+            .unwrap_or((1, false));
+        let pending_title = self
+            .pending_stream
+            .as_ref()
+            .map(|pending| pending.title.clone())
+            .unwrap_or_else(|| title.to_string());
+        let pending_artist = self
+            .pending_stream
+            .as_ref()
+            .map(|pending| pending.artist.clone())
+            .unwrap_or_else(|| artist.to_string());
+        if let Some(plan) = stream_overrides::plan_stream_recovery(
+            &active,
+            failed_provider,
+            attempts,
+            explicit_override,
+        ) {
+            self.pending_stream = None;
+            self.status_message = format!(
+                "{failed_provider} failed: {error} — retrying with {}…",
+                plan.provider
+            );
+            self.stream_remote_track_inner(
+                pending_title,
+                pending_artist,
+                true,
+                plan.attempt,
+            );
+        } else {
+            self.pending_stream = None;
+            self.playing = false;
+            self.stream_now_playing = None;
+            let provider = stream_overrides::canonical_provider(failed_provider);
+            self.status_message = format!("{provider}: {error}");
+            self.effect_log
+                .push(format!("stream error ({provider}): {error}"));
+        }
     }
 
     pub(crate) fn play_remote_queue(&mut self, tracks: Vec<library::RemoteTrackRef>, start: usize) {
@@ -2660,6 +2830,17 @@ impl SonariumApp {
         let Some(track) = self.remote_queue.get(next) else {
             return;
         };
+        let key = stream_overrides::track_key(&track.artist, &track.title);
+        let provider = self
+            .stream_overrides
+            .get(&key)
+            .map(|ov| stream_overrides::canonical_provider(&ov.provider))
+            .unwrap_or_else(|| {
+                stream_overrides::canonical_provider(&self.active_streaming_provider)
+            });
+        if provider != stream_overrides::YOUTUBE_PROVIDER {
+            return;
+        }
         let cache_dir = self.data_dir.join("stream-cache");
         self.plugin_host.enqueue(
             "youtube".to_string(),
@@ -3086,15 +3267,18 @@ impl SonariumApp {
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir)
             .join("Downloads/Sonarium");
+        let provider = stream_overrides::canonical_provider(&track.provider);
         self.plugin_host.enqueue(
-            track.provider.clone(),
+            provider.clone(),
             "online.download".to_string(),
             serde_json::json!({
-                "provider": track.provider,
+                "provider": provider,
                 "id": track.id,
                 "title": track.title,
                 "artist": track.artist,
                 "dest_dir": dest_dir.to_string_lossy().to_string(),
+                "endpoint": self.configured_monochrome_endpoint(),
+                "session": self.configured_monochrome_session(),
             }),
         );
         self.status_message = format!("Downloading “{}”…", track.title);
@@ -3106,15 +3290,18 @@ impl SonariumApp {
             .unwrap_or_else(std::env::temp_dir)
             .join("Downloads/Sonarium");
         let query = format!("{} - {}", rtrack.artist, rtrack.title);
+        let provider = stream_overrides::canonical_provider(&self.active_streaming_provider);
         self.plugin_host.enqueue(
-            "youtube".to_string(),
+            provider.clone(),
             "online.download".to_string(),
             serde_json::json!({
-                "provider": "Query",
+                "provider": provider,
                 "query": query,
                 "title": rtrack.title,
                 "artist": rtrack.artist,
                 "dest_dir": dest_dir.to_string_lossy().to_string(),
+                "endpoint": self.configured_monochrome_endpoint(),
+                "session": self.configured_monochrome_session(),
             }),
         );
         self.status_message = format!("Downloading “{}”…", rtrack.title);
@@ -3481,6 +3668,7 @@ impl SonariumApp {
                 "title": title,
                 "artist": artist,
                 "binary": self.configured_ytdlp_binary(),
+                "endpoint": self.configured_monochrome_endpoint(),
             }),
         );
     }
@@ -3491,7 +3679,7 @@ impl SonariumApp {
         };
         let key = stream_overrides::track_key(&artist, &title);
         let ov = stream_overrides::StreamOverride {
-            provider: candidate.provider.clone(),
+            provider: stream_overrides::canonical_provider(&candidate.provider),
             id: candidate.id.clone(),
             title: candidate.title.clone(),
             channel: candidate.artist.clone(),
@@ -3519,8 +3707,9 @@ impl SonariumApp {
         self.stream_remote_track(title, artist);
     }
 
-    pub(crate) fn play_online_track_direct(&mut self, track: OnlineTrack) {
-        if track.provider == "query" {
+    pub(crate) fn start_explicit_stream(&mut self, track: OnlineTrack) {
+        let provider = stream_overrides::canonical_provider(&track.provider);
+        if provider.eq_ignore_ascii_case("query") {
             self.stream_remote_track(track.title, track.artist);
             return;
         }
@@ -3529,21 +3718,34 @@ impl SonariumApp {
         self.engine.stop();
         self.playing = false;
         let cache_dir = self.data_dir.join("stream-cache");
-        self.status_message = format!("Loading {} stream: {}…", track.provider, track.title);
+        self.pending_stream = Some(PendingStream {
+            gen,
+            title: track.title.clone(),
+            artist: track.artist.clone(),
+            explicit_override: true,
+            attempts: 1,
+        });
+        self.status_message = format!("Loading {provider} stream: {}…", track.title);
         self.plugin_host.enqueue(
-            track.provider.clone(),
+            provider.clone(),
             "online.play".to_string(),
             serde_json::json!({
                 "gen": gen,
-                "provider": track.provider,
+                "provider": provider,
                 "id": track.id,
                 "title": track.title,
                 "artist": track.artist,
                 "duration_ms": track.duration_ms,
                 "binary": self.configured_ytdlp_binary(),
                 "cache_dir": cache_dir.to_string_lossy().to_string(),
+                "endpoint": self.configured_monochrome_endpoint(),
+                "session": self.configured_monochrome_session(),
             }),
         );
+    }
+
+    pub(crate) fn play_online_track_direct(&mut self, track: OnlineTrack) {
+        self.start_explicit_stream(track);
     }
 
     pub(crate) fn is_remote_favorite(&self, title: &str, artist: &str) -> bool {
@@ -4376,7 +4578,7 @@ impl Render for SonariumApp {
                             .p(px(14.0))
                             .text_size(px(13.0))
                             .text_color(gpui_color(colors.muted_foreground))
-                            .child("Searching YouTube & Archive.org candidates…"),
+                            .child("Searching YouTube, archive.org & Monochrome candidates…"),
                     );
                 } else if self.stream_candidates.is_empty() {
                     list = list.child(

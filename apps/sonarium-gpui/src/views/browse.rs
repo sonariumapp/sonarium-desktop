@@ -405,7 +405,7 @@ pub(crate) fn render_search(
                     div()
                         .text_size(px(13.0))
                         .text_color(gpui_color(colors.muted_foreground))
-                        .child("Start typing in the search box above to filter local tracks or stream from YouTube and archive.org."),
+                        .child("Start typing in the search box above to filter local tracks or stream from YouTube, archive.org and Monochrome."),
                 ),
         );
         return content.into_any_element();
@@ -452,7 +452,7 @@ pub(crate) fn render_search(
                     div()
                         .text_size(px(13.0))
                         .text_color(gpui_color(colors.muted_foreground))
-                        .child("No local tracks matched. Press Enter or click Search Online above to stream from YouTube & Archive.org."),
+                        .child("No local tracks matched. Press Enter or click Search Online above to stream from YouTube, archive.org & Monochrome."),
                 ),
             );
         } else {

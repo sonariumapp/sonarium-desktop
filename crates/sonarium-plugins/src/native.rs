@@ -325,7 +325,7 @@ impl MonochromePlugin {
                             "monochrome.fallback",
                             "Fall back to other providers",
                             true,
-                            "Try YouTube or archive.org when Monochrome has no match.",
+                            "Try other providers when Monochrome has no match. A selected provider error still stays on Monochrome.",
                         ),
                     ],
                 ),
@@ -334,10 +334,10 @@ impl MonochromePlugin {
                     vec![
                         text_input(
                             "monochrome.endpoint",
-                            "Service URL",
-                            "https://monochrome.tf",
-                            "https://monochrome.tf",
-                            Some("Only change this if you self-host a compatible Monochrome gateway."),
+                            "API URL",
+                            crate::monochrome::API_ROOT,
+                            crate::monochrome::API_ROOT,
+                            Some("Only change this if you self-host a compatible Monochrome v2 gateway."),
                         ),
                         UiNode::Row {
                             id: None,
@@ -365,7 +365,12 @@ impl NativePlugin for MonochromePlugin {
     }
 
     fn permissions(&self) -> PermissionSet {
-        host_permissions(&["monochrome.tf", "*.monochrome.tf"])
+        host_permissions(&[
+            "api.jukebox.work",
+            "*.jukebox.work",
+            "monochrome.st",
+            "*.monochrome.st",
+        ])
     }
 
     fn document(&self) -> &UiDocument {

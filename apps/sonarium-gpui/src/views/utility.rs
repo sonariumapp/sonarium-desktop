@@ -694,6 +694,39 @@ pub(crate) fn render_settings(
             ),
     );
 
+    let active_stream_provider =
+        crate::stream_overrides::canonical_provider(&app.active_streaming_provider);
+    let mut stream_provider_row = div().flex().flex_row().flex_wrap().gap(px(8.0));
+    for (idx, provider) in [
+        crate::stream_overrides::MONOCHROME_PROVIDER,
+        crate::stream_overrides::YOUTUBE_PROVIDER,
+        crate::stream_overrides::ARCHIVE_PROVIDER,
+    ]
+    .iter()
+    .enumerate()
+    {
+        let active = active_stream_provider.eq_ignore_ascii_case(provider);
+        let provider_owned = provider.to_string();
+        stream_provider_row = stream_provider_row.child(action_button(
+            format!("settings-stream-provider-{idx}"),
+            *provider,
+            if active {
+                ActionKind::Primary
+            } else {
+                ActionKind::Secondary
+            },
+            theme,
+            true,
+            cx,
+            move |this, _| this.set_active_streaming_provider(&provider_owned),
+        ));
+    }
+    content = content.child(
+        settings_card("Streaming Provider (Sources)", theme)
+            .child(settings_line("Active provider", &active_stream_provider, theme))
+            .child(stream_provider_row),
+    );
+
     content = content.child(
         settings_card("Integrations", theme)
             .child(settings_line(

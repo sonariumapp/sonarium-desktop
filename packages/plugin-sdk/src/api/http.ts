@@ -1,5 +1,8 @@
 import type { FetchFunction, HttpHost } from '../types/http';
 
+const isNullBodyStatus = (status: number): boolean =>
+  status === 204 || status === 205 || status === 304;
+
 const headersToRecord = (headers: HeadersInit): Record<string, string> => {
   if (headers instanceof Headers) {
     const result: Record<string, string> = {};
@@ -29,10 +32,13 @@ function createFetchFromHost(host: HttpHost): FetchFunction {
       body,
     });
 
-    return new Response(response.body, {
-      status: response.status,
-      headers: new Headers(response.headers),
-    });
+    return new Response(
+      isNullBodyStatus(response.status) ? null : response.body,
+      {
+        status: response.status,
+        headers: new Headers(response.headers),
+      },
+    );
   };
 }
 
