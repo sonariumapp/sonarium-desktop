@@ -51,6 +51,22 @@ pub struct MprisSnapshot {
     pub can_go_prev: bool,
 }
 
+/// Redact every identifying field from a media metadata snapshot while
+/// keeping playback state and controls available to system media widgets.
+pub fn shield_snapshot(mut snapshot: MprisSnapshot) -> MprisSnapshot {
+    if snapshot.has_track {
+        snapshot.track_id = "/org/sonarium/track/shielded".to_string();
+        snapshot.title = "Sonarium".to_string();
+    } else {
+        snapshot.title.clear();
+    }
+    snapshot.artist.clear();
+    snapshot.album.clear();
+    snapshot.artwork_path = None;
+    snapshot.duration_ms = 0;
+    snapshot
+}
+
 impl Default for MprisSnapshot {
     fn default() -> Self {
         Self {
@@ -141,14 +157,20 @@ impl PlayerInterface {
                 map.insert("mpris:trackid".to_string(), v);
             }
         }
-        if let Ok(v) = OwnedValue::try_from(Value::from(snap.title.clone())) {
-            map.insert("xesam:title".to_string(), v);
+        if !snap.title.trim().is_empty() {
+            if let Ok(v) = OwnedValue::try_from(Value::from(snap.title.clone())) {
+                map.insert("xesam:title".to_string(), v);
+            }
         }
-        if let Ok(v) = OwnedValue::try_from(Value::from(vec![snap.artist.clone()])) {
-            map.insert("xesam:artist".to_string(), v);
+        if !snap.artist.trim().is_empty() {
+            if let Ok(v) = OwnedValue::try_from(Value::from(vec![snap.artist.clone()])) {
+                map.insert("xesam:artist".to_string(), v);
+            }
         }
-        if let Ok(v) = OwnedValue::try_from(Value::from(snap.album.clone())) {
-            map.insert("xesam:album".to_string(), v);
+        if !snap.album.trim().is_empty() {
+            if let Ok(v) = OwnedValue::try_from(Value::from(snap.album.clone())) {
+                map.insert("xesam:album".to_string(), v);
+            }
         }
         if snap.duration_ms > 0 {
             let len_us = (snap.duration_ms as i64).saturating_mul(1000);
@@ -165,6 +187,11 @@ impl PlayerInterface {
         }
         map
     }
+}
+
+#[cfg(test)]
+pub(super) fn build_metadata_for_test(snap: &MprisSnapshot) -> HashMap<String, OwnedValue> {
+    PlayerInterface::build_metadata(snap)
 }
 
 #[zbus::interface(name = "org.mpris.MediaPlayer2.Player")]
@@ -423,5 +450,61 @@ impl MprisHandle {
 
     pub fn poll_commands(&self) -> Vec<MprisCommand> {
         Vec::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn media_shield_redacts_mpris_metadata_and_artwork() {
+        let snap = MprisSnapshot {
+            playing: true,
+            has_track: true,
+            track_id: "/org/sonarium/track/local_4".into(),
+            title: "Secret Song".into(),
+            artist: "Secret Artist".into(),
+            album: "Secret Album".into(),
+            duration_ms: 210_000,
+            position_ms: 42_000,
+            artwork_path: Some(PathBuf::from("/tmp/cover.jpg")),
+            volume: 0.6,
+            shuffle: true,
+            loop_status: "None",
+            can_go_next: true,
+            can_go_prev: true,
+        };
+        let shielded = shield_snapshot(snap);
+        assert!(shielded.playing);
+        assert!(shielded.has_track);
+        assert_eq!(shielded.title, "Sonarium");
+        assert!(shielded.artist.is_empty());
+        assert!(shielded.album.is_empty());
+        assert!(shielded.artwork_path.is_none());
+        assert_eq!(shielded.duration_ms, 0);
+        assert_eq!(shielded.position_ms, 42_000);
+        assert!(shielded.can_go_next);
+        assert!(shielded.can_go_prev);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn shielded_mpris_metadata_has_no_track_details() {
+        let snap = shield_snapshot(MprisSnapshot {
+            has_track: true,
+            title: "Secret Song".into(),
+            artist: "Secret Artist".into(),
+            album: "Secret Album".into(),
+            artwork_path: Some(PathBuf::from("/tmp/cover.jpg")),
+            ..MprisSnapshot::default()
+        });
+        let map = linux_impl::build_metadata_for_test(&snap);
+        let mut keys: Vec<String> = map.keys().cloned().collect();
+        keys.sort();
+        assert_eq!(
+            keys,
+            vec!["mpris:trackid".to_string(), "xesam:title".to_string()]
+        );
     }
 }

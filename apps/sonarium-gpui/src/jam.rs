@@ -44,6 +44,15 @@ pub struct JamStateSnapshot {
     pub queue_len: usize,
 }
 
+impl JamStateSnapshot {
+    pub fn apply_privacy_shield(&mut self) {
+        self.title = "Sonarium".to_string();
+        self.artist.clear();
+        self.album.clear();
+        self.duration_ms = 0;
+    }
+}
+
 struct SharedJam {
     pairing_code: String,
     token_hashes: Mutex<HashSet<String>>,
@@ -317,5 +326,34 @@ impl JamServer {
             out.push(cmd);
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn media_shield_redacts_jam_remote_state() {
+        let mut snap = JamStateSnapshot {
+            playing: true,
+            title: "Secret Song".into(),
+            artist: "Secret Artist".into(),
+            album: "Secret Album".into(),
+            position_ms: 12_000,
+            duration_ms: 200_000,
+            volume: 0.5,
+            shuffle: true,
+            loop_mode: "All".into(),
+            queue_len: 3,
+        };
+        snap.apply_privacy_shield();
+        assert_eq!(snap.title, "Sonarium");
+        assert!(snap.artist.is_empty());
+        assert!(snap.album.is_empty());
+        assert_eq!(snap.duration_ms, 0);
+        assert!(snap.playing);
+        assert_eq!(snap.position_ms, 12_000);
+        assert_eq!(snap.queue_len, 3);
     }
 }

@@ -1150,7 +1150,9 @@ pub(crate) fn render_settings(
         settings_card("Equalizer & DSP (5-Band + Limiter)", theme)
             .child(settings_line(
                 "Status",
-                if app.dsp_config.enabled {
+                if app.dsp_config.bit_perfect {
+                    "Bypassed (bit-perfect)"
+                } else if app.dsp_config.enabled {
                     "Active (real-time)"
                 } else {
                     "Bypassed"
@@ -1163,6 +1165,23 @@ pub(crate) fn render_settings(
                     .flex_row()
                     .flex_wrap()
                     .gap(px(8.0))
+                    .child(action_button(
+                        "dsp-bit-perfect-toggle",
+                        if app.dsp_config.bit_perfect {
+                            "Disable Bit-perfect"
+                        } else {
+                            "Enable Bit-perfect"
+                        },
+                        if app.dsp_config.bit_perfect {
+                            ActionKind::Primary
+                        } else {
+                            ActionKind::Secondary
+                        },
+                        theme,
+                        true,
+                        cx,
+                        |this, _| this.toggle_bit_perfect(),
+                    ))
                     .child(action_button(
                         "dsp-toggle",
                         if app.dsp_config.enabled {
@@ -1239,6 +1258,38 @@ pub(crate) fn render_settings(
                     "Offline (local library, downloads, favorites and playlists still work)"
                 },
                 theme,
+            ))
+            .child(settings_line(
+                "Media Privacy Shield",
+                if app.media_shield {
+                    "Enabled (track details hidden from MPRIS, remote APIs and Discord)"
+                } else {
+                    "Disabled (track details shared with system media surfaces)"
+                },
+                theme,
+            ))
+            .child(
+                div()
+                    .text_size(px(12.0))
+                    .text_color(gpui_color(colors.muted_foreground))
+                    .child("While on, playback controls keep working but track title, artist, album, artwork and queue metadata are suppressed outside the app."),
+            )
+            .child(action_button(
+                "settings-toggle-media-shield",
+                if app.media_shield {
+                    "Disable Media Privacy Shield"
+                } else {
+                    "Enable Media Privacy Shield"
+                },
+                if app.media_shield {
+                    ActionKind::Primary
+                } else {
+                    ActionKind::Secondary
+                },
+                theme,
+                true,
+                cx,
+                |this, _| this.toggle_media_shield(),
             ))
             .child(settings_line(
                 "Strict Offline Mode",

@@ -16,7 +16,15 @@ const SALT_LEN: usize = 16;
 const NONCE_LEN: usize = 12;
 const KEY_LEN: usize = 32;
 const ALLOWED_EXTENSIONS: &[&str] = &["json", "db", "sqlite", "css"];
+const DESKTOP_SETTING_TXT_FILES: &[&str] = &[
+    "volume.txt",
+    "offline.txt",
+    "theme.txt",
+    "discord-rpc.txt",
+    "media_shield.txt",
+];
 const HISTORY_DB_RELATIVE: &str = "databases/history.db";
+const ROOT_HISTORY_DB_RELATIVE: &str = "history.db";
 const MAX_ARCHIVE_ENTRIES: usize = 1024;
 const MAX_ENTRY_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_ARCHIVE_BYTES: u64 = 64 * 1024 * 1024;
@@ -76,10 +84,24 @@ pub fn decrypt(passphrase: &str, data: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 fn is_backup_file(path: &Path) -> bool {
-    path.extension()
+    if path
+        .extension()
         .and_then(|ext| ext.to_str())
         .map(|ext| ALLOWED_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
         .unwrap_or(false)
+    {
+        return true;
+    }
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .map(|name| {
+            DESKTOP_SETTING_TXT_FILES.contains(&name.to_ascii_lowercase().as_str())
+        })
+        .unwrap_or(false)
+}
+
+fn is_history_db_path(relative: &Path) -> bool {
+    relative == Path::new(HISTORY_DB_RELATIVE) || relative == Path::new(ROOT_HISTORY_DB_RELATIVE)
 }
 
 fn is_skipped_dir(name: &str) -> bool {
@@ -269,96 +291,83 @@ fn remove_sqlite_sidecars(path: &Path) {
     }
 }
 
-async fn validate_restored_history_db(
-    root: &Path,
-    staged: &[(PathBuf, Vec<u8>)],
-) -> Result<(), String> {
-    let Some((_, bytes)) = staged
-        .iter()
-        .find(|(relative, _)| relative.as_path() == Path::new(HISTORY_DB_RELATIVE))
-    else {
-        return Ok(());
-    };
+async fn validate_restored_history_bytes(bytes: &[u8]) -> Result<(), String> {
     if bytes.len() < 100 || !bytes.starts_with(b"SQLite format 3\0") {
         return Err("backup history database is not a valid SQLite file".to_string());
     }
 
-    let backup_dir = root.join("backups");
-    let backup_dir_existed = backup_dir.exists();
-    fs::create_dir_all(&backup_dir)
+    let validation_dir = tempfile::tempdir()
         .map_err(|error| format!("create validation directory: {error}"))?;
-    let path = backup_dir.join(format!(".restore-validate-{}.db", uuid::Uuid::new_v4()));
-    if let Err(error) = fs::write(&path, bytes) {
-        let _ = fs::remove_file(&path);
-        if !backup_dir_existed {
-            let _ = fs::remove_dir(&backup_dir);
-        }
-        return Err(format!("stage restored database for validation: {error}"));
-    }
+    let path = validation_dir.path().join("restore-validate.db");
+    fs::write(&path, bytes)
+        .map_err(|error| format!("stage restored database for validation: {error}"))?;
 
+    let pool = crate::db::open(&path)
+        .await
+        .map_err(|error| format!("backup history database could not be opened: {error}"))?;
     let result = async {
-        let pool = crate::db::open(&path)
-            .await
-            .map_err(|error| format!("backup history database could not be opened: {error}"))?;
-        let check = async {
-            // Validate the schema before migrating: a valid SQLite file that
-            // belongs to another application must be rejected, not silently
-            // upgraded into a Sonarium database.
-            let tables: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' \
-                 AND name IN ('tracks', 'play_events')",
-            )
-            .fetch_one(&pool)
-            .await
-            .map_err(|error| format!("inspect backup history database: {error}"))?;
-            if tables != 2 {
-                return Err(
-                    "backup history database does not contain the Sonarium schema".to_string(),
-                );
-            }
-
-            sqlx::migrate!("./migrations/history")
-                .run(&pool)
-                .await
-                .map_err(|error| format!("migrate backup history database: {error}"))?;
-
-            let integrity: Vec<String> = sqlx::query_scalar("PRAGMA integrity_check")
-                .fetch_all(&pool)
-                .await
-                .map_err(|error| format!("check backup history database: {error}"))?;
-            if integrity.len() != 1 || integrity[0] != "ok" {
-                return Err("backup history database failed integrity check".to_string());
-            }
-
-            for (table, sql) in [
-                ("tracks", "SELECT COUNT(*) FROM tracks"),
-                ("play_events", "SELECT COUNT(*) FROM play_events"),
-                (
-                    "play_listening_time",
-                    "SELECT COUNT(*) FROM play_listening_time",
-                ),
-            ] {
-                sqlx::query_scalar::<_, i64>(sql)
-                    .fetch_one(&pool)
-                    .await
-                    .map_err(|error| {
-                        format!("backup history database is missing {table}: {error}")
-                    })?;
-            }
-            Ok(())
+        // Validate the schema before migrating: a valid SQLite file that
+        // belongs to another application must be rejected, not silently
+        // upgraded into a Sonarium database.
+        let tables: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' \
+             AND name IN ('tracks', 'play_events')",
+        )
+        .fetch_one(&pool)
+        .await
+        .map_err(|error| format!("inspect backup history database: {error}"))?;
+        if tables != 2 {
+            return Err(
+                "backup history database does not contain the Sonarium schema".to_string(),
+            );
         }
-        .await;
-        pool.close().await;
-        check
+
+        sqlx::migrate!("./migrations/history")
+            .run(&pool)
+            .await
+            .map_err(|error| format!("migrate backup history database: {error}"))?;
+
+        let integrity: Vec<String> = sqlx::query_scalar("PRAGMA integrity_check")
+            .fetch_all(&pool)
+            .await
+            .map_err(|error| format!("check backup history database: {error}"))?;
+        if integrity.len() != 1 || integrity[0] != "ok" {
+            return Err("backup history database failed integrity check".to_string());
+        }
+
+        for (table, sql) in [
+            ("tracks", "SELECT COUNT(*) FROM tracks"),
+            ("play_events", "SELECT COUNT(*) FROM play_events"),
+            (
+                "play_listening_time",
+                "SELECT COUNT(*) FROM play_listening_time",
+            ),
+        ] {
+            sqlx::query_scalar::<_, i64>(sql)
+                .fetch_one(&pool)
+                .await
+                .map_err(|error| {
+                    format!("backup history database is missing {table}: {error}")
+                })?;
+        }
+        Ok(())
     }
     .await;
-
-    let _ = fs::remove_file(&path);
+    pool.close().await;
     remove_sqlite_sidecars(&path);
-    if !backup_dir_existed {
-        let _ = fs::remove_dir(&backup_dir);
-    }
     result
+}
+
+async fn validate_restored_history_db(
+    _root: &Path,
+    staged: &[(PathBuf, Vec<u8>)],
+) -> Result<(), String> {
+    for (relative, bytes) in staged {
+        if is_history_db_path(relative) {
+            validate_restored_history_bytes(bytes).await?;
+        }
+    }
+    Ok(())
 }
 
 fn cleanup_temps(temps: &[(PathBuf, PathBuf)], from: usize) {
@@ -1046,5 +1055,40 @@ mod tests {
             .unwrap();
         assert!(total >= 2);
         pool.close().await;
+    }
+
+    #[tokio::test]
+    async fn desktop_text_settings_round_trip_in_archive() {
+        let source = tempfile::tempdir().unwrap();
+        let target = tempfile::tempdir().unwrap();
+        fs::write(source.path().join("volume.txt"), b"0.4200\n").unwrap();
+        fs::write(source.path().join("media_shield.txt"), b"0").unwrap();
+        fs::write(source.path().join("offline.txt"), b"1").unwrap();
+        fs::write(source.path().join("theme.txt"), b"Sonarium Void\n").unwrap();
+        fs::write(source.path().join("discord-rpc.txt"), b"1").unwrap();
+        fs::write(source.path().join("notes.txt"), b"ignored").unwrap();
+
+        let (archive, info) = create_archive(source.path()).unwrap();
+        assert_eq!(info.files, 5);
+        restore_archive(target.path(), &archive).await.unwrap();
+        assert_eq!(fs::read(target.path().join("volume.txt")).unwrap(), b"0.4200\n");
+        assert_eq!(fs::read(target.path().join("media_shield.txt")).unwrap(), b"0");
+        assert_eq!(fs::read(target.path().join("offline.txt")).unwrap(), b"1");
+        assert_eq!(fs::read(target.path().join("theme.txt")).unwrap(), b"Sonarium Void\n");
+        assert_eq!(fs::read(target.path().join("discord-rpc.txt")).unwrap(), b"1");
+        assert!(!target.path().join("notes.txt").exists());
+    }
+
+    #[tokio::test]
+    async fn restore_rejects_corrupt_root_history_database_without_writing() {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join("media_shield.txt"), b"1").unwrap();
+        let archive = zip_from(&[
+            ("media_shield.txt", b"0"),
+            (ROOT_HISTORY_DB_RELATIVE, b"not a sqlite database"),
+        ]);
+        let error = restore_archive(root.path(), &archive).await.unwrap_err();
+        assert!(error.contains("history database"), "{error}");
+        assert_eq!(fs::read(root.path().join("media_shield.txt")).unwrap(), b"1");
     }
 }
