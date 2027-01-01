@@ -75,6 +75,8 @@ mod tests {
             duration_ms: 180_000,
             modified_s: 0,
             artwork_path: art,
+            replaygain_track_gain_db: None,
+            replaygain_track_peak: None,
         }
     }
 

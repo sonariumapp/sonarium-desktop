@@ -36,6 +36,16 @@ pub struct MpdTrackInfo {
     pub pos: usize,
 }
 
+impl MpdTrackInfo {
+    pub fn apply_privacy_shield(&mut self) {
+        self.file = format!("sonarium-{}", self.pos);
+        self.title = "Sonarium".to_string();
+        self.artist.clear();
+        self.album.clear();
+        self.duration_secs = 0.0;
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct MpdStateSnapshot {
     pub playing: bool,
@@ -48,6 +58,18 @@ pub struct MpdStateSnapshot {
     pub duration_secs: f64,
     pub current: Option<MpdTrackInfo>,
     pub queue: Vec<MpdTrackInfo>,
+}
+
+impl MpdStateSnapshot {
+    pub fn apply_privacy_shield(&mut self) {
+        if let Some(current) = &mut self.current {
+            current.apply_privacy_shield();
+        }
+        for item in &mut self.queue {
+            item.apply_privacy_shield();
+        }
+        self.duration_secs = 0.0;
+    }
 }
 
 struct SharedMpd {
@@ -577,4 +599,46 @@ mod tests {
         assert!(status.contains("random: 1\n"));
         assert!(status.contains("elapsed: 42.500\n"));
     }
+
+    fn track(pos: usize, title: &str) -> MpdTrackInfo {
+        MpdTrackInfo {
+            file: format!("/music/secret/{title}.flac"),
+            title: title.to_string(),
+            artist: "Secret Artist".into(),
+            album: "Secret Album".into(),
+            duration_secs: 180.0,
+            pos,
+        }
+    }
+
+    #[test]
+    fn media_shield_redacts_mpd_current_and_queue_metadata() {
+        let mut snap = MpdStateSnapshot {
+            playing: true,
+            stopped: false,
+            volume_pct: 42,
+            random: false,
+            repeat: true,
+            single: false,
+            position_secs: 30.0,
+            duration_secs: 180.0,
+            current: Some(track(0, "Secret Song")),
+            queue: vec![track(0, "Secret Song"), track(1, "Other")],
+        };
+        snap.apply_privacy_shield();
+        let current = snap.current.as_ref().unwrap();
+        assert_eq!(current.file, "sonarium-0");
+        assert_eq!(current.title, "Sonarium");
+        assert!(current.artist.is_empty());
+        assert!(current.album.is_empty());
+        assert_eq!(snap.duration_secs, 0.0);
+        for item in &snap.queue {
+            assert!(!item.file.contains("/music"));
+            assert!(item.artist.is_empty());
+            assert!(item.album.is_empty());
+        }
+        assert_eq!(snap.volume_pct, 42);
+        assert!(snap.playing);
+    }
+
 }

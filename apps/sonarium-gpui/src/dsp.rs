@@ -12,12 +12,52 @@ use serde::{Deserialize, Serialize};
 
 pub const BAND_FREQS_HZ: [f32; 5] = [100.0, 250.0, 1000.0, 3500.0, 8000.0];
 pub const BAND_LABELS: [&str; 5] = ["Bass", "Low-Mid", "Mid", "Presence", "Treble"];
+pub const DSP_MIN_DB: f32 = -12.0;
+pub const DSP_MAX_DB: f32 = 12.0;
+pub const MAX_REPLAY_GAIN_LINEAR: f32 = 4.0;
+pub const MAX_PREAMP_LINEAR: f32 = 4.0;
+
+pub fn clamp_db(db: f32) -> f32 {
+    if db.is_finite() {
+        db.clamp(DSP_MIN_DB, DSP_MAX_DB)
+    } else {
+        0.0
+    }
+}
+
+pub fn preamp_linear(db: f32) -> f32 {
+    let lin = 10.0_f32.powf(clamp_db(db) / 20.0);
+    if lin.is_finite() {
+        lin.clamp(0.0, MAX_PREAMP_LINEAR)
+    } else {
+        1.0
+    }
+}
+
+/// ReplayGain linear multiplier with the same 4x ceiling as the mobile path.
+/// A hostile tag like +200 dB must never blow out the output stage.
+pub fn replay_gain_linear(gain_db: Option<f32>, peak: Option<f32>) -> f32 {
+    let Some(gain_db) = gain_db.filter(|value| value.is_finite()) else {
+        return 1.0;
+    };
+    let linear = 10.0_f32.powf(gain_db / 20.0);
+    if !linear.is_finite() || linear <= 0.0 {
+        return 1.0;
+    }
+    let capped = linear.min(MAX_REPLAY_GAIN_LINEAR);
+    match peak.filter(|value| value.is_finite() && *value > 0.0) {
+        Some(peak) => capped.min(1.0 / peak),
+        None => capped,
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DspConfig {
     pub enabled: bool,
     pub preamp_db: f32,
     pub bands_db: [f32; 5],
+    #[serde(default)]
+    pub bit_perfect: bool,
 }
 
 impl Default for DspConfig {
@@ -26,12 +66,24 @@ impl Default for DspConfig {
             enabled: false,
             preamp_db: 0.0,
             bands_db: [0.0; 5],
+            bit_perfect: false,
         }
+    }
+}
+
+impl DspConfig {
+    pub fn sanitized(mut self) -> Self {
+        self.preamp_db = clamp_db(self.preamp_db);
+        for band in &mut self.bands_db {
+            *band = clamp_db(*band);
+        }
+        self
     }
 }
 
 pub struct DspState {
     enabled: AtomicBool,
+    bit_perfect: AtomicBool,
     preamp_tenths: AtomicI32,
     bands_tenths: [AtomicI32; 5],
     version: AtomicU64,
@@ -41,6 +93,7 @@ impl DspState {
     pub fn new(cfg: &DspConfig) -> Arc<Self> {
         Arc::new(Self {
             enabled: AtomicBool::new(cfg.enabled),
+            bit_perfect: AtomicBool::new(cfg.bit_perfect),
             preamp_tenths: AtomicI32::new(to_tenths(cfg.preamp_db)),
             bands_tenths: [
                 AtomicI32::new(to_tenths(cfg.bands_db[0])),
@@ -56,6 +109,7 @@ impl DspState {
     pub fn config(&self) -> DspConfig {
         DspConfig {
             enabled: self.enabled.load(Ordering::Relaxed),
+            bit_perfect: self.bit_perfect.load(Ordering::Relaxed),
             preamp_db: self.preamp_tenths.load(Ordering::Relaxed) as f32 / 10.0,
             bands_db: [
                 self.bands_tenths[0].load(Ordering::Relaxed) as f32 / 10.0,
@@ -67,20 +121,29 @@ impl DspState {
         }
     }
 
+    pub fn is_bit_perfect(&self) -> bool {
+        self.bit_perfect.load(Ordering::Relaxed)
+    }
+
     pub fn set_enabled(&self, enabled: bool) {
         self.enabled.store(enabled, Ordering::Relaxed);
         self.version.fetch_add(1, Ordering::Release);
     }
 
+    pub fn set_bit_perfect(&self, bit_perfect: bool) {
+        self.bit_perfect.store(bit_perfect, Ordering::Relaxed);
+        self.version.fetch_add(1, Ordering::Release);
+    }
+
     pub fn set_preamp_db(&self, db: f32) {
         self.preamp_tenths
-            .store(to_tenths(db.clamp(-12.0, 12.0)), Ordering::Relaxed);
+            .store(to_tenths(clamp_db(db)), Ordering::Relaxed);
         self.version.fetch_add(1, Ordering::Release);
     }
 
     pub fn set_band_db(&self, band: usize, db: f32) {
         if band < 5 {
-            self.bands_tenths[band].store(to_tenths(db.clamp(-12.0, 12.0)), Ordering::Relaxed);
+            self.bands_tenths[band].store(to_tenths(clamp_db(db)), Ordering::Relaxed);
             self.version.fetch_add(1, Ordering::Release);
         }
     }
@@ -88,23 +151,36 @@ impl DspState {
     pub fn apply_preset(&self, preamp_db: f32, bands_db: [f32; 5], enabled: bool) {
         self.enabled.store(enabled, Ordering::Relaxed);
         self.preamp_tenths
-            .store(to_tenths(preamp_db.clamp(-12.0, 12.0)), Ordering::Relaxed);
+            .store(to_tenths(clamp_db(preamp_db)), Ordering::Relaxed);
         for (i, &db) in bands_db.iter().enumerate() {
-            self.bands_tenths[i].store(to_tenths(db.clamp(-12.0, 12.0)), Ordering::Relaxed);
+            self.bands_tenths[i].store(to_tenths(clamp_db(db)), Ordering::Relaxed);
+        }
+        self.version.fetch_add(1, Ordering::Release);
+    }
+
+    pub fn apply_config(&self, cfg: &DspConfig) {
+        let clean = cfg.clone().sanitized();
+        self.enabled.store(clean.enabled, Ordering::Relaxed);
+        self.bit_perfect.store(clean.bit_perfect, Ordering::Relaxed);
+        self.preamp_tenths
+            .store(to_tenths(clean.preamp_db), Ordering::Relaxed);
+        for (i, &db) in clean.bands_db.iter().enumerate() {
+            self.bands_tenths[i].store(to_tenths(db), Ordering::Relaxed);
         }
         self.version.fetch_add(1, Ordering::Release);
     }
 }
 
 fn to_tenths(db: f32) -> i32 {
-    (db.clamp(-12.0, 12.0) * 10.0).round() as i32
+    (clamp_db(db) * 10.0).round() as i32
 }
 
 pub fn load_dsp_config(data_dir: &Path) -> DspConfig {
     let path = data_dir.join("dsp.json");
     fs::read_to_string(path)
         .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .and_then(|raw| serde_json::from_str::<DspConfig>(&raw).ok())
+        .map(DspConfig::sanitized)
         .unwrap_or_default()
 }
 
@@ -251,6 +327,7 @@ pub struct DspSource<I> {
     state: Arc<DspState>,
     cached_version: u64,
     enabled: bool,
+    bit_perfect: bool,
     preamp_lin: f32,
     filters: [[Biquad; 5]; 2],
     channel_idx: usize,
@@ -270,6 +347,7 @@ where
             state,
             cached_version: 0,
             enabled: false,
+            bit_perfect: false,
             preamp_lin: 1.0,
             filters: [[Biquad::identity(); 5]; 2],
             channel_idx: 0,
@@ -288,7 +366,8 @@ where
         self.cached_version = v;
         let cfg = self.state.config();
         self.enabled = cfg.enabled;
-        self.preamp_lin = 10.0_f32.powf(cfg.preamp_db / 20.0);
+        self.bit_perfect = cfg.bit_perfect;
+        self.preamp_lin = preamp_linear(cfg.preamp_db);
         for (i, &freq) in BAND_FREQS_HZ.iter().enumerate() {
             let f = match i {
                 0 => Biquad::low_shelf(self.sample_rate, freq, cfg.bands_db[i]),
@@ -318,7 +397,9 @@ where
         if ch == 0 {
             self.refresh_if_needed();
         }
-        if !self.enabled || ch >= 2 {
+        // Bit-perfect / DSP bypass must return the decoded PCM untouched:
+        // no preamp, no biquads and no soft limiter.
+        if self.bit_perfect || !self.enabled || ch >= 2 {
             return Some(sample);
         }
         let mut s = sample * self.preamp_lin;
@@ -364,6 +445,48 @@ where
 mod tests {
     use super::*;
 
+    struct SeqSource {
+        samples: Vec<f32>,
+        pos: usize,
+        channels: u16,
+        rate: u32,
+    }
+
+    impl SeqSource {
+        fn mono(samples: &[f32]) -> Self {
+            Self {
+                samples: samples.to_vec(),
+                pos: 0,
+                channels: 1,
+                rate: 44_100,
+            }
+        }
+    }
+
+    impl Iterator for SeqSource {
+        type Item = f32;
+        fn next(&mut self) -> Option<f32> {
+            let sample = *self.samples.get(self.pos)?;
+            self.pos += 1;
+            Some(sample)
+        }
+    }
+
+    impl Source for SeqSource {
+        fn current_span_len(&self) -> Option<usize> {
+            Some(self.samples.len())
+        }
+        fn channels(&self) -> ChannelCount {
+            std::num::NonZeroU16::new(self.channels).unwrap()
+        }
+        fn sample_rate(&self) -> SampleRate {
+            std::num::NonZeroU32::new(self.rate).unwrap()
+        }
+        fn total_duration(&self) -> Option<Duration> {
+            None
+        }
+    }
+
     #[test]
     fn soft_limiter_keeps_output_below_one() {
         assert!((soft_limit(0.5) - 0.5).abs() < 1e-6);
@@ -381,6 +504,120 @@ mod tests {
         assert!(cfg.enabled);
         assert_eq!(cfg.preamp_db, 12.0);
         assert_eq!(cfg.bands_db[0], -12.0);
+    }
+
+    #[test]
+    fn dsp_state_clamps_non_finite_and_hostile_values() {
+        let state = DspState::new(&DspConfig {
+            enabled: true,
+            preamp_db: 999.0,
+            bands_db: [99.0, -99.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY],
+            bit_perfect: false,
+        });
+        state.set_preamp_db(f32::NAN);
+        assert_eq!(state.config().preamp_db, 0.0);
+        state.set_preamp_db(f32::INFINITY);
+        assert_eq!(state.config().preamp_db, 0.0);
+        state.set_preamp_db(100.0);
+        assert_eq!(state.config().preamp_db, 12.0);
+        state.set_band_db(0, f32::NAN);
+        assert_eq!(state.config().bands_db[0], 0.0);
+        state.apply_preset(100.0, [99.0, -99.0, f32::NAN, f32::INFINITY, 3.0], true);
+        let cfg = state.config();
+        assert_eq!(cfg.preamp_db, 12.0);
+        assert_eq!(cfg.bands_db, [12.0, -12.0, 0.0, 0.0, 3.0]);
+        assert!(preamp_linear(100.0) <= MAX_PREAMP_LINEAR);
+        assert_eq!(preamp_linear(f32::NAN), 1.0);
+    }
+
+    #[test]
+    fn replay_gain_linear_caps_hostile_tags_at_four_x() {
+        assert_eq!(replay_gain_linear(Some(200.0), None), 4.0);
+        assert!(replay_gain_linear(Some(12.0), None) <= MAX_REPLAY_GAIN_LINEAR);
+        assert!((replay_gain_linear(Some(12.0), None) - 3.981_071_7).abs() < 1e-4);
+        assert!((replay_gain_linear(Some(0.0), None) - 1.0).abs() < 1e-6);
+        assert_eq!(replay_gain_linear(Some(f32::NAN), None), 1.0);
+        assert_eq!(replay_gain_linear(None, None), 1.0);
+        assert!((replay_gain_linear(Some(6.0), Some(0.5)) - 1.995_262).abs() < 1e-4);
+        assert_eq!(replay_gain_linear(Some(200.0), Some(0.1)), 4.0_f32.min(10.0));
+    }
+
+    #[test]
+    fn bit_perfect_bypasses_preamp_filters_and_limiter_exactly() {
+        let input = [0.1, 0.5, 2.0, -2.0, 0.0, 0.33];
+        let state = DspState::new(&DspConfig {
+            enabled: true,
+            preamp_db: 12.0,
+            bands_db: [6.0, 4.0, -3.0, 2.0, 5.0],
+            bit_perfect: true,
+        });
+        let out: Vec<f32> = DspSource::new(SeqSource::mono(&input), state).collect();
+        assert_eq!(out, input);
+    }
+
+    #[test]
+    fn disabled_dsp_returns_exact_pcm_without_injecting_samples() {
+        let input = [0.1, 0.5, 2.0, -2.0, 0.0, 0.33];
+        let state = DspState::new(&DspConfig {
+            enabled: false,
+            preamp_db: 6.0,
+            bands_db: [3.0; 5],
+            bit_perfect: false,
+        });
+        let out: Vec<f32> = DspSource::new(SeqSource::mono(&input), state).collect();
+        assert_eq!(out, input);
+    }
+
+    #[test]
+    fn limiter_runs_after_preamp_and_bands_when_dsp_active() {
+        let state = DspState::new(&DspConfig {
+            enabled: true,
+            preamp_db: 12.0,
+            bands_db: [0.0; 5],
+            bit_perfect: false,
+        });
+        let out: Vec<f32> = DspSource::new(SeqSource::mono(&[0.5]), state).collect();
+        assert_eq!(out.len(), 1);
+        assert!(out[0] < 1.0, "limiter must sit after preamp gain");
+        assert!(out[0] > 0.95);
+    }
+
+    #[test]
+    fn toggling_bit_perfect_live_restores_raw_output() {
+        let state = DspState::new(&DspConfig {
+            enabled: true,
+            preamp_db: 12.0,
+            bands_db: [0.0; 5],
+            bit_perfect: false,
+        });
+        let mut src = DspSource::new(SeqSource::mono(&[0.5, 0.5]), state.clone());
+        let processed = src.next().unwrap();
+        assert!(processed > 0.99 && processed < 1.0);
+        state.set_bit_perfect(true);
+        // version is picked up at the start of the next channel-0 frame
+        let raw = src.next().unwrap();
+        assert_eq!(raw, 0.5);
+    }
+
+    #[test]
+    fn load_dsp_config_sanitizes_files_and_defaults_old_bit_perfect() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join("dsp.json"),
+            r#"{"enabled":true,"preamp_db":200.0,"bands_db":[99.0,-99.0,0.0,1.0,2.0]}"#,
+        )
+        .unwrap();
+        let cfg = load_dsp_config(dir.path());
+        assert!(cfg.enabled);
+        assert!(!cfg.bit_perfect);
+        assert_eq!(cfg.preamp_db, 12.0);
+        assert_eq!(cfg.bands_db, [12.0, -12.0, 0.0, 1.0, 2.0]);
+        fs::write(
+            dir.path().join("dsp.json"),
+            r#"{"enabled":true,"preamp_db":0.0,"bands_db":[0,0,0,0,0],"bit_perfect":true}"#,
+        )
+        .unwrap();
+        assert!(load_dsp_config(dir.path()).bit_perfect);
     }
 
     #[test]

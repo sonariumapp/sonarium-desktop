@@ -28,6 +28,7 @@ enum HistoryCmd {
     Refresh {
         from_ms: i64,
     },
+    Reload,
 }
 
 pub struct HistoryStore {
@@ -51,7 +52,7 @@ impl HistoryStore {
                 };
                 rt.block_on(async move {
                     let db_path = data_dir.join("history.db");
-                    let Ok((db, _)) = open_history(&db_path).await else {
+                    let Ok((mut db, _)) = open_history(&db_path).await else {
                         return;
                     };
 
@@ -103,6 +104,16 @@ impl HistoryStore {
                                 let snap = fetch_snapshot(&db, from_ms).await;
                                 let _ = snap_tx.send(snap);
                             }
+                            HistoryCmd::Reload => {
+                                db.close().await;
+                                let _ = std::fs::remove_file(db_path.with_extension("db-wal"));
+                                let _ = std::fs::remove_file(db_path.with_extension("db-shm"));
+                                if let Ok((reopened, _)) = open_history(&db_path).await {
+                                    db = reopened;
+                                    let snap = fetch_snapshot(&db, 0).await;
+                                    let _ = snap_tx.send(snap);
+                                }
+                            }
                         }
                     }
                 });
@@ -140,6 +151,10 @@ impl HistoryStore {
 
     pub fn refresh_range(&self, from_ms: i64) {
         let _ = self.tx.send(HistoryCmd::Refresh { from_ms });
+    }
+
+    pub fn reload(&self) {
+        let _ = self.tx.send(HistoryCmd::Reload);
     }
 
     pub fn poll(&self) -> Option<HistorySnapshot> {

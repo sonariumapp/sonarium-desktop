@@ -14,7 +14,7 @@ pub const AUDIO_EXTENSIONS: &[&str] = &[
     "mp3", "flac", "wav", "ogg", "oga", "opus", "m4a", "mp4", "aac", "aiff", "aif",
 ];
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Track {
     pub path: PathBuf,
     pub title: String,
@@ -28,6 +28,8 @@ pub struct Track {
     pub modified_s: u64,
     /// Cached embedded artwork file path (extracted from tags), if any.
     pub artwork_path: Option<PathBuf>,
+    pub replaygain_track_gain_db: Option<f32>,
+    pub replaygain_track_peak: Option<f32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -266,6 +268,13 @@ pub fn read_track(path: &Path, artwork_cache: Option<&ArtworkCache>) -> Track {
                         .and_then(|v| v.parse::<u32>().ok())
                 });
             let track_no = tag.and_then(|tag| tag.track());
+            let replaygain_track_gain_db = tag
+                .and_then(|tag| tag.get_string(lofty::tag::ItemKey::ReplayGainTrackGain))
+                .and_then(parse_replaygain_db);
+            let replaygain_track_peak = tag
+                .and_then(|tag| tag.get_string(lofty::tag::ItemKey::ReplayGainTrackPeak))
+                .and_then(|value| value.trim().parse::<f32>().ok())
+                .filter(|value| value.is_finite());
             let artwork_path = tag
                 .and_then(|tag| {
                     let pictures = tag.pictures();
@@ -288,6 +297,8 @@ pub fn read_track(path: &Path, artwork_cache: Option<&ArtworkCache>) -> Track {
                 duration_ms,
                 modified_s,
                 artwork_path,
+                replaygain_track_gain_db,
+                replaygain_track_peak,
             }
         }
         Err(_) => Track {
@@ -302,8 +313,25 @@ pub fn read_track(path: &Path, artwork_cache: Option<&ArtworkCache>) -> Track {
             duration_ms: 0,
             modified_s,
             artwork_path: sidecar_art,
+            replaygain_track_gain_db: None,
+            replaygain_track_peak: None,
         },
     }
+}
+
+pub fn parse_replaygain_db(raw: &str) -> Option<f32> {
+    let cleaned = raw
+        .trim()
+        .trim_end_matches(|c: char| c.eq_ignore_ascii_case(&'d') || c.eq_ignore_ascii_case(&'b'))
+        .trim();
+    cleaned
+        .parse::<f32>()
+        .ok()
+        .filter(|value| value.is_finite())
+}
+
+pub fn replay_gain_linear(track: &Track) -> f32 {
+    crate::dsp::replay_gain_linear(track.replaygain_track_gain_db, track.replaygain_track_peak)
 }
 
 #[derive(Clone, Debug)]
@@ -515,6 +543,25 @@ pub fn load_discord_enabled(dir: &Path) -> bool {
 pub fn save_discord_enabled(dir: &Path, enabled: bool) {
     let _ = fs::create_dir_all(dir);
     let _ = fs::write(dir.join("discord-rpc.txt"), if enabled { "1" } else { "0" });
+}
+
+/// Media privacy shield is on by default: hide shared media metadata,
+/// artwork and remote API track details unless the user turns it off.
+pub const MEDIA_SHIELD_DEFAULT: bool = true;
+
+pub fn load_media_shield(dir: &Path) -> bool {
+    fs::read_to_string(dir.join("media_shield.txt"))
+        .ok()
+        .map(|raw| {
+            let value = raw.trim();
+            !(value == "0" || value.eq_ignore_ascii_case("false"))
+        })
+        .unwrap_or(MEDIA_SHIELD_DEFAULT)
+}
+
+pub fn save_media_shield(dir: &Path, enabled: bool) {
+    let _ = fs::create_dir_all(dir);
+    let _ = fs::write(dir.join("media_shield.txt"), if enabled { "1" } else { "0" });
 }
 
 pub fn load_favorites(dir: &Path) -> HashSet<PathBuf> {
@@ -837,6 +884,37 @@ pub fn import_from_desktop(
     summary
 }
 
+/// Snapshot of on-disk session state reloaded after a backup restore so
+/// stale in-memory copies cannot overwrite the restored files.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RestoredSession {
+    pub favorites: HashSet<PathBuf>,
+    pub playlists: Vec<Playlist>,
+    pub remote_favorites: Vec<RemoteTrackRef>,
+    pub playback_prefs: PlaybackPrefs,
+    pub volume: f32,
+    pub discord_enabled: bool,
+    pub media_shield: bool,
+    pub strict_offline: bool,
+    pub theme_name: Option<String>,
+}
+
+pub fn load_restored_session(dir: &Path) -> RestoredSession {
+    RestoredSession {
+        favorites: load_favorites(dir),
+        playlists: load_playlists(dir),
+        remote_favorites: load_remote_favorites(dir),
+        playback_prefs: load_playback_prefs(dir),
+        volume: load_volume(dir),
+        discord_enabled: load_discord_enabled(dir),
+        media_shield: load_media_shield(dir),
+        strict_offline: fs::read_to_string(dir.join("offline.txt"))
+            .ok()
+            .is_some_and(|s| s.trim() == "1"),
+        theme_name: load_theme_name(dir),
+    }
+}
+
 pub fn load_plugin_settings(dir: &Path, plugin_id: &str) -> BTreeMap<String, serde_json::Value> {
     let safe = plugin_id.replace(['/', '\\', '.'], "_");
     let path = dir.join("plugin-settings").join(format!("{safe}.json"));
@@ -911,10 +989,17 @@ impl Default for PlaybackPrefs {
 
 pub fn load_playback_prefs(data_dir: &Path) -> PlaybackPrefs {
     let path = data_dir.join("playback_prefs.json");
-    fs::read_to_string(path)
+    let mut prefs: PlaybackPrefs = fs::read_to_string(path)
         .ok()
         .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    prefs.speed = if prefs.speed.is_finite() {
+        prefs.speed.clamp(0.5, 2.0)
+    } else {
+        1.0
+    };
+    prefs.crossfade_secs = prefs.crossfade_secs.min(10);
+    prefs
 }
 
 pub fn save_playback_prefs(data_dir: &Path, prefs: &PlaybackPrefs) {
@@ -990,6 +1075,8 @@ mod tests {
             duration_ms: 185_000,
             modified_s: 0,
             artwork_path: None,
+            replaygain_track_gain_db: None,
+            replaygain_track_peak: None,
         }
     }
 
@@ -1131,6 +1218,102 @@ mod tests {
         save_plugin_settings(&base, "archive.org", &settings);
         assert_eq!(load_plugin_settings(&base, "archive.org"), settings);
 
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn media_privacy_shield_defaults_on_and_persists() {
+        let base = env::temp_dir().join(format!(
+            "sonarium-gpui-shield-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&base).unwrap();
+        assert!(load_media_shield(&base));
+        save_media_shield(&base, false);
+        assert!(!load_media_shield(&base));
+        save_media_shield(&base, true);
+        assert!(load_media_shield(&base));
+        fs::write(base.join("media_shield.txt"), "garbage").unwrap();
+        assert!(load_media_shield(&base));
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn parses_replaygain_tags_and_caps_linear_gain() {
+        assert_eq!(parse_replaygain_db("-7.50 dB"), Some(-7.5));
+        assert_eq!(parse_replaygain_db("+3.0dB"), Some(3.0));
+        assert_eq!(parse_replaygain_db("not a number"), None);
+        let mut item = track("Song", "Artist", "Album");
+        item.replaygain_track_gain_db = Some(200.0);
+        assert_eq!(replay_gain_linear(&item), 4.0);
+        item.replaygain_track_peak = Some(0.5);
+        assert_eq!(replay_gain_linear(&item), 2.0);
+    }
+
+    #[test]
+    fn restored_session_reloads_files_instead_of_stale_memory() {
+        let base = env::temp_dir().join(format!(
+            "sonarium-gpui-restore-session-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&base).unwrap();
+        save_media_shield(&base, false);
+        save_volume(&base, 0.8);
+        save_discord_enabled(&base, true);
+        fs::write(base.join("offline.txt"), "0\n").unwrap();
+        save_playlists(
+            &base,
+            &[Playlist {
+                id: "old".into(),
+                name: "Old".into(),
+                tracks: Vec::new(),
+                remote_tracks: Vec::new(),
+                artwork_path: None,
+            }],
+        );
+        let before = load_restored_session(&base);
+        assert!(!before.media_shield);
+        assert_eq!(before.playlists[0].name, "Old");
+        assert!((before.volume - 0.8).abs() < 0.001);
+
+        // Simulate restored files replacing disk state.
+        save_media_shield(&base, true);
+        save_volume(&base, 0.2);
+        save_discord_enabled(&base, false);
+        fs::write(base.join("offline.txt"), "1\n").unwrap();
+        let mut prefs = PlaybackPrefs::default();
+        prefs.speed = 1.25;
+        prefs.crossfade_secs = 4;
+        save_playback_prefs(&base, &prefs);
+        save_playlists(
+            &base,
+            &[Playlist {
+                id: "new".into(),
+                name: "Restored".into(),
+                tracks: vec![PathBuf::from("/music/restored.flac")],
+                remote_tracks: Vec::new(),
+                artwork_path: None,
+            }],
+        );
+        save_theme_name(&base, "Restored Theme");
+
+        let after = load_restored_session(&base);
+        assert!(after.media_shield);
+        assert_eq!(after.volume, 0.2);
+        assert!(!after.discord_enabled);
+        assert!(after.strict_offline);
+        assert_eq!(after.playback_prefs.speed, 1.25);
+        assert_eq!(after.playback_prefs.crossfade_secs, 4);
+        assert_eq!(after.playlists[0].name, "Restored");
+        assert_eq!(after.theme_name.as_deref(), Some("Restored Theme"));
         let _ = fs::remove_dir_all(base);
     }
 }

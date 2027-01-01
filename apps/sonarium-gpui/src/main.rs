@@ -285,6 +285,7 @@ pub(crate) struct SonariumApp {
     pub(crate) history_artwork: BTreeMap<String, PathBuf>,
     pub(crate) dsp_config: dsp::DspConfig,
     pub(crate) strict_offline: bool,
+    pub(crate) media_shield: bool,
     pub(crate) available_themes: Vec<ThemeFile>,
     pub(crate) selected_theme: usize,
     pub(crate) theme: Theme,
@@ -415,6 +416,7 @@ impl SonariumApp {
             )
         };
         let discord_enabled = library::load_discord_enabled(&data_dir);
+        let media_shield = library::load_media_shield(&data_dir);
         let lyrics_offsets = lyrics::load_offsets(&data_dir);
         let dsp_config = dsp::load_dsp_config(&data_dir);
         let strict_offline = std::fs::read_to_string(data_dir.join("offline.txt"))
@@ -516,6 +518,7 @@ impl SonariumApp {
             history_artwork,
             dsp_config: dsp_config.clone(),
             strict_offline,
+            media_shield,
             available_themes,
             selected_theme,
             theme,
@@ -703,6 +706,7 @@ impl SonariumApp {
                 this.sync_jam();
                 this.sync_mpd();
                 if this.discord.enabled
+                    && !this.media_shield
                     && this.last_discord_refresh.elapsed() >= Duration::from_secs(5)
                 {
                     this.last_discord_refresh = Instant::now();
@@ -1089,17 +1093,7 @@ impl SonariumApp {
                     self.status_message = format!("Loaded {count} tracks for {album} — {artist}");
                 }
                 PluginHostEvent::BackupRestored { summary } => {
-                    self.favorites = library::load_favorites(&self.data_dir);
-                    self.playlists = library::load_playlists(&self.data_dir);
-                    self.remote_favorites = library::load_remote_favorites(&self.data_dir);
-                    self.stream_overrides = stream_overrides::load_overrides(&self.data_dir);
-                    self.playback_prefs = library::load_playback_prefs(&self.data_dir);
-                    self.engine.set_speed(self.playback_prefs.speed);
-                    self.engine.set_crossfade_secs(self.playback_prefs.crossfade_secs);
-                    self.reload_themes();
-                    self.rescan();
-                    self.history.refresh_range(self.history_range.from_ms());
-                    self.status_message = summary;
+                    self.reload_after_backup_restore(summary);
                 }
                 PluginHostEvent::ThemeRegistryLoaded { items } => {
                     self.registry_themes_loading = false;
@@ -1292,12 +1286,20 @@ impl SonariumApp {
     }
 
     pub(crate) fn sync_discord_presence(&self) {
+        if self.media_shield {
+            self.discord.clear();
+            return;
+        }
         let track = self.current_track.and_then(|index| self.library.get(index));
         let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
         self.discord.update(track, self.playing, pos_ms);
     }
 
     pub(crate) fn refresh_discord_presence(&self) {
+        if self.media_shield {
+            self.discord.clear();
+            return;
+        }
         let track = self.current_track.and_then(|index| self.library.get(index));
         let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
         self.discord
@@ -1310,7 +1312,11 @@ impl SonariumApp {
         library::save_discord_enabled(&self.data_dir, enabled);
         if enabled {
             self.sync_discord_presence();
-            self.status_message = "Discord Rich Presence enabled".to_string();
+            self.status_message = if self.media_shield {
+                "Discord Rich Presence enabled (suppressed by Media Privacy Shield)".to_string()
+            } else {
+                "Discord Rich Presence enabled".to_string()
+            };
         } else {
             self.status_message = "Discord Rich Presence disabled".to_string();
         }
@@ -2011,7 +2017,7 @@ impl SonariumApp {
             LoopMode::One => "Track",
         };
         let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
-        self.mpris.update(mpris::MprisSnapshot {
+        let snapshot = mpris::MprisSnapshot {
             playing: self.playing,
             has_track,
             track_id,
@@ -2026,7 +2032,13 @@ impl SonariumApp {
             loop_status,
             can_go_next: !self.queue.is_empty(),
             can_go_prev: !self.queue.is_empty(),
-        });
+        };
+        let snapshot = if self.media_shield {
+            mpris::shield_snapshot(snapshot)
+        } else {
+            snapshot
+        };
+        self.mpris.update(snapshot);
     }
 
     pub(crate) fn handle_global_key(
@@ -2869,7 +2881,7 @@ impl SonariumApp {
                 })
             })
             .collect();
-        handle.update_snapshot(mpd::MpdStateSnapshot {
+        let mut snapshot = mpd::MpdStateSnapshot {
             playing: self.playing,
             stopped: cur_info.is_none(),
             volume_pct: (self.volume.clamp(0.0, 1.0) * 100.0).round() as u8,
@@ -2880,7 +2892,11 @@ impl SonariumApp {
             duration_secs,
             current: cur_info,
             queue,
-        });
+        };
+        if self.media_shield {
+            snapshot.apply_privacy_shield();
+        }
+        handle.update_snapshot(snapshot);
     }
 
     pub(crate) fn poll_jam(&mut self) -> bool {
@@ -2926,7 +2942,7 @@ impl SonariumApp {
         } else {
             (String::new(), String::new(), String::new(), 0)
         };
-        self.jam.update(jam::JamStateSnapshot {
+        let mut snapshot = jam::JamStateSnapshot {
             playing: self.playing,
             title,
             artist,
@@ -2941,7 +2957,11 @@ impl SonariumApp {
                 LoopMode::One => "one".to_string(),
             },
             queue_len: self.queue.len() + self.remote_queue.len(),
-        });
+        };
+        if self.media_shield {
+            snapshot.apply_privacy_shield();
+        }
+        self.jam.update(snapshot);
     }
 
     pub(crate) fn toggle_strict_offline(&mut self) {
@@ -2959,6 +2979,36 @@ impl SonariumApp {
         };
     }
 
+    pub(crate) fn toggle_media_shield(&mut self) {
+        self.media_shield = !self.media_shield;
+        library::save_media_shield(&self.data_dir, self.media_shield);
+        if self.media_shield {
+            self.discord.clear();
+        } else if self.discord.enabled {
+            self.sync_discord_presence();
+        }
+        self.sync_mpris();
+        self.sync_jam();
+        self.sync_mpd();
+        self.status_message = if self.media_shield {
+            "Media Privacy Shield enabled — hidden from system media, remote APIs and Discord".to_string()
+        } else {
+            "Media Privacy Shield disabled — track details shared".to_string()
+        };
+    }
+
+    pub(crate) fn toggle_bit_perfect(&mut self) {
+        self.dsp_config.bit_perfect = !self.dsp_config.bit_perfect;
+        self.engine.dsp().set_bit_perfect(self.dsp_config.bit_perfect);
+        self.engine.set_volume(self.volume);
+        dsp::save_dsp_config(&self.data_dir, &self.dsp_config);
+        self.status_message = if self.dsp_config.bit_perfect {
+            "Bit-perfect mode enabled — DSP, limiter and ReplayGain bypassed".to_string()
+        } else {
+            "Bit-perfect mode disabled".to_string()
+        };
+    }
+
     pub(crate) fn toggle_dsp_enabled(&mut self) {
         self.dsp_config.enabled = !self.dsp_config.enabled;
         self.engine.dsp().set_enabled(self.dsp_config.enabled);
@@ -2971,7 +3021,8 @@ impl SonariumApp {
     }
 
     pub(crate) fn set_dsp_preamp_db(&mut self, db: f32) {
-        let snapped = (db.clamp(-12.0, 12.0) * 2.0).round() / 2.0;
+        let clamped = dsp::clamp_db(db);
+        let snapped = dsp::clamp_db((clamped * 2.0).round() / 2.0);
         self.dsp_config.enabled = true;
         self.dsp_config.preamp_db = snapped;
         self.engine.dsp().set_enabled(true);
@@ -2981,7 +3032,8 @@ impl SonariumApp {
 
     pub(crate) fn set_dsp_band_db(&mut self, band: usize, db: f32) {
         if band < 5 {
-            let snapped = (db.clamp(-12.0, 12.0) * 2.0).round() / 2.0;
+            let clamped = dsp::clamp_db(db);
+            let snapped = dsp::clamp_db((clamped * 2.0).round() / 2.0);
             self.dsp_config.enabled = true;
             self.dsp_config.bands_db[band] = snapped;
             self.engine.dsp().set_enabled(true);
@@ -2991,6 +3043,8 @@ impl SonariumApp {
     }
 
     pub(crate) fn apply_dsp_preset(&mut self, name: &str, preamp: f32, bands: [f32; 5], enabled: bool) {
+        let preamp = dsp::clamp_db(preamp);
+        let bands = bands.map(dsp::clamp_db);
         self.dsp_config.enabled = enabled;
         self.dsp_config.preamp_db = preamp;
         self.dsp_config.bands_db = bands;
@@ -3185,7 +3239,8 @@ impl SonariumApp {
             return false;
         };
         self.current_track = Some(track_index);
-        match self.engine.play(&track.path) {
+        let replay_gain = library::replay_gain_linear(&track);
+        match self.engine.play_with_replay_gain(&track.path, replay_gain) {
             Ok(()) => {
                 self.playing = true;
                 self.status_message = format!("Playing {} — {}", track.title, track.artist);
@@ -3630,7 +3685,11 @@ impl SonariumApp {
     }
 
     pub(crate) fn set_playback_speed(&mut self, speed: f32) {
-        let clamped = speed.clamp(0.5, 2.0);
+        let clamped = if speed.is_finite() {
+            speed.clamp(0.5, 2.0)
+        } else {
+            1.0
+        };
         self.playback_prefs.speed = clamped;
         self.engine.set_speed(clamped);
         self.save_playback_prefs_now();
@@ -3736,6 +3795,85 @@ impl SonariumApp {
         custom.retain(|p| p != path);
         library::save_custom_music_dirs(&self.data_dir, &custom);
         self.rescan();
+    }
+
+    pub(crate) fn reload_after_backup_restore(&mut self, summary: String) {
+        // Stop pre-restore playback before loading restored state so the old
+        // session cannot keep playing or write over restored files.
+        self.engine.stop();
+        self.playing = false;
+        self.current_track = None;
+        self.queue.clear();
+        self.queue_pos = 0;
+        self.remote_queue.clear();
+        self.remote_queue_pos = 0;
+        self.stream_now_playing = None;
+        self.unshuffled_queue.clear();
+        self.unshuffled_remote_queue.clear();
+        self.play_generation = self.play_generation.wrapping_add(1);
+        self.crossfade_triggered_gen = u64::MAX;
+        self.lyrics_doc = None;
+        self.lyrics_loading_key = None;
+        self.lyrics_error = None;
+        self.discord.clear();
+
+        let restored = library::load_restored_session(&self.data_dir);
+        self.favorites = restored.favorites;
+        self.playlists = restored.playlists;
+        self.remote_favorites = restored.remote_favorites;
+        self.stream_overrides = stream_overrides::load_overrides(&self.data_dir);
+        self.playback_prefs = restored.playback_prefs;
+        self.lyrics_offsets = lyrics::load_offsets(&self.data_dir);
+        self.volume = restored.volume;
+        self.muted_volume = None;
+        self.dsp_config = dsp::load_dsp_config(&self.data_dir);
+        self.engine.dsp().apply_config(&self.dsp_config);
+        self.engine.set_speed(self.playback_prefs.speed);
+        self.engine.set_crossfade_secs(self.playback_prefs.crossfade_secs);
+        self.engine.set_volume(self.volume);
+        self.strict_offline = restored.strict_offline;
+        sonarium_core::offline::set_strict_offline(self.strict_offline);
+        self.media_shield = restored.media_shield;
+        self.discord.set_enabled(restored.discord_enabled);
+
+        let reloaded_inputs: Vec<(String, BTreeMap<String, serde_json::Value>)> = self
+            .plugins
+            .iter()
+            .map(|plugin| {
+                let pid = plugin.info().id.to_string();
+                let mut merged = plugin.document().input_values();
+                for (k, v) in library::load_plugin_settings(&self.data_dir, &pid) {
+                    merged.insert(k, v);
+                }
+                (pid, merged)
+            })
+            .collect();
+        for (pid, values) in reloaded_inputs {
+            self.plugin_inputs.insert(pid, values);
+        }
+
+        self.reload_themes();
+        if let Some(name) = restored.theme_name {
+            if let Some(pos) = self
+                .available_themes
+                .iter()
+                .position(|t| t.name == name)
+            {
+                if let Ok(resolved) = self.available_themes[pos].resolve(self.theme_mode) {
+                    self.selected_theme = pos;
+                    self.theme = resolved;
+                }
+            }
+        }
+        self.rescan();
+        self.history.reload();
+        if self.discord.enabled && !self.media_shield {
+            self.sync_discord_presence();
+        }
+        self.sync_mpris();
+        self.sync_jam();
+        self.sync_mpd();
+        self.status_message = summary;
     }
 
     pub(crate) fn restore_encrypted_backup(&mut self) {
