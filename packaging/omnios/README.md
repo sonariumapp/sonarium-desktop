@@ -5,8 +5,10 @@ OmniOS (https://github.com/ArchMagikXIII/OmniOS) uses OmniPM (`omni`) and its
 `.INSTALL` scriptlet, and payload paths relative to `/`.
 
 the recipe repacks the prebuilt Linux x86_64 release tarball
-(`Sonarium-1.0.0-beta.1-linux-x86_64.tar.gz` from the GitHub release). no
-cargo or rust toolchain is needed on OmniOS.
+(`Sonarium-1.0.0-beta.1-linux-x86_64.tar.gz` from the GitHub release) and
+strips the staged binary. no cargo or rust toolchain is needed on OmniOS, and
+installing the `.omni` is a single zstd archive extraction with no source build
+or cross-distro package conversion.
 
 ## install the release package
 

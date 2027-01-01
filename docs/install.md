@@ -79,12 +79,16 @@ under `/`). the recipe is `packaging/omnios/sonarium-desktop.recipe`; copy it
 into OmniOS `packages/recipes/`. it builds from the prebuilt release tarball
 and does not need cargo or rust on OmniOS.
 
-build a `.omni` locally with `./packaging/build-omnios.sh`
-(`dist/sonarium-desktop-1.0.0-beta.1.omni`), then install it with `omni`:
+the beta release carries `sonarium-desktop-1.0.0-beta.1.omni` as a prebuilt,
+stripped asset, so OmniOS does not need to build Rust, convert cargo from
+another distro, or compile from source. install it with `omni`:
 
 ```sh
 sudo omni install ./sonarium-desktop-1.0.0-beta.1.omni
 ```
+
+build the same `.omni` locally with `./packaging/build-omnios.sh`
+(`dist/sonarium-desktop-1.0.0-beta.1.omni`).
 
 runtime deps: `libxcb`, `libxkbcommon`, `libxkbcommon-x11`, `alsa-lib`,
 `vulkan-icd-loader`, `wayland`, `mesa`, `pipewire`, `wireplumber`. audio uses
