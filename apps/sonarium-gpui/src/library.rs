@@ -2132,6 +2132,7 @@ mod tests {
             duration_ms: 302_000,
             modified_s: 0,
             artwork_path: None,
+            artwork_url: None,
             replaygain_track_gain_db: None,
             replaygain_track_peak: None,
         };
