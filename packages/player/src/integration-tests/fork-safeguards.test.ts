@@ -352,6 +352,35 @@ describe('Fork safeguards (protects custom features across upstream syncs)', () 
     });
   });
 
+  describe("What's New attribution safeguards", () => {
+    it('labels fork entries as ivan and upstream entries as nukeop', () => {
+      expect(
+        resolveChangelogAuthor({
+          date: '2026-11-25T06:58',
+          description: 'Fork update',
+          type: 'feature',
+          author: 'ivan',
+        }),
+      ).toBe('ivan');
+      expect(
+        resolveChangelogAuthor({
+          date: '2026-11-19T00:00',
+          description: 'Upstream update',
+          type: 'fix',
+          contributors: ['nukeop'],
+        }),
+      ).toBe('nukeop');
+      const forkLog = JSON.parse(
+        readPlayerFile('fork-changelog.json'),
+      ) as Array<{
+        author?: string;
+        description?: string;
+      }>;
+      expect(forkLog.length).toBeGreaterThan(0);
+      expect(forkLog.every((e) => e.author === 'ivan')).toBe(true);
+    });
+  });
+
   describe('Repeat-one playback safeguards', () => {
     it('restarts the underlying <audio> element when a track ends in repeat-one mode', () => {
       useSettingsStore.setState({ values: { 'core.playback.repeat': 'one' } });

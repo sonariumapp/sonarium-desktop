@@ -18,18 +18,18 @@ export interface LayoutState {
 
 const isMobileViewport = () =>
   typeof window !== 'undefined' &&
-  (window.innerWidth < 768 ||
+  ((window.innerWidth > 0 && window.innerWidth < 768) ||
     (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)));
 
 export const useLayoutStore = create<LayoutState>()(
   persist(
     (set) => ({
       leftSidebar: {
-        isCollapsed: isMobileViewport(),
+        isCollapsed: false,
         width: 200,
       },
       rightSidebar: {
-        isCollapsed: isMobileViewport(),
+        isCollapsed: false,
         width: 240,
       },
       toggleLeftSidebar: () =>
