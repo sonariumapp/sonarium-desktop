@@ -5,7 +5,10 @@ import {
   deviceTokenStore,
   getLyrics,
   getSettings,
+  isInsecureRemoteBackendUrl,
+  putMapping,
   registerDevice,
+  resolveMappings,
 } from './index';
 
 const jsonResponse = (body: unknown, status = 200) =>
@@ -125,5 +128,61 @@ describe('backendApi', () => {
       deviceId: 'device-1',
       token: 'secret-token',
     });
+  });
+
+  it('sends { tracks } to /v1/mappings/resolve and parses array results', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse([
+          { artist: 'A', title: 'B', source: 'yt', stream_id: 's1', score: 3 },
+        ]),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const results = await resolveMappings([
+      { artist: 'A', title: 'B', source: 'yt' },
+    ]);
+    expect(results).toEqual([
+      {
+        artist: 'A',
+        title: 'B',
+        source: 'yt',
+        streamId: 's1',
+        score: 3,
+        selfVerified: undefined,
+      },
+    ]);
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(init.body as string)).toEqual({
+      tracks: [{ artist: 'A', title: 'B', source: 'yt' }],
+    });
+  });
+
+  it('omits x-request-id for CORS compatibility and attaches optional auth when paired', async () => {
+    await deviceTokenStore.saveCredentials({
+      accountId: 'account-1',
+      deviceId: 'device-1',
+      token: 'secret-token',
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await putMapping({ artist: 'A', title: 'B', source: 'yt', streamId: 's1' });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(new URL(url).pathname).toBe('/v1/mappings');
+    const headers = init.headers as Record<string, string>;
+    expect(headers.Authorization).toBe('Bearer secret-token');
+    expect(headers['x-request-id']).toBeUndefined();
+  });
+
+  it('flags non-loopback http URLs as insecure', () => {
+    expect(isInsecureRemoteBackendUrl('http://192.168.1.5:8080')).toBe(true);
+    expect(isInsecureRemoteBackendUrl('http://127.0.0.1:8080')).toBe(false);
+    expect(isInsecureRemoteBackendUrl('http://localhost:8080')).toBe(false);
+    expect(isInsecureRemoteBackendUrl('https://api.example.com')).toBe(false);
   });
 });

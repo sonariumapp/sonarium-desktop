@@ -173,3 +173,129 @@ export const lyricsSchema = z
   }));
 
 export type LyricsRecord = z.infer<typeof lyricsSchema>;
+
+const playlistSummarySchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string(),
+    description: z.string().nullable(),
+    revision: z.number().int(),
+    updated_at: timestampSchema,
+    item_count: z.number().int().nonnegative(),
+  })
+  .transform((wire) => ({
+    id: wire.id,
+    name: wire.name,
+    description: wire.description,
+    revision: wire.revision,
+    updatedAt: wire.updated_at,
+    itemCount: wire.item_count,
+  }));
+
+export type PlaylistSummary = z.infer<typeof playlistSummarySchema>;
+
+export const playlistsSchema = z
+  .object({ items: z.array(playlistSummarySchema) })
+  .transform((wire) => wire.items);
+
+export const topMappingSchema = z
+  .object({
+    stream_id: z.string(),
+    score: z.number(),
+    self_verified: z.boolean().optional(),
+  })
+  .transform((wire) => ({
+    streamId: wire.stream_id,
+    score: wire.score,
+    selfVerified: wire.self_verified ?? false,
+  }));
+
+export type TopMapping = z.infer<typeof topMappingSchema>;
+
+export const resolveMappingResultSchema = z
+  .object({
+    artist: z.string(),
+    title: z.string(),
+    source: z.string(),
+    stream_id: z.string().optional(),
+    score: z.number().optional(),
+    self_verified: z.boolean().optional(),
+  })
+  .transform((wire) => ({
+    artist: wire.artist,
+    title: wire.title,
+    source: wire.source,
+    streamId: wire.stream_id,
+    score: wire.score,
+    selfVerified: wire.self_verified,
+  }));
+
+export type ResolveMappingResult = z.infer<typeof resolveMappingResultSchema>;
+
+export const resolveMappingsSchema = z.array(resolveMappingResultSchema);
+
+export const catalogTrackSchema = z
+  .object({
+    provider: z.string(),
+    id: z.string(),
+    payload: objectSchema,
+    fetched_at: timestampSchema,
+    expires_at: timestampSchema,
+  })
+  .transform((wire) => ({
+    provider: wire.provider,
+    id: wire.id,
+    payload: wire.payload,
+    fetchedAt: wire.fetched_at,
+    expiresAt: wire.expires_at,
+  }));
+
+export type CatalogTrack = z.infer<typeof catalogTrackSchema>;
+
+export const streamHealthSchema = z
+  .object({
+    provider: z.string(),
+    stream_id: z.string(),
+    failures: z.number().int(),
+    healthy: z.boolean(),
+    last_failure_at: timestampSchema.nullable(),
+    last_ok_at: timestampSchema.nullable(),
+  })
+  .transform((wire) => ({
+    provider: wire.provider,
+    streamId: wire.stream_id,
+    failures: wire.failures,
+    healthy: wire.healthy,
+    lastFailureAt: wire.last_failure_at,
+    lastOkAt: wire.last_ok_at,
+  }));
+
+export type StreamHealth = z.infer<typeof streamHealthSchema>;
+
+const releaseAssetSchema = z
+  .object({
+    name: z.string(),
+    size: z.number().optional(),
+    browser_download_url: z.string().optional(),
+  })
+  .passthrough();
+
+export const latestReleaseSchema = z
+  .object({
+    version: z.string(),
+    tag: z.string(),
+    published_at: timestampSchema.nullable().optional(),
+    apk: releaseAssetSchema.nullable(),
+    sha256: releaseAssetSchema.nullable(),
+    manifest: releaseAssetSchema.nullable(),
+  })
+  .transform((wire) => ({
+    version: wire.version,
+    tag: wire.tag,
+    publishedAt: wire.published_at ?? null,
+    apk: wire.apk,
+    sha256: wire.sha256,
+    manifest: wire.manifest,
+  }));
+
+export type LatestRelease = z.infer<typeof latestReleaseSchema>;
