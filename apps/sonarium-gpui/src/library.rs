@@ -28,6 +28,8 @@ pub struct Track {
     pub modified_s: u64,
     /// Cached embedded artwork file path (extracted from tags), if any.
     pub artwork_path: Option<PathBuf>,
+    /// Public artwork URL from metadata enrichment, safe to hand to Discord.
+    pub artwork_url: Option<String>,
     pub replaygain_track_gain_db: Option<f32>,
     pub replaygain_track_peak: Option<f32>,
 }
@@ -156,6 +158,9 @@ pub fn scan_library(roots: &[PathBuf]) -> Vec<Track> {
                     if art.is_file() {
                         track.artwork_path = Some(art.clone());
                     }
+                }
+                if let Some(url) = &ov.artwork_url {
+                    track.artwork_url = crate::discord_artwork::public_artwork_url(url);
                 }
             }
             track
@@ -297,6 +302,7 @@ pub fn read_track(path: &Path, artwork_cache: Option<&ArtworkCache>) -> Track {
                 duration_ms,
                 modified_s,
                 artwork_path,
+                artwork_url: None,
                 replaygain_track_gain_db,
                 replaygain_track_peak,
             }
@@ -313,6 +319,7 @@ pub fn read_track(path: &Path, artwork_cache: Option<&ArtworkCache>) -> Track {
             duration_ms: 0,
             modified_s,
             artwork_path: sidecar_art,
+            artwork_url: None,
             replaygain_track_gain_db: None,
             replaygain_track_peak: None,
         },
@@ -1128,6 +1135,7 @@ mod tests {
             duration_ms: 185_000,
             modified_s: 0,
             artwork_path: None,
+            artwork_url: None,
             replaygain_track_gain_db: None,
             replaygain_track_peak: None,
         }
