@@ -3318,6 +3318,7 @@ impl SonariumApp {
         if self.stream_now_playing.is_some() && self.engine.has_player() {
             self.engine.resume();
             self.playing = true;
+            self.sync_discord_presence();
             return;
         }
         if let Some(track_index) = self.current_track {

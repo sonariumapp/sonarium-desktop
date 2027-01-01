@@ -440,6 +440,18 @@ export type TopTrack_Serialize = {
 
 export type TrackPresence = TrackPresence_Serialize | TrackPresence_Deserialize;
 
+export type TrackPresenceButton = TrackPresenceButton_Serialize | TrackPresenceButton_Deserialize;
+
+export type TrackPresenceButton_Deserialize = {
+	label: string,
+	url: string,
+};
+
+export type TrackPresenceButton_Serialize = {
+	label: string,
+	url: string,
+};
+
 export type TrackPresence_Deserialize = {
 	title: string,
 	artist: string,
@@ -448,6 +460,7 @@ export type TrackPresence_Deserialize = {
 	trackUrl?: string | null,
 	artistUrl?: string | null,
 	albumUrl?: string | null,
+	buttons?: TrackPresenceButton_Deserialize[] | null,
 	startTimestamp?: number | null,
 	endTimestamp?: number | null,
 };
@@ -460,6 +473,7 @@ export type TrackPresence_Serialize = {
 	trackUrl: string | null,
 	artistUrl: string | null,
 	albumUrl: string | null,
+	buttons: TrackPresenceButton_Serialize[] | null,
 	startTimestamp: number | null,
 	endTimestamp: number | null,
 };
