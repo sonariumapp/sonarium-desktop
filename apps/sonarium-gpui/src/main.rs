@@ -381,22 +381,33 @@ impl SonariumApp {
         let library = library::scan_library(&music_dirs);
         let mut favorites = library::load_favorites(&data_dir);
         let mut playlists = library::load_playlists(&data_dir);
-        let remote_favorites = library::load_remote_favorites(&data_dir);
+        let mut remote_favorites = library::load_remote_favorites(&data_dir);
         let stream_overrides = stream_overrides::load_overrides(&data_dir);
         let active_streaming_provider = stream_overrides::load_active_provider(&data_dir);
         let playback_prefs = library::load_playback_prefs(&data_dir);
 
         let mut import_note = String::new();
-        if favorites.is_empty() && playlists.is_empty() {
+        if favorites.is_empty() && playlists.is_empty() && remote_favorites.is_empty() {
             if let Some(desktop) = library::desktop_data_dir() {
-                let summary =
-                    library::import_from_desktop(&desktop, &library, &mut favorites, &mut playlists);
-                if summary.favorites_added > 0 || summary.playlists_imported > 0 {
+                let remote_before = remote_favorites.len();
+                let summary = library::import_from_desktop_with_remote(
+                    &desktop,
+                    &library,
+                    &mut favorites,
+                    &mut playlists,
+                    Some(&mut remote_favorites),
+                );
+                let remote_added = remote_favorites.len().saturating_sub(remote_before);
+                if summary.favorites_added > 0
+                    || remote_added > 0
+                    || summary.playlists_imported > 0
+                {
                     library::save_favorites(&data_dir, &favorites);
                     library::save_playlists(&data_dir, &playlists);
+                    library::save_remote_favorites(&data_dir, &remote_favorites);
                     import_note = format!(
-                        " · imported {} favs, {} playlists from Sonarium Desktop",
-                        summary.favorites_added, summary.playlists_imported
+                        " · imported {} favs, {} streams, {} playlists from Sonarium Desktop",
+                        summary.favorites_added, remote_added, summary.playlists_imported
                     );
                 }
             }
@@ -1298,17 +1309,24 @@ impl SonariumApp {
             self.status_message = "No Sonarium Desktop data directory found".to_string();
             return;
         };
-        let summary = library::import_from_desktop(
+        let remote_before = self.remote_favorites.len();
+        let summary = library::import_from_desktop_with_remote(
             &desktop,
             &self.library,
             &mut self.favorites,
             &mut self.playlists,
+            Some(&mut self.remote_favorites),
         );
+        let remote_added = self.remote_favorites.len().saturating_sub(remote_before);
         library::save_favorites(&self.data_dir, &self.favorites);
         library::save_playlists(&self.data_dir, &self.playlists);
+        library::save_remote_favorites(&self.data_dir, &self.remote_favorites);
         self.status_message = format!(
-            "Desktop import: +{} favorites, +{} playlists ({} tracks matched)",
-            summary.favorites_added, summary.playlists_imported, summary.playlist_tracks_matched
+            "Desktop import: +{} favorites, +{} streams, +{} playlists ({} tracks matched)",
+            summary.favorites_added,
+            remote_added,
+            summary.playlists_imported,
+            summary.playlist_tracks_matched
         );
     }
 
@@ -1790,22 +1808,63 @@ impl SonariumApp {
     pub(crate) fn sorted_library_indices(&self) -> Vec<usize> {
         let mut indices: Vec<usize> = (0..self.library.len()).collect();
         match self.library_sort {
-            SortBy::Artist => {}
+            SortBy::Artist => {
+                indices.sort_by(|&a, &b| {
+                    library::compare_tracks(&self.library[a], &self.library[b])
+                });
+            }
             SortBy::Title => {
                 indices.sort_by(|&a, &b| {
-                    self.library[a]
+                    let first = &self.library[a];
+                    let second = &self.library[b];
+                    first
                         .title
-                        .to_ascii_lowercase()
-                        .cmp(&self.library[b].title.to_ascii_lowercase())
+                        .trim()
+                        .to_lowercase()
+                        .cmp(&second.title.trim().to_lowercase())
+                        .then_with(|| {
+                            first
+                                .artist
+                                .trim()
+                                .to_lowercase()
+                                .cmp(&second.artist.trim().to_lowercase())
+                        })
+                        .then_with(|| first.path.cmp(&second.path))
                 });
             }
             SortBy::Album => {
                 indices.sort_by(|&a, &b| {
-                    self.library[a]
+                    let first = &self.library[a];
+                    let second = &self.library[b];
+                    first
                         .album
-                        .to_ascii_lowercase()
-                        .cmp(&self.library[b].album.to_ascii_lowercase())
-                        .then_with(|| self.library[a].track_no.cmp(&self.library[b].track_no))
+                        .trim()
+                        .to_lowercase()
+                        .cmp(&second.album.trim().to_lowercase())
+                        .then_with(|| {
+                            library::album_artist_for(first)
+                                .trim()
+                                .to_lowercase()
+                                .cmp(
+                                    &library::album_artist_for(second)
+                                        .trim()
+                                        .to_lowercase(),
+                                )
+                        })
+                        .then_with(|| {
+                            first
+                                .track_no
+                                .unwrap_or(u32::MAX)
+                                .cmp(&second.track_no.unwrap_or(u32::MAX))
+                        })
+                        .then_with(|| {
+                            first
+                                .title
+                                .trim()
+                                .to_lowercase()
+                                .cmp(&second.title.trim().to_lowercase())
+                        })
+                        .then_with(|| first.path.cmp(&second.path))
                 });
             }
             SortBy::Duration => {
@@ -1813,6 +1872,13 @@ impl SonariumApp {
                     self.library[b]
                         .duration_ms
                         .cmp(&self.library[a].duration_ms)
+                        .then_with(|| {
+                            self.library[a]
+                                .title
+                                .trim()
+                                .to_lowercase()
+                                .cmp(&self.library[b].title.trim().to_lowercase())
+                        })
                 });
             }
         }
@@ -2542,6 +2608,15 @@ impl SonariumApp {
         };
         let new_name = self.rename_playlist_input.value.trim().to_string();
         if new_name.is_empty() {
+            self.status_message = "Playlist name cannot be empty".to_string();
+            return;
+        }
+        if self
+            .playlists
+            .iter()
+            .any(|p| p.id != id && p.name.trim().eq_ignore_ascii_case(&new_name))
+        {
+            self.status_message = format!("Playlist “{new_name}” already exists");
             return;
         }
         if let Some(pl) = self.playlists.iter_mut().find(|p| p.id == id) {
@@ -2572,12 +2647,33 @@ impl SonariumApp {
         let safe: String = pl
             .name
             .chars()
-            .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' { c } else { '_' })
+            .map(|c| {
+                if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' {
+                    c
+                } else {
+                    '_'
+                }
+            })
             .collect();
-        let file_path = exports_dir.join(format!("{}.m3u8", safe.trim()));
+        let safe = safe.trim();
+        let file_stem = if safe.is_empty() || safe.chars().all(|c| c == '.') {
+            "playlist"
+        } else {
+            safe
+        };
+        let file_path = exports_dir.join(format!("{file_stem}.m3u8"));
         let mut out = String::from("#EXTM3U\n");
+        out.push_str(&format!("#PLAYLIST:{}\n", pl.name.trim()));
         for path in &pl.tracks {
-            if let Some(t) = self.library.iter().find(|t| &t.path == path) {
+            if let Some(t) = self
+                .library
+                .iter()
+                .find(|t| &t.path == path)
+                .or_else(|| {
+                    library::resolve_library_index(&self.library, path)
+                        .map(|index| &self.library[index])
+                })
+            {
                 let secs = t.duration_ms / 1000;
                 out.push_str(&format!("#EXTINF:{secs},{} - {}\n", t.artist, t.title));
             }
@@ -2596,61 +2692,52 @@ impl SonariumApp {
     pub(crate) fn import_m3u8_playlists(&mut self) {
         let mut dirs = vec![self.data_dir.join("exports")];
         dirs.extend(self.music_dirs.iter().cloned());
-        let mut imported = 0usize;
+        let mut files = Vec::new();
         for dir in dirs {
-            let Ok(entries) = std::fs::read_dir(&dir) else {
+            collect_m3u8_files(&dir, &mut files, 0);
+        }
+        files.sort();
+        files.dedup();
+        let mut imported = 0usize;
+        for path in files {
+            let Ok(raw) = std::fs::read_to_string(&path) else {
                 continue;
             };
-            for entry in entries.flatten() {
-                let path = entry.path();
-                let ext = path
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .map(|e| e.to_ascii_lowercase());
-                if !matches!(ext.as_deref(), Some("m3u") | Some("m3u8")) {
-                    continue;
-                }
-                let Ok(raw) = std::fs::read_to_string(&path) else {
-                    continue;
-                };
-                let name = path
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("Imported Playlist")
-                    .to_string();
-                if self.playlists.iter().any(|p| p.name.eq_ignore_ascii_case(&name)) {
-                    continue;
-                }
-                let mut tracks = Vec::new();
-                let parent = path.parent().unwrap_or(&dir);
-                for line in raw.lines() {
-                    let trimmed = line.trim();
-                    if trimmed.is_empty() || trimmed.starts_with('#') {
-                        continue;
-                    }
-                    let candidate = {
-                        let p = PathBuf::from(trimmed);
-                        if p.is_absolute() { p } else { parent.join(p) }
-                    };
-                    if candidate.is_file() {
-                        tracks.push(candidate);
-                    }
-                }
-                if !tracks.is_empty() {
-                    let stamp = SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .map(|d| d.as_nanos())
-                        .unwrap_or(0);
-                    self.playlists.push(Playlist {
-                        id: format!("m3u-{stamp}-{imported}"),
-                        name,
-                        tracks,
-                        remote_tracks: Vec::new(),
-                        artwork_path: None,
-                    });
-                    imported += 1;
-                }
+            let parent = path.parent().unwrap_or_else(|| std::path::Path::new("."));
+            let parsed = library::parse_m3u8(&raw, parent, &self.library);
+            let name = parsed
+                .name
+                .or_else(|| {
+                    path.file_stem()
+                        .and_then(|s| s.to_str())
+                        .map(str::to_string)
+                })
+                .unwrap_or_else(|| "Imported Playlist".to_string());
+            if name.trim().is_empty()
+                || self
+                    .playlists
+                    .iter()
+                    .any(|p| p.name.eq_ignore_ascii_case(name.trim()))
+            {
+                continue;
             }
+            let tracks = parsed.tracks;
+            let remote_tracks = parsed.remote_tracks;
+            if tracks.is_empty() && remote_tracks.is_empty() {
+                continue;
+            }
+            let stamp = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            self.playlists.push(Playlist {
+                id: format!("m3u-{stamp}-{imported}"),
+                name: name.trim().to_string(),
+                tracks,
+                remote_tracks,
+                artwork_path: None,
+            });
+            imported += 1;
         }
         if imported > 0 {
             library::save_playlists(&self.data_dir, &self.playlists);
@@ -2757,27 +2844,29 @@ impl SonariumApp {
             self.status_message = format!("Could not read {}", path.display());
             return;
         };
-        let name = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("Imported Playlist")
-            .to_string();
         let parent = path.parent().unwrap_or_else(|| std::path::Path::new("."));
-        let mut tracks = Vec::new();
-        for line in raw.lines() {
-            let trimmed = line.trim();
-            if trimmed.is_empty() || trimmed.starts_with('#') {
-                continue;
-            }
-            let candidate = {
-                let p = PathBuf::from(trimmed);
-                if p.is_absolute() { p } else { parent.join(p) }
-            };
-            if candidate.is_file() {
-                tracks.push(candidate);
-            }
+        let parsed = library::parse_m3u8(&raw, parent, &self.library);
+        let name = parsed
+            .name
+            .unwrap_or_else(|| {
+                path.file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("Imported Playlist")
+                    .to_string()
+            })
+            .trim()
+            .to_string();
+        if self
+            .playlists
+            .iter()
+            .any(|p| p.name.eq_ignore_ascii_case(&name))
+        {
+            self.status_message = format!("Playlist “{name}” already exists");
+            return;
         }
-        if tracks.is_empty() {
+        let tracks = parsed.tracks;
+        let remote_tracks = parsed.remote_tracks;
+        if tracks.is_empty() && remote_tracks.is_empty() {
             self.status_message = format!("No valid local tracks found in {name}.m3u8");
             return;
         }
@@ -2785,12 +2874,12 @@ impl SonariumApp {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let count = tracks.len();
+        let count = tracks.len() + remote_tracks.len();
         self.playlists.push(Playlist {
             id: format!("m3u-{stamp}"),
             name: name.clone(),
             tracks,
-            remote_tracks: Vec::new(),
+            remote_tracks,
             artwork_path: None,
         });
         library::save_playlists(&self.data_dir, &self.playlists);
@@ -3203,6 +3292,14 @@ impl SonariumApp {
         let name = self.playlist_name_input.as_str().trim().to_string();
         if name.is_empty() {
             self.status_message = "Enter a playlist name first".to_string();
+            return;
+        }
+        if self
+            .playlists
+            .iter()
+            .any(|p| p.name.trim().eq_ignore_ascii_case(&name))
+        {
+            self.status_message = format!("Playlist “{name}” already exists");
             return;
         }
         let stamp = SystemTime::now()
@@ -3818,24 +3915,12 @@ impl SonariumApp {
     }
 
     pub(crate) fn play_album(&mut self, album: &str, artist: &str) {
-        let indices: Vec<usize> = self
-            .library
-            .iter()
-            .enumerate()
-            .filter(|(_, track)| track.album == album && track.artist == artist)
-            .map(|(index, _)| index)
-            .collect();
+        let indices = library::album_track_indices(&self.library, album, artist);
         self.play_list(indices, 0);
     }
 
     pub(crate) fn shuffle_album(&mut self, album: &str, artist: &str) {
-        let mut indices: Vec<usize> = self
-            .library
-            .iter()
-            .enumerate()
-            .filter(|(_, track)| track.album == album && track.artist == artist)
-            .map(|(index, _)| index)
-            .collect();
+        let mut indices = library::album_track_indices(&self.library, album, artist);
         shuffle(&mut indices);
         self.play_list(indices, 0);
     }
@@ -3950,22 +4035,68 @@ impl SonariumApp {
             return;
         };
         let path = track.path.clone();
-        if !self.favorites.remove(&path) {
+        let equivalent: Vec<PathBuf> = self
+            .favorites
+            .iter()
+            .filter(|stored| {
+                *stored == &path
+                    || library::resolve_library_index(
+                        std::slice::from_ref(track),
+                        stored,
+                    )
+                    .is_some()
+            })
+            .cloned()
+            .collect();
+        if !equivalent.is_empty() {
+            for stored in equivalent {
+                self.favorites.remove(&stored);
+            }
+            self.status_message = format!("Removed {} from favorites", track.title);
+        } else {
             self.favorites.insert(path);
             self.status_message = format!("Added {} to favorites", track.title);
-        } else {
-            self.status_message = format!("Removed {} from favorites", track.title);
         }
         library::save_favorites(&self.data_dir, &self.favorites);
     }
 
     pub(crate) fn favorites_indices(&self) -> Vec<usize> {
-        self.library
+        let exact: Vec<usize> = self
+            .library
             .iter()
             .enumerate()
             .filter(|(_, track)| self.favorites.contains(&track.path))
             .map(|(index, _)| index)
-            .collect()
+            .collect();
+        let has_unmatched = self.favorites.iter().any(|stored| {
+            !self.library.iter().any(|track| &track.path == stored)
+        });
+        if !has_unmatched {
+            return exact;
+        }
+        let mut canonical_favorites: HashSet<PathBuf> = HashSet::new();
+        for stored in &self.favorites {
+            if let Ok(path) = std::fs::canonicalize(stored) {
+                canonical_favorites.insert(path);
+            }
+        }
+        if canonical_favorites.is_empty() {
+            return exact;
+        }
+        let mut indices = exact;
+        for (index, track) in self.library.iter().enumerate() {
+            if self.favorites.contains(&track.path) {
+                continue;
+            }
+            if std::fs::canonicalize(&track.path)
+                .ok()
+                .is_some_and(|path| canonical_favorites.contains(&path))
+            {
+                indices.push(index);
+            }
+        }
+        indices.sort_unstable();
+        indices
     }
 
     pub(crate) fn play_favorites(&mut self) {
@@ -3978,33 +4109,43 @@ impl SonariumApp {
     }
 
     pub(crate) fn save_queue_as_playlist(&mut self) {
-        if self.queue.is_empty() {
-            self.status_message = "Queue is empty — play something first".to_string();
-            return;
-        }
         let tracks: Vec<PathBuf> = self
             .queue
             .iter()
             .filter_map(|&index| self.library.get(index).map(|track| track.path.clone()))
             .collect();
-        if tracks.is_empty() {
+        let remote_tracks: Vec<library::RemoteTrackRef> = self.remote_queue.clone();
+        if tracks.is_empty() && remote_tracks.is_empty() {
+            self.status_message = "Queue is empty — play something first".to_string();
             return;
         }
-        let name = format!("Playlist {}", self.playlists.len() + 1);
+        let mut number = self.playlists.len() + 1;
+        let name = loop {
+            let candidate = format!("Playlist {number}");
+            if !self
+                .playlists
+                .iter()
+                .any(|p| p.name.trim().eq_ignore_ascii_case(&candidate))
+            {
+                break candidate;
+            }
+            number += 1;
+        };
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|duration| duration.as_nanos())
             .unwrap_or(0);
+        let total = tracks.len() + remote_tracks.len();
         let playlist = Playlist {
             id: format!("playlist-{stamp}"),
             name: name.clone(),
             tracks,
-            remote_tracks: Vec::new(),
+            remote_tracks,
             artwork_path: None,
         };
         self.playlists.push(playlist);
         library::save_playlists(&self.data_dir, &self.playlists);
-        self.status_message = format!("Saved {} tracks as {name}", self.queue.len());
+        self.status_message = format!("Saved {total} tracks as {name}");
     }
 
     pub(crate) fn play_playlist(&mut self, playlist_id: &str) {
@@ -4015,7 +4156,7 @@ impl SonariumApp {
         let mut remote = playlist.remote_tracks.clone();
         let indices: Vec<usize> = paths
             .iter()
-            .filter_map(|path| self.library.iter().position(|track| &track.path == path))
+            .filter_map(|path| library::resolve_library_index(&self.library, path))
             .collect();
         if indices.is_empty() && remote.is_empty() {
             self.status_message = "Playlist is empty".to_string();
@@ -4043,6 +4184,12 @@ impl SonariumApp {
         let before = self.playlists.len();
         self.playlists.retain(|playlist| playlist.id != playlist_id);
         if self.playlists.len() != before {
+            if self.selected_playlist.as_deref() == Some(playlist_id) {
+                self.selected_playlist = None;
+            }
+            if self.confirm_delete_playlist.as_deref() == Some(playlist_id) {
+                self.confirm_delete_playlist = None;
+            }
             library::save_playlists(&self.data_dir, &self.playlists);
             self.status_message = "Playlist deleted".to_string();
         }
@@ -4173,14 +4320,15 @@ impl SonariumApp {
 
     pub(crate) fn is_remote_favorite(&self, title: &str, artist: &str) -> bool {
         self.remote_favorites.iter().any(|r| {
-            r.title.eq_ignore_ascii_case(title) && r.artist.eq_ignore_ascii_case(artist)
+            r.title.trim().eq_ignore_ascii_case(title.trim())
+                && r.artist.trim().eq_ignore_ascii_case(artist.trim())
         })
     }
 
     pub(crate) fn toggle_remote_favorite(&mut self, track: library::RemoteTrackRef) {
         if let Some(pos) = self.remote_favorites.iter().position(|r| {
-            r.title.eq_ignore_ascii_case(&track.title)
-                && r.artist.eq_ignore_ascii_case(&track.artist)
+            r.title.trim().eq_ignore_ascii_case(track.title.trim())
+                && r.artist.trim().eq_ignore_ascii_case(track.artist.trim())
         }) {
             let removed = self.remote_favorites.remove(pos);
             self.status_message = format!("Removed “{}” from favorites", removed.title);
@@ -4200,8 +4348,8 @@ impl SonariumApp {
         if let Some(pl) = self.playlists.iter_mut().find(|p| p.id == playlist_id) {
             let pl_name = pl.name.clone();
             let exists = pl.remote_tracks.iter().any(|r| {
-                r.title.eq_ignore_ascii_case(&track.title)
-                    && r.artist.eq_ignore_ascii_case(&track.artist)
+                r.title.trim().eq_ignore_ascii_case(track.title.trim())
+                    && r.artist.trim().eq_ignore_ascii_case(track.artist.trim())
             });
             if !exists {
                 pl.remote_tracks.push(track);
@@ -4220,16 +4368,17 @@ impl SonariumApp {
             .map(|d| d.as_nanos())
             .unwrap_or(0);
         let title = track.title.clone();
+        let name = library::unique_playlist_name(&self.playlists, "My Playlist");
         self.playlists.push(Playlist {
             id: format!("playlist-{stamp}"),
-            name: "My Playlist".to_string(),
+            name: name.clone(),
             tracks: Vec::new(),
             remote_tracks: vec![track],
             artwork_path: None,
         });
         library::save_playlists(&self.data_dir, &self.playlists);
         self.playlist_picker_track = None;
-        self.status_message = format!("Added stream “{title}” to My Playlist");
+        self.status_message = format!("Added stream “{title}” to {name}");
     }
 
     pub(crate) fn enqueue_remote_track(&mut self, track: library::RemoteTrackRef, play_next: bool) {
@@ -4365,8 +4514,14 @@ impl SonariumApp {
             self.status_message = format!("Folder does not exist: {}", expanded.display());
             return;
         }
+        let expanded = std::fs::canonicalize(&expanded).unwrap_or(expanded);
         let mut custom = library::load_custom_music_dirs(&self.data_dir);
-        if !custom.contains(&expanded) {
+        let already_loaded = custom.iter().any(|path| {
+            std::fs::canonicalize(path).unwrap_or_else(|_| path.clone()) == expanded
+        }) || library::effective_music_dirs(&self.data_dir).iter().any(|path| {
+            std::fs::canonicalize(path).unwrap_or_else(|_| path.clone()) == expanded
+        });
+        if !already_loaded {
             custom.push(expanded.clone());
             library::save_custom_music_dirs(&self.data_dir, &custom);
         }
@@ -4375,8 +4530,9 @@ impl SonariumApp {
     }
 
     pub(crate) fn remove_source_dir(&mut self, path: &std::path::Path) {
+        let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         let mut custom = library::load_custom_music_dirs(&self.data_dir);
-        custom.retain(|p| p != path);
+        custom.retain(|p| std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()) != target);
         library::save_custom_music_dirs(&self.data_dir, &custom);
         self.rescan();
     }
@@ -4667,6 +4823,35 @@ impl SonariumApp {
                 .then_with(|| self.library[a].title.cmp(&self.library[b].title))
         });
         indices
+    }
+}
+
+fn collect_m3u8_files(dir: &std::path::Path, out: &mut Vec<PathBuf>, depth: usize) {
+    if depth > 6 {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_dir() {
+            if entry.file_name().to_string_lossy().starts_with('.') {
+                continue;
+            }
+            collect_m3u8_files(&path, out, depth + 1);
+        } else if file_type.is_file() {
+            let ext = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.to_ascii_lowercase());
+            if matches!(ext.as_deref(), Some("m3u") | Some("m3u8")) {
+                out.push(path);
+            }
+        }
     }
 }
 
