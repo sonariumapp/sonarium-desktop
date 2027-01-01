@@ -412,7 +412,7 @@ pub(crate) fn render_search(
                         .text_size(px(13.0))
                         .text_color(gpui_color(colors.muted_foreground))
                         .child(if network_allowed {
-                            "Start typing in the search box above to filter local tracks or stream from YouTube and archive.org."
+                            "Start typing in the search box above to filter local tracks or stream from YouTube, archive.org and Monochrome."
                         } else if app.strict_offline {
                             "Strict offline mode is on — searching local library, downloads, favorites and playlists only."
                         } else {
@@ -483,7 +483,7 @@ pub(crate) fn render_search(
         );
         if results.is_empty() {
             let empty_note = if network_allowed {
-                "No local tracks matched. Press Enter or click Search Online above to stream from YouTube & Archive.org."
+                "No local tracks matched. Press Enter or click Search Online above to stream from YouTube, archive.org & Monochrome."
             } else if app.strict_offline {
                 "No local tracks matched. Strict offline mode blocks online search."
             } else {

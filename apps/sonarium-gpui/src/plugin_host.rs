@@ -1,14 +1,17 @@
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use lofty::prelude::AudioFile;
-use serde_json::Value;
+use serde_json::{json, Value};
 use sonarium_plugin_ui::{ActionKind, Tone, UiListItem, UiRowAction};
+use sonarium_plugins::monochrome;
 
 use crate::library::{desktop_data_dir, ArtworkCache};
 use crate::lyrics::{
@@ -97,12 +100,20 @@ pub enum PluginHostEvent {
     },
     StreamFileReady {
         gen: u64,
+        provider: String,
         title: String,
         artist: String,
         album: String,
         path: PathBuf,
         duration_ms: u64,
         artwork_path: Option<PathBuf>,
+    },
+    StreamFailed {
+        gen: u64,
+        provider: String,
+        title: String,
+        artist: String,
+        error: String,
     },
     SpotifyPlaylist {
         name: String,
@@ -246,10 +257,15 @@ fn requires_network(method: &str) -> bool {
             | "online.search"
             | "online.youtube.search"
             | "online.youtube.play_query"
+            | "stream.play_query"
             | "online.youtube.prefetch"
             | "online.archive.search"
             | "online.download"
             | "stream.candidates"
+            | "monochrome.search"
+            | "monochrome.play"
+            | "monochrome.play_query"
+            | "monochrome.report"
             | "online.artist.browse"
             | "online.album.browse"
             | "playlist.import_url"
@@ -333,6 +349,37 @@ async fn handle_command(
             for event in offline_failure_events(item, err) {
                 let _ = tx.send(event);
             }
+            if item.method.as_str() == "stream.play_query" {
+                send_stream_failed(
+                    tx,
+                    item.params.get("gen").and_then(Value::as_u64).unwrap_or(0),
+                    item.params
+                        .get("provider")
+                        .and_then(Value::as_str)
+                        .unwrap_or("YouTube"),
+                    item.params
+                        .get("title")
+                        .and_then(Value::as_str)
+                        .unwrap_or(""),
+                    item.params
+                        .get("artist")
+                        .and_then(Value::as_str)
+                        .unwrap_or(""),
+                    err,
+                );
+            }
+            if item.method.as_str() == "stream.candidates" {
+                let key = crate::stream_overrides::track_key(
+                    item.params.get("artist").and_then(Value::as_str).unwrap_or(""),
+                    item.params.get("title").and_then(Value::as_str).unwrap_or(""),
+                );
+                let _ = tx.send(PluginHostEvent::StreamCandidates {
+                    key,
+                    title: item.params.get("title").and_then(Value::as_str).unwrap_or("").to_string(),
+                    artist: item.params.get("artist").and_then(Value::as_str).unwrap_or("").to_string(),
+                    items: Vec::new(),
+                });
+            }
             return;
         }
     }
@@ -342,12 +389,19 @@ async fn handle_command(
         "archive.resolve" => run_archive_resolve(client, &item.params, tx).await,
         "online.search" => run_online_unified_search(client, &item.params, tx).await,
         "online.youtube.search" => run_online_youtube_search(&item.params, tx),
-        "online.youtube.play_query" => run_online_youtube_play_query(client, &item.params, tx).await,
+        "online.youtube.play_query" | "stream.play_query" => {
+            run_stream_play_query(client, &item.params, tx).await
+        }
         "online.youtube.prefetch" => run_online_youtube_prefetch(&item.params),
         "online.archive.search" => run_online_archive_search(client, &item.params, tx).await,
         "online.play" => run_online_play(client, &item.params, tx).await,
         "online.download" => run_online_download(client, &item.params, tx).await,
         "stream.candidates" => run_stream_candidates(client, &item.params, tx).await,
+        "monochrome.search" | "monochrome.play_query" => {
+            run_monochrome_search(client, &item.params, tx).await
+        }
+        "monochrome.play" => run_monochrome_play(client, &item.params, tx).await,
+        "monochrome.report" => run_monochrome_report(client, &item.params, tx).await,
         "online.artist.browse" => run_online_artist_browse(client, &item.params, tx).await,
         "online.album.browse" => run_online_album_browse(client, &item.params, tx).await,
         "playlist.import_url" => run_playlist_import_url(client, &item.params, tx).await,
@@ -1058,6 +1112,945 @@ fn run_online_youtube_search(params: &Value, tx: &Sender<PluginHostEvent>) {
     });
 }
 
+fn provider_plugin_id(provider: &str) -> String {
+    match crate::stream_overrides::canonical_provider(provider).as_str() {
+        crate::stream_overrides::MONOCHROME_PROVIDER => "monochrome".to_string(),
+        crate::stream_overrides::YOUTUBE_PROVIDER => "youtube".to_string(),
+        crate::stream_overrides::ARCHIVE_PROVIDER => "archive.org".to_string(),
+        other => other.to_ascii_lowercase(),
+    }
+}
+
+fn send_stream_failed(
+    tx: &Sender<PluginHostEvent>,
+    gen: u64,
+    provider: &str,
+    title: &str,
+    artist: &str,
+    message: impl Into<String>,
+) {
+    let provider = crate::stream_overrides::canonical_provider(provider);
+    let error = message.into();
+    let _ = tx.send(PluginHostEvent::Status {
+        plugin_id: provider_plugin_id(&provider),
+        message: error.clone(),
+        tone: Tone::Error,
+    });
+    let _ = tx.send(PluginHostEvent::StreamFailed {
+        gen,
+        provider,
+        title: title.to_string(),
+        artist: artist.to_string(),
+        error,
+    });
+}
+
+fn monochrome_endpoint_and_session(params: &Value) -> (String, String) {
+    let endpoint = params
+        .get("endpoint")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or(monochrome::API_ROOT)
+        .to_string();
+    let session = params
+        .get("session")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    (endpoint, session)
+}
+
+fn monochrome_artists(item: &Value) -> Vec<String> {
+    let mut names = Vec::new();
+    if let Some(artists) = item.get("artists").and_then(Value::as_array) {
+        for artist in artists {
+            let name = artist
+                .get("name")
+                .or_else(|| artist.get("displayName"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim();
+            if !name.is_empty() && !names.iter().any(|existing| existing == name) {
+                names.push(name.to_string());
+            }
+        }
+    }
+    if names.is_empty() {
+        if let Some(artist_names) = item.get("artistNames").and_then(Value::as_array) {
+            for name in artist_names {
+                let name = name.as_str().unwrap_or("").trim();
+                if !name.is_empty() && !names.iter().any(|existing| existing == name) {
+                    names.push(name.to_string());
+                }
+            }
+        }
+    }
+    names
+}
+
+pub fn parse_monochrome_search_json(json: &Value, limit: usize) -> Vec<OnlineTrack> {
+    let Some(tracks) = json.get("tracks").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for item in tracks {
+        if out.len() >= limit {
+            break;
+        }
+        let id = item
+            .get("trackId")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .or_else(|| {
+                item.get("id")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+            });
+        let Some(id) = id else {
+            continue;
+        };
+        let title = item
+            .get("title")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or("Unknown Title")
+            .to_string();
+        let artists = monochrome_artists(item);
+        let artist = if artists.is_empty() {
+            "Monochrome".to_string()
+        } else {
+            artists.join(", ")
+        };
+        let duration_ms = item
+            .get("duration")
+            .and_then(|value| {
+                value
+                    .as_u64()
+                    .or_else(|| value.as_f64().filter(|value| *value > 0.0).map(|value| value as u64))
+                    .or_else(|| value.as_str().and_then(|value| value.trim().parse::<u64>().ok()))
+            })
+            .filter(|value| *value > 0)
+            .unwrap_or(0);
+        out.push(OnlineTrack {
+            provider: crate::stream_overrides::MONOCHROME_PROVIDER.to_string(),
+            id: id.to_string(),
+            title,
+            artist,
+            duration_ms,
+        });
+    }
+    out
+}
+
+async fn monochrome_search(
+    client: &reqwest::Client,
+    endpoint: &str,
+    query: &str,
+    limit: usize,
+) -> Result<Vec<OnlineTrack>, String> {
+    if query.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let url = monochrome::search_url(endpoint, query, limit)?;
+    let response = client
+        .get(url)
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await
+        .map_err(|err| format!("Monochrome search failed: {}", err.without_url()))?;
+    let status = response.status();
+    let code = status.as_u16();
+    if monochrome::is_null_body_status(code) {
+        return Ok(Vec::new());
+    }
+    if !status.is_success() {
+        return Err(format!("Monochrome search failed (HTTP {code})"));
+    }
+    let body = response
+        .text()
+        .await
+        .map_err(|err| format!("Monochrome search failed: {}", err.without_url()))?;
+    if body.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let json: Value = serde_json::from_str(&body)
+        .map_err(|err| format!("Monochrome returned an invalid search response: {err}"))?;
+    Ok(parse_monochrome_search_json(&json, limit.clamp(1, 50)))
+}
+
+async fn run_monochrome_search(
+    client: &reqwest::Client,
+    params: &Value,
+    tx: &Sender<PluginHostEvent>,
+) {
+    let title = params.get("title").and_then(Value::as_str).unwrap_or("").trim();
+    let artist = params.get("artist").and_then(Value::as_str).unwrap_or("").trim();
+    let query = params
+        .get("query")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| {
+            if artist.is_empty() {
+                title.to_string()
+            } else if title.is_empty() {
+                artist.to_string()
+            } else {
+                format!("{artist} {title}")
+            }
+        });
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_u64)
+        .map(|value| value as usize)
+        .unwrap_or(10);
+    let (endpoint, _) = monochrome_endpoint_and_session(params);
+    match monochrome_search(client, &endpoint, &query, limit).await {
+        Ok(items) => {
+            let _ = tx.send(PluginHostEvent::OnlineResults {
+                provider: "Monochrome".to_string(),
+                items,
+            });
+        }
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "monochrome".to_string(),
+                message: err,
+                tone: Tone::Error,
+            });
+            let _ = tx.send(PluginHostEvent::OnlineResults {
+                provider: "Monochrome".to_string(),
+                items: Vec::new(),
+            });
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct MonochromeReportContext {
+    rid: String,
+    lossless: bool,
+}
+
+fn monochrome_report_contexts() -> &'static Mutex<HashMap<String, MonochromeReportContext>> {
+    static CONTEXTS: OnceLock<Mutex<HashMap<String, MonochromeReportContext>>> = OnceLock::new();
+    CONTEXTS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+async fn resolve_monochrome_stream(
+    client: &reqwest::Client,
+    endpoint: &str,
+    session: &str,
+    track_id: &str,
+) -> Result<(monochrome::PlayDescriptor, monochrome::StreamFormat), String> {
+    let id = monochrome::normalize_track_id(Some(track_id), None)?;
+    let mut failed: Option<String> = None;
+    for attempt in 0..4 {
+        let url = monochrome::play_url(&id, session, failed.as_deref(), endpoint)?;
+        let response = client
+            .get(url)
+            .timeout(Duration::from_secs(25))
+            .send()
+            .await
+            .map_err(|err| format!("Monochrome stream request failed: {}", err.without_url()))?;
+        let status = response.status();
+        let code = status.as_u16();
+        if code == 401 {
+            return Err("Monochrome session was rejected; complete the playback check and try again".to_string());
+        }
+        if code == 404 {
+            return Err("Monochrome has no stream for this track".to_string());
+        }
+        if monochrome::is_null_body_status(code) {
+            return Err(format!("Monochrome source picker returned HTTP {code}"));
+        }
+        if !status.is_success() {
+            return Err(format!("Monochrome source picker returned HTTP {code}"));
+        }
+        let body = response
+            .text()
+            .await
+            .map_err(|err| format!("Monochrome stream response failed: {}", err.without_url()))?;
+        let Some(pick) = monochrome::parse_play_response(&body, endpoint) else {
+            return Err("Monochrome returned an invalid stream response".to_string());
+        };
+        if monochrome::is_track_page_url(&pick.stream_url) {
+            failed = Some(pick.rid.clone().unwrap_or_else(|| pick.source.clone()));
+            if attempt == 3 {
+                return Err(format!("Monochrome source {} did not serve audio", pick.source));
+            }
+            continue;
+        }
+        let playable = monochrome::with_session(&pick.stream_url, session);
+        let format = monochrome::stream_format(pick.format.as_deref(), pick.lossless);
+        let descriptor = monochrome::PlayDescriptor {
+            stream_url: playable,
+            ..pick
+        };
+        return Ok((descriptor, format));
+    }
+    Err("Monochrome could not resolve a playable stream".to_string())
+}
+
+async fn run_monochrome_report(
+    client: &reqwest::Client,
+    params: &Value,
+    tx: &Sender<PluginHostEvent>,
+) {
+    let raw_id = params.get("id").and_then(Value::as_str).unwrap_or("");
+    let Ok(id) = monochrome::normalize_track_id(Some(raw_id), None) else {
+        return;
+    };
+    let context = monochrome_report_contexts()
+        .lock()
+        .ok()
+        .and_then(|map| map.get(&id).cloned());
+    let (rid, lossless) = match context {
+        Some(context) => (context.rid, context.lossless),
+        None => {
+            let Some(rid) = params
+                .get("rid")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+            else {
+                return;
+            };
+            (
+                rid.to_string(),
+                params.get("lossless").and_then(Value::as_bool).unwrap_or(true),
+            )
+        }
+    };
+    let (endpoint, _) = monochrome_endpoint_and_session(params);
+    let Ok(url) = monochrome::report_url(&rid, &endpoint) else {
+        return;
+    };
+    let ok = params.get("ok").and_then(Value::as_bool).unwrap_or(true);
+    let body = json!({
+        "ok": ok,
+        "ms": params.get("ms").and_then(Value::as_u64).unwrap_or(0),
+        "lossless": lossless,
+    })
+    .to_string();
+    match client
+        .post(url)
+        .header(reqwest::header::CONTENT_TYPE, "text/plain")
+        .body(body)
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await
+    {
+        Ok(response) if response.status().is_success() => {}
+        Ok(response) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "monochrome".to_string(),
+                message: format!("Monochrome playback report rejected (HTTP {})", response.status().as_u16()),
+                tone: Tone::Warning,
+            });
+        }
+        Err(err) => {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "monochrome".to_string(),
+                message: format!("Monochrome playback report failed: {}", err.without_url()),
+                tone: Tone::Warning,
+            });
+        }
+    }
+}
+
+fn send_stream_file_ready(
+    tx: &Sender<PluginHostEvent>,
+    gen: u64,
+    provider: &str,
+    title: String,
+    artist: String,
+    album: String,
+    path: PathBuf,
+    duration_ms: u64,
+    artwork_path: Option<PathBuf>,
+) {
+    let _ = tx.send(PluginHostEvent::StreamFileReady {
+        gen,
+        provider: provider.to_string(),
+        title,
+        artist,
+        album,
+        path,
+        duration_ms,
+        artwork_path,
+    });
+}
+
+async fn run_monochrome_play(
+    client: &reqwest::Client,
+    params: &Value,
+    tx: &Sender<PluginHostEvent>,
+) {
+    let gen = params.get("gen").and_then(Value::as_u64).unwrap_or(0);
+    let raw_id = params.get("id").and_then(Value::as_str).unwrap_or("").trim();
+    let title = params
+        .get("title")
+        .and_then(Value::as_str)
+        .unwrap_or(raw_id)
+        .to_string();
+    let artist = params
+        .get("artist")
+        .and_then(Value::as_str)
+        .unwrap_or("Monochrome")
+        .to_string();
+    let hint_duration_ms = params.get("duration_ms").and_then(Value::as_u64).unwrap_or(0);
+    let cache_dir = params
+        .get("cache_dir")
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("sonarium-stream-cache"));
+    let (endpoint, session) = monochrome_endpoint_and_session(params);
+    if raw_id.is_empty() {
+        send_stream_failed(tx, gen, "Monochrome", &title, &artist, "Monochrome track id is missing");
+        return;
+    }
+    if let Err(err) = fs::create_dir_all(&cache_dir) {
+        send_stream_failed(tx, gen, "Monochrome", &title, &artist, format!("Failed to create stream cache dir: {err}"));
+        return;
+    }
+    let id = match monochrome::normalize_track_id(Some(raw_id), None) {
+        Ok(id) => id,
+        Err(err) => {
+            send_stream_failed(tx, gen, "Monochrome", &title, &artist, err);
+            return;
+        }
+    };
+    let safe_id = sanitize_cache_id(&id);
+    if let Some(cached) = find_cached_file(&cache_dir, &format!("mono_{safe_id}")) {
+        let duration_ms = if hint_duration_ms > 0 {
+            hint_duration_ms
+        } else {
+            probe_duration_ms(&cached)
+        };
+        send_stream_file_ready(
+            tx,
+            gen,
+            "Monochrome",
+            title,
+            artist,
+            "Monochrome".to_string(),
+            cached,
+            duration_ms,
+            None,
+        );
+        return;
+    }
+    if let Err(err) = sonarium_core::offline::check_network() {
+        send_stream_failed(tx, gen, "Monochrome", &title, &artist, err);
+        return;
+    }
+    let _ = tx.send(PluginHostEvent::Status {
+        plugin_id: "monochrome".to_string(),
+        message: format!("Buffering Monochrome audio: {title}…"),
+        tone: Tone::Info,
+    });
+    let (descriptor, format) = match resolve_monochrome_stream(client, &endpoint, &session, &id).await {
+        Ok(result) => result,
+        Err(err) => {
+            send_stream_failed(tx, gen, "Monochrome", &title, &artist, err);
+            return;
+        }
+    };
+    if let Some(rid) = &descriptor.rid {
+        if let Ok(mut contexts) = monochrome_report_contexts().lock() {
+            contexts.insert(
+                id.clone(),
+                MonochromeReportContext {
+                    rid: rid.clone(),
+                    lossless: descriptor.lossless,
+                },
+            );
+        }
+    }
+    let response = match client
+        .get(&descriptor.stream_url)
+        .timeout(Duration::from_secs(60))
+        .send()
+        .await
+    {
+        Ok(response) => response,
+        Err(err) => {
+            send_stream_failed(
+                tx,
+                gen,
+                "Monochrome",
+                &title,
+                &artist,
+                format!("Monochrome stream download failed: {}", err.without_url()),
+            );
+            return;
+        }
+    };
+    let status = response.status();
+    let code = status.as_u16();
+    if monochrome::is_null_body_status(code) || !status.is_success() {
+        send_stream_failed(
+            tx,
+            gen,
+            "Monochrome",
+            &title,
+            &artist,
+            format!("Monochrome stream returned HTTP {code}"),
+        );
+        return;
+    }
+    let bytes = match response.bytes().await {
+        Ok(bytes) if !bytes.is_empty() => bytes,
+        Ok(_) => {
+            send_stream_failed(tx, gen, "Monochrome", &title, &artist, "Monochrome stream was empty");
+            return;
+        }
+        Err(err) => {
+            send_stream_failed(
+                tx,
+                gen,
+                "Monochrome",
+                &title,
+                &artist,
+                format!("Monochrome stream read failed: {}", err.without_url()),
+            );
+            return;
+        }
+    };
+    let ext = if format.container.is_empty() {
+        "flac".to_string()
+    } else {
+        format.container.clone()
+    };
+    let prefix = format!("mono_{safe_id}");
+    let final_path = cache_dir.join(format!("{prefix}.{ext}"));
+    let part_path = cache_dir.join(format!("{prefix}.{ext}.part"));
+    if let Err(err) = fs::write(&part_path, &bytes).and_then(|_| fs::rename(&part_path, &final_path)) {
+        send_stream_failed(
+            tx,
+            gen,
+            "Monochrome",
+            &title,
+            &artist,
+            format!("Failed to cache Monochrome stream: {err}"),
+        );
+        return;
+    }
+    let duration_ms = if hint_duration_ms > 0 {
+        hint_duration_ms
+    } else {
+        probe_duration_ms(&final_path)
+    };
+    send_stream_file_ready(
+        tx,
+        gen,
+        "Monochrome",
+        title,
+        artist,
+        "Monochrome".to_string(),
+        final_path,
+        duration_ms,
+        None,
+    );
+}
+
+const VERSION_WORDS: &[&str] = &[
+    "remix",
+    "remixed",
+    "cover",
+    "live",
+    "karaoke",
+    "instrumental",
+    "acoustic",
+    "demo",
+    "sped up",
+    "speed up",
+    "slowed",
+    "nightcore",
+    "8d",
+    "reverb",
+    "bass boost",
+    "mashup",
+    "medley",
+    "reaction",
+    "tutorial",
+    "lesson",
+    "piano",
+    "orchestral",
+    "8 bit",
+    "ai cover",
+    "ai generated",
+    "music video",
+    "official video",
+    "video clip",
+    "visualizer",
+    "visualiser",
+];
+
+fn normalize_words(value: &str) -> String {
+    value
+        .chars()
+        .map(|ch| if ch.is_alphanumeric() { ch.to_ascii_lowercase() } else { ' ' })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn contains_version_word(title: &str) -> bool {
+    let normalized = normalize_words(title);
+    if normalized.is_empty() {
+        return false;
+    }
+    let padded = format!(" {normalized} ");
+    VERSION_WORDS
+        .iter()
+        .any(|word| padded.contains(&format!(" {word} ")))
+}
+
+pub fn is_unwanted_version_candidate(track_title: &str, candidate_title: &str) -> bool {
+    if candidate_title.trim().is_empty() {
+        return false;
+    }
+    !contains_version_word(track_title) && contains_version_word(candidate_title)
+}
+
+pub fn prefer_studio_candidates(track_title: &str, candidates: Vec<OnlineTrack>) -> Vec<OnlineTrack> {
+    if contains_version_word(track_title) {
+        return candidates;
+    }
+    let (preferred, other): (Vec<_>, Vec<_>) = candidates
+        .into_iter()
+        .partition(|candidate| !is_unwanted_version_candidate(track_title, &candidate.title));
+    preferred.into_iter().chain(other).collect()
+}
+
+fn track_tokens(title: &str) -> Vec<String> {
+    const NOISE: &[&str] = &[
+        "the", "a", "an", "and", "of", "feat", "ft", "official", "video", "audio",
+        "lyrics", "lyric", "remaster", "remastered", "anniversary", "edition", "live",
+        "hd", "hq",
+    ];
+    normalize_words(title)
+        .split_whitespace()
+        .filter(|token| !token.is_empty() && !NOISE.contains(token))
+        .map(str::to_string)
+        .collect()
+}
+
+fn candidate_matches_track_title(track_title: &str, candidate_title: &str) -> bool {
+    let wanted = track_tokens(track_title);
+    if wanted.is_empty() {
+        return true;
+    }
+    let got = track_tokens(candidate_title);
+    let significant: Vec<&String> = wanted.iter().filter(|token| token.len() >= 4).collect();
+    if !significant.is_empty() {
+        significant
+            .iter()
+            .any(|token| got.iter().any(|candidate| candidate == *token))
+    } else {
+        wanted
+            .iter()
+            .all(|token| got.iter().any(|candidate| candidate == token))
+    }
+}
+
+pub fn select_best_candidate(
+    track_title: &str,
+    candidates: &[OnlineTrack],
+    strict: bool,
+) -> Option<OnlineTrack> {
+    let ordered = prefer_studio_candidates(track_title, candidates.to_vec());
+    let matching = ordered
+        .iter()
+        .find(|candidate| candidate_matches_track_title(track_title, &candidate.title))
+        .cloned();
+    if matching.is_some() {
+        return matching;
+    }
+    if strict {
+        None
+    } else {
+        ordered.into_iter().next()
+    }
+}
+
+fn parse_archive_docs(json: &Value, limit: usize) -> Vec<OnlineTrack> {
+    let Some(docs) = json.pointer("/response/docs").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut items = Vec::new();
+    for doc in docs {
+        if items.len() >= limit {
+            break;
+        }
+        let Some(id) = doc.get("identifier").and_then(Value::as_str).map(str::trim) else {
+            continue;
+        };
+        if id.is_empty() {
+            continue;
+        }
+        let title = doc
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or(id)
+            .trim()
+            .to_string();
+        let artist = match doc.get("creator") {
+            Some(Value::String(s)) => s.trim().to_string(),
+            Some(Value::Array(arr)) => arr
+                .first()
+                .and_then(Value::as_str)
+                .unwrap_or("Internet Archive")
+                .trim()
+                .to_string(),
+            _ => "Internet Archive".to_string(),
+        };
+        items.push(OnlineTrack {
+            provider: crate::stream_overrides::ARCHIVE_PROVIDER.to_string(),
+            id: id.to_string(),
+            title,
+            artist,
+            duration_ms: 0,
+        });
+    }
+    items
+}
+
+async fn search_archive_items(
+    client: &reqwest::Client,
+    query: &str,
+    rows: usize,
+) -> Result<Vec<OnlineTrack>, String> {
+    let clean = query.replace(['"', '\\'], " ");
+    let q = format!(
+        "(title:(\"{clean}\") OR creator:(\"{clean}\")) AND (mediatype:audio OR mediatype:etree)"
+    );
+    let mut url = url::Url::parse("https://archive.org/advancedsearch.php")
+        .map_err(|err| format!("Invalid archive.org URL: {err}"))?;
+    url.query_pairs_mut()
+        .append_pair("q", &q)
+        .append_pair("fl[]", "identifier")
+        .append_pair("fl[]", "title")
+        .append_pair("fl[]", "creator")
+        .append_pair("rows", &rows.to_string())
+        .append_pair("page", "1")
+        .append_pair("output", "json");
+    let response = client
+        .get(url)
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(|err| format!("archive.org search failed: {}", err.without_url()))?;
+    if !response.status().is_success() {
+        return Err(format!("archive.org search failed (HTTP {})", response.status().as_u16()));
+    }
+    let json: Value = response
+        .json()
+        .await
+        .map_err(|err| format!("Invalid archive.org response: {err}"))?;
+    Ok(parse_archive_docs(&json, rows))
+}
+
+async fn run_stream_play_query(
+    client: &reqwest::Client,
+    params: &Value,
+    tx: &Sender<PluginHostEvent>,
+) {
+    let title = params.get("title").and_then(Value::as_str).unwrap_or("").trim();
+    let artist = params.get("artist").and_then(Value::as_str).unwrap_or("").trim();
+    let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
+    let cache_dir = params.get("cache_dir").and_then(Value::as_str).unwrap_or("");
+    let gen = params.get("gen").and_then(Value::as_u64).unwrap_or(0);
+    let provider = crate::stream_overrides::canonical_provider(
+        params
+            .get("provider")
+            .and_then(Value::as_str)
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or(crate::stream_overrides::YOUTUBE_PROVIDER),
+    );
+    let skip_override = params
+        .get("skip_override")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let (endpoint, session) = monochrome_endpoint_and_session(params);
+
+    // Check pinned stream override first, preserving its provider instead of
+    // rewriting unknown providers to YouTube.
+    if !title.is_empty() && !skip_override {
+        let overrides = crate::stream_overrides::load_overrides(&crate::library::data_dir());
+        let key = crate::stream_overrides::track_key(artist, title);
+        if let Some(ov) = overrides.get(&key) {
+            let prov = crate::stream_overrides::canonical_provider(&ov.provider);
+            let play_params = json!({
+                "gen": gen,
+                "provider": prov,
+                "id": ov.id,
+                "title": title,
+                "artist": if artist.is_empty() { ov.channel.clone() } else { artist.to_string() },
+                "duration_ms": ov.duration_ms,
+                "binary": configured,
+                "cache_dir": cache_dir,
+                "endpoint": endpoint,
+                "session": session,
+            });
+            run_online_play(client, &play_params, tx).await;
+            return;
+        }
+    }
+
+    let query = if artist.is_empty() {
+        title.to_string()
+    } else if title.is_empty() {
+        artist.to_string()
+    } else {
+        format!("{artist} - {title}")
+    };
+    if query.is_empty() {
+        return;
+    }
+
+    if provider == crate::stream_overrides::MONOCHROME_PROVIDER {
+        match monochrome_search(client, &endpoint, &query, 8).await {
+            Ok(items) => {
+                let Some(selected) = select_best_candidate(title, &items, true) else {
+                    send_stream_failed(
+                        tx,
+                        gen,
+                        &provider,
+                        title,
+                        artist,
+                        format!("No Monochrome match found for “{title}”"),
+                    );
+                    return;
+                };
+                let play_params = json!({
+                    "gen": gen,
+                    "provider": provider,
+                    "id": selected.id,
+                    "title": title,
+                    "artist": artist,
+                    "duration_ms": selected.duration_ms,
+                    "cache_dir": cache_dir,
+                    "endpoint": endpoint,
+                    "session": session,
+                });
+                run_online_play(client, &play_params, tx).await;
+            }
+            Err(err) => send_stream_failed(tx, gen, &provider, title, artist, err),
+        }
+        return;
+    }
+
+    if provider == crate::stream_overrides::ARCHIVE_PROVIDER {
+        match search_archive_items(client, &query, 5).await {
+            Ok(items) => {
+                let Some(selected) = select_best_candidate(title, &items, false) else {
+                    send_stream_failed(
+                        tx,
+                        gen,
+                        &provider,
+                        title,
+                        artist,
+                        format!("No archive.org match found for “{title}”"),
+                    );
+                    return;
+                };
+                let play_params = json!({
+                    "gen": gen,
+                    "provider": provider,
+                    "id": selected.id,
+                    "title": title,
+                    "artist": artist,
+                    "duration_ms": selected.duration_ms,
+                    "cache_dir": cache_dir,
+                    "endpoint": endpoint,
+                    "session": session,
+                });
+                run_online_play(client, &play_params, tx).await;
+            }
+            Err(err) => send_stream_failed(tx, gen, &provider, title, artist, err),
+        }
+        return;
+    }
+
+    if provider != crate::stream_overrides::YOUTUBE_PROVIDER {
+        send_stream_failed(
+            tx,
+            gen,
+            &provider,
+            title,
+            artist,
+            format!("Unsupported streaming provider: {provider}"),
+        );
+        return;
+    }
+
+    let binary = resolve_ytdlp_binary(configured);
+    let search_arg = format!("ytsearch1:{query}");
+    let out = match Command::new(&binary)
+        .args(["--flat-playlist", "--dump-single-json", "--no-warnings", &search_arg])
+        .output()
+    {
+        Ok(o) if o.status.success() => o,
+        _ => {
+            send_stream_failed(
+                tx,
+                gen,
+                &provider,
+                title,
+                artist,
+                format!("Could not resolve stream for {query}"),
+            );
+            return;
+        }
+    };
+    let Ok(json) = serde_json::from_slice::<Value>(&out.stdout) else {
+        send_stream_failed(
+            tx,
+            gen,
+            &provider,
+            title,
+            artist,
+            format!("Invalid yt-dlp output for {query}"),
+        );
+        return;
+    };
+    let items = parse_ytdlp_search_json(&json);
+    let Some(first) = select_best_candidate(title, &items, false) else {
+        send_stream_failed(
+            tx,
+            gen,
+            &provider,
+            title,
+            artist,
+            format!("No YouTube match found for {query}"),
+        );
+        return;
+    };
+    let play_params = json!({
+        "gen": gen,
+        "provider": provider,
+        "id": first.id,
+        "title": if title.is_empty() { first.title } else { title.to_string() },
+        "artist": if artist.is_empty() { first.artist } else { artist.to_string() },
+        "duration_ms": first.duration_ms,
+        "binary": configured,
+        "cache_dir": cache_dir,
+        "endpoint": endpoint,
+        "session": session,
+    });
+    run_online_play(client, &play_params, tx).await;
+}
+
 async fn run_online_unified_search(
     client: &reqwest::Client,
     params: &Value,
@@ -1100,150 +2093,19 @@ async fn run_online_unified_search(
         }
     }
 
-    let clean = query.replace(['"', '\\'], " ");
-    let q = format!(
-        "(title:(\"{clean}\") OR creator:(\"{clean}\")) AND (mediatype:audio OR mediatype:etree)"
-    );
-    if let Ok(mut url) = url::Url::parse("https://archive.org/advancedsearch.php") {
-        url.query_pairs_mut()
-            .append_pair("q", &q)
-            .append_pair("fl[]", "identifier")
-            .append_pair("fl[]", "title")
-            .append_pair("fl[]", "creator")
-            .append_pair("rows", "5")
-            .append_pair("page", "1")
-            .append_pair("output", "json");
-        if let Ok(resp) = client.get(url).timeout(Duration::from_secs(8)).send().await {
-            if let Ok(json) = resp.json::<Value>().await {
-                if let Some(docs) = json.pointer("/response/docs").and_then(Value::as_array) {
-                    for doc in docs {
-                        let Some(id) = doc.get("identifier").and_then(Value::as_str).map(str::trim)
-                        else {
-                            continue;
-                        };
-                        if id.is_empty() {
-                            continue;
-                        }
-                        let title = doc
-                            .get("title")
-                            .and_then(Value::as_str)
-                            .unwrap_or(id)
-                            .trim()
-                            .to_string();
-                        let artist = match doc.get("creator") {
-                            Some(Value::String(s)) => s.trim().to_string(),
-                            Some(Value::Array(arr)) => arr
-                                .first()
-                                .and_then(Value::as_str)
-                                .unwrap_or("Internet Archive")
-                                .trim()
-                                .to_string(),
-                            _ => "Internet Archive".to_string(),
-                        };
-                        combined.push(OnlineTrack {
-                            provider: "archive.org".to_string(),
-                            id: id.to_string(),
-                            title,
-                            artist,
-                            duration_ms: 0,
-                        });
-                    }
-                }
-            }
-        }
+    if let Ok(items) = search_archive_items(client, query, 5).await {
+        combined.extend(items);
+    }
+
+    let (endpoint, _) = monochrome_endpoint_and_session(params);
+    if let Ok(items) = monochrome_search(client, &endpoint, query, 8).await {
+        combined.extend(items);
     }
 
     let _ = tx.send(PluginHostEvent::OnlineResults {
         provider: "Online".to_string(),
         items: combined,
     });
-}
-
-async fn run_online_youtube_play_query(
-    client: &reqwest::Client,
-    params: &Value,
-    tx: &Sender<PluginHostEvent>,
-) {
-    let title = params.get("title").and_then(Value::as_str).unwrap_or("").trim();
-    let artist = params.get("artist").and_then(Value::as_str).unwrap_or("").trim();
-    let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
-    let cache_dir = params.get("cache_dir").and_then(Value::as_str).unwrap_or("");
-    let gen = params.get("gen").and_then(Value::as_u64).unwrap_or(0);
-
-    // Check pinned stream override first
-    if !title.is_empty() {
-        let overrides = crate::stream_overrides::load_overrides(&crate::library::data_dir());
-        let key = crate::stream_overrides::track_key(artist, title);
-        if let Some(ov) = overrides.get(&key) {
-            let prov = if ov.provider.eq_ignore_ascii_case("archive.org")
-                || ov.provider.eq_ignore_ascii_case("archive")
-            {
-                "archive.org"
-            } else {
-                "YouTube"
-            };
-            let play_params = serde_json::json!({
-                "gen": gen,
-                "provider": prov,
-                "id": ov.id,
-                "title": if title.is_empty() { ov.title.clone() } else { title.to_string() },
-                "artist": if artist.is_empty() { ov.channel.clone() } else { artist.to_string() },
-                "duration_ms": ov.duration_ms,
-                "binary": configured,
-                "cache_dir": cache_dir,
-            });
-            run_online_play(client, &play_params, tx).await;
-            return;
-        }
-    }
-
-    let query = if artist.is_empty() {
-        title.to_string()
-    } else {
-        format!("{artist} - {title}")
-    };
-    if query.is_empty() {
-        return;
-    }
-    let binary = resolve_ytdlp_binary(configured);
-    let search_arg = format!("ytsearch1:{query}");
-    let out = match Command::new(&binary)
-        .args(["--flat-playlist", "--dump-single-json", "--no-warnings", &search_arg])
-        .output()
-    {
-        Ok(o) if o.status.success() => o,
-        _ => {
-            let _ = tx.send(PluginHostEvent::Status {
-                plugin_id: "youtube".to_string(),
-                message: format!("Could not resolve stream for {query}"),
-                tone: Tone::Error,
-            });
-            return;
-        }
-    };
-    let Ok(json) = serde_json::from_slice::<Value>(&out.stdout) else {
-        return;
-    };
-    let items = parse_ytdlp_search_json(&json);
-    let Some(first) = items.into_iter().next() else {
-        let _ = tx.send(PluginHostEvent::Status {
-            plugin_id: "youtube".to_string(),
-            message: format!("No YouTube match found for {query}"),
-            tone: Tone::Warning,
-        });
-        return;
-    };
-    let play_params = serde_json::json!({
-        "gen": gen,
-        "provider": "YouTube",
-        "id": first.id,
-        "title": if title.is_empty() { first.title } else { title.to_string() },
-        "artist": if artist.is_empty() { first.artist } else { artist.to_string() },
-        "duration_ms": first.duration_ms,
-        "binary": configured,
-        "cache_dir": cache_dir,
-    });
-    run_online_play(client, &play_params, tx).await;
 }
 
 fn run_online_youtube_prefetch(params: &Value) {
@@ -1684,12 +2546,19 @@ async fn run_online_download(
         });
         return;
     }
-    let provider = params
-        .get("provider")
+    let provider = crate::stream_overrides::canonical_provider(
+        params
+            .get("provider")
+            .and_then(Value::as_str)
+            .unwrap_or("Query")
+            .trim(),
+    );
+    let mut id = params
+        .get("id")
         .and_then(Value::as_str)
-        .unwrap_or("Query")
-        .trim();
-    let id = params.get("id").and_then(Value::as_str).unwrap_or("").trim();
+        .unwrap_or("")
+        .trim()
+        .to_string();
     let query = params
         .get("query")
         .and_then(Value::as_str)
@@ -1698,12 +2567,12 @@ async fn run_online_download(
     let title = params
         .get("title")
         .and_then(Value::as_str)
-        .unwrap_or(if !id.is_empty() { id } else { query })
+        .unwrap_or(if !id.is_empty() { id.as_str() } else { query })
         .to_string();
     let artist = params
         .get("artist")
         .and_then(Value::as_str)
-        .unwrap_or(provider)
+        .unwrap_or(provider.as_str())
         .to_string();
     let dest_dir = params
         .get("dest_dir")
@@ -1743,7 +2612,120 @@ async fn run_online_download(
         tone: Tone::Info,
     });
 
-    if provider == "Archive.org" && !id.is_empty() {
+    if provider == crate::stream_overrides::MONOCHROME_PROVIDER {
+        let (endpoint, session) = monochrome_endpoint_and_session(params);
+        if id.is_empty() && !query.is_empty() {
+            if let Ok(items) = monochrome_search(client, &endpoint, query, 8).await {
+                if let Some(selected) = select_best_candidate(&title, &items, true) {
+                    id = selected.id;
+                }
+            }
+        }
+        if id.is_empty() {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "monochrome".to_string(),
+                message: format!("No Monochrome match found for “{title}”"),
+                tone: Tone::Error,
+            });
+            return;
+        }
+        let (descriptor, format) = match resolve_monochrome_stream(client, &endpoint, &session, &id).await {
+            Ok(result) => result,
+            Err(err) => {
+                let _ = tx.send(PluginHostEvent::Status {
+                    plugin_id: "monochrome".to_string(),
+                    message: format!("Monochrome download failed: {err}"),
+                    tone: Tone::Error,
+                });
+                return;
+            }
+        };
+        if let Some(rid) = &descriptor.rid {
+            if let Ok(mut contexts) = monochrome_report_contexts().lock() {
+                contexts.insert(
+                    id.clone(),
+                    MonochromeReportContext {
+                        rid: rid.clone(),
+                        lossless: descriptor.lossless,
+                    },
+                );
+            }
+        }
+        let response = match client
+            .get(&descriptor.stream_url)
+            .timeout(Duration::from_secs(60))
+            .send()
+            .await
+        {
+            Ok(response) => response,
+            Err(err) => {
+                let _ = tx.send(PluginHostEvent::Status {
+                    plugin_id: "monochrome".to_string(),
+                    message: format!("Monochrome download failed: {}", err.without_url()),
+                    tone: Tone::Error,
+                });
+                return;
+            }
+        };
+        let status = response.status();
+        let code = status.as_u16();
+        if monochrome::is_null_body_status(code) || !status.is_success() {
+            let _ = tx.send(PluginHostEvent::Status {
+                plugin_id: "monochrome".to_string(),
+                message: format!("Monochrome download failed (HTTP {code})"),
+                tone: Tone::Error,
+            });
+            return;
+        }
+        match response.bytes().await {
+            Ok(bytes) if !bytes.is_empty() => {
+                let ext = if format.container.is_empty() {
+                    "flac".to_string()
+                } else {
+                    format.container.clone()
+                };
+                let out_path = dest_dir.join(format!("{stem}.{ext}"));
+                if let Err(err) = fs::write(&out_path, &bytes) {
+                    let _ = tx.send(PluginHostEvent::Status {
+                        plugin_id: "monochrome".to_string(),
+                        message: format!("Failed to save file: {err}"),
+                        tone: Tone::Error,
+                    });
+                    return;
+                }
+                let _ = tx.send(PluginHostEvent::TrackDownloaded {
+                    title,
+                    artist,
+                    path: out_path,
+                });
+            }
+            Ok(_) => {
+                let _ = tx.send(PluginHostEvent::Status {
+                    plugin_id: "monochrome".to_string(),
+                    message: "Monochrome download was empty".to_string(),
+                    tone: Tone::Error,
+                });
+            }
+            Err(err) => {
+                let _ = tx.send(PluginHostEvent::Status {
+                    plugin_id: "monochrome".to_string(),
+                    message: format!("Monochrome download failed: {}", err.without_url()),
+                    tone: Tone::Error,
+                });
+            }
+        }
+        return;
+    }
+
+    if provider == crate::stream_overrides::ARCHIVE_PROVIDER && id.is_empty() && !query.is_empty() {
+        if let Ok(items) = search_archive_items(client, query, 3).await {
+            if let Some(selected) = select_best_candidate(&title, &items, false) {
+                id = selected.id;
+            }
+        }
+    }
+
+    if provider == crate::stream_overrides::ARCHIVE_PROVIDER && !id.is_empty() {
         let meta_url = format!("https://archive.org/metadata/{id}");
         let Ok(resp) = client.get(&meta_url).send().await else {
             let _ = tx.send(PluginHostEvent::Status {
@@ -1826,7 +2808,7 @@ async fn run_online_download(
 
     let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
     let binary = resolve_ytdlp_binary(configured);
-    let target_url = if provider == "YouTube" && !id.is_empty() {
+    let target_url = if provider == crate::stream_overrides::YOUTUBE_PROVIDER && !id.is_empty() {
         format!("https://www.youtube.com/watch?v={id}")
     } else if !query.is_empty() {
         format!("ytsearch1:{query}")
@@ -1906,11 +2888,13 @@ async fn run_online_play(
     tx: &Sender<PluginHostEvent>,
 ) {
     let gen = params.get("gen").and_then(Value::as_u64).unwrap_or(0);
-    let provider = params
-        .get("provider")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .trim();
+    let provider = crate::stream_overrides::canonical_provider(
+        params
+            .get("provider")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim(),
+    );
     let id = params.get("id").and_then(Value::as_str).unwrap_or("").trim();
     let title = params
         .get("title")
@@ -1920,7 +2904,7 @@ async fn run_online_play(
     let artist = params
         .get("artist")
         .and_then(Value::as_str)
-        .unwrap_or(provider)
+        .unwrap_or(&provider)
         .to_string();
     let hint_duration_ms = params
         .get("duration_ms")
@@ -1932,21 +2916,30 @@ async fn run_online_play(
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::temp_dir().join("sonarium-stream-cache"));
 
+    if provider == crate::stream_overrides::MONOCHROME_PROVIDER {
+        run_monochrome_play(client, params, tx).await;
+        return;
+    }
+
     if id.is_empty() {
+        send_stream_failed(tx, gen, &provider, &title, &artist, "Track id is missing");
         return;
     }
     if let Err(err) = fs::create_dir_all(&cache_dir) {
-        let _ = tx.send(PluginHostEvent::Status {
-            plugin_id: provider.to_string(),
-            message: format!("Failed to create stream cache dir: {err}"),
-            tone: Tone::Error,
-        });
+        send_stream_failed(
+            tx,
+            gen,
+            &provider,
+            &title,
+            &artist,
+            format!("Failed to create stream cache dir: {err}"),
+        );
         return;
     }
 
     let safe_id = sanitize_cache_id(id);
 
-    if provider == "YouTube" {
+    if provider == crate::stream_overrides::YOUTUBE_PROVIDER {
         let prefix = format!("yt_{safe_id}");
         if let Some(cached) = find_cached_file(&cache_dir, &prefix) {
             let duration_ms = if hint_duration_ms > 0 {
@@ -1955,24 +2948,22 @@ async fn run_online_play(
                 probe_duration_ms(&cached)
             };
             let artwork_path = fetch_youtube_thumbnail(client, id, &cache_dir, &safe_id).await;
-            let _ = tx.send(PluginHostEvent::StreamFileReady {
+            send_stream_file_ready(
+                tx,
                 gen,
+                &provider,
                 title,
                 artist,
-                album: "YouTube".to_string(),
-                path: cached,
+                "YouTube".to_string(),
+                cached,
                 duration_ms,
                 artwork_path,
-            });
+            );
             return;
         }
 
         if let Err(err) = sonarium_core::offline::check_network() {
-            let _ = tx.send(PluginHostEvent::Status {
-                plugin_id: "youtube".to_string(),
-                message: err,
-                tone: Tone::Warning,
-            });
+            send_stream_failed(tx, gen, &provider, &title, &artist, err);
             return;
         }
 
@@ -2004,32 +2995,40 @@ async fn run_online_play(
         {
             Ok(o) => o,
             Err(err) => {
-                let _ = tx.send(PluginHostEvent::Status {
-                    plugin_id: "youtube".to_string(),
-                    message: format!("Could not run yt-dlp: {err}"),
-                    tone: Tone::Error,
-                });
+                send_stream_failed(
+                    tx,
+                    gen,
+                    &provider,
+                    &title,
+                    &artist,
+                    format!("Could not run yt-dlp: {err}"),
+                );
                 return;
             }
         };
 
         if !out.status.success() {
             let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            let _ = tx.send(PluginHostEvent::Status {
-                plugin_id: "youtube".to_string(),
-                message: format!("YouTube stream failed: {stderr}"),
-                tone: Tone::Error,
-            });
+            send_stream_failed(
+                tx,
+                gen,
+                &provider,
+                &title,
+                &artist,
+                format!("YouTube stream failed: {stderr}"),
+            );
             return;
         }
 
         let Some(path) = find_cached_file(&cache_dir, &prefix) else {
-            let _ = tx.send(PluginHostEvent::Status {
-                plugin_id: "youtube".to_string(),
-                message: "yt-dlp finished but no playable audio file was found (m4a/mp3/ogg/opus)"
-                    .to_string(),
-                tone: Tone::Error,
-            });
+            send_stream_failed(
+                tx,
+                gen,
+                &provider,
+                &title,
+                &artist,
+                "yt-dlp finished but no playable audio file was found (m4a/mp3/ogg/opus)",
+            );
             return;
         };
 
@@ -2039,40 +3038,40 @@ async fn run_online_play(
             probe_duration_ms(&path)
         };
         let artwork_path = fetch_youtube_thumbnail(client, id, &cache_dir, &safe_id).await;
-        let _ = tx.send(PluginHostEvent::StreamFileReady {
+        send_stream_file_ready(
+            tx,
             gen,
+            &provider,
             title,
             artist,
-            album: "YouTube".to_string(),
+            "YouTube".to_string(),
             path,
             duration_ms,
             artwork_path,
-        });
+        );
         return;
     }
 
-    if provider == "archive.org" {
+    if provider == crate::stream_overrides::ARCHIVE_PROVIDER {
         let prefix = format!("archive_{safe_id}");
         if let Some(cached) = find_cached_file(&cache_dir, &prefix) {
             let duration_ms = probe_duration_ms(&cached);
-            let _ = tx.send(PluginHostEvent::StreamFileReady {
+            send_stream_file_ready(
+                tx,
                 gen,
+                &provider,
                 title,
                 artist,
-                album: "archive.org".to_string(),
-                path: cached,
+                "archive.org".to_string(),
+                cached,
                 duration_ms,
-                artwork_path: None,
-            });
+                None,
+            );
             return;
         }
 
         if let Err(err) = sonarium_core::offline::check_network() {
-            let _ = tx.send(PluginHostEvent::Status {
-                plugin_id: "archive.org".to_string(),
-                message: err,
-                tone: Tone::Warning,
-            });
+            send_stream_failed(tx, gen, &provider, &title, &artist, err);
             return;
         }
 
@@ -2081,20 +3080,26 @@ async fn run_online_play(
             Ok(r) => match r.json().await {
                 Ok(v) => v,
                 Err(err) => {
-                    let _ = tx.send(PluginHostEvent::Status {
-                        plugin_id: "archive.org".to_string(),
-                        message: format!("Metadata parse error: {err}"),
-                        tone: Tone::Error,
-                    });
+                    send_stream_failed(
+                        tx,
+                        gen,
+                        &provider,
+                        &title,
+                        &artist,
+                        format!("Metadata parse error: {err}"),
+                    );
                     return;
                 }
             },
             Err(err) => {
-                let _ = tx.send(PluginHostEvent::Status {
-                    plugin_id: "archive.org".to_string(),
-                    message: format!("Metadata fetch failed: {}", err.without_url()),
-                    tone: Tone::Error,
-                });
+                send_stream_failed(
+                    tx,
+                    gen,
+                    &provider,
+                    &title,
+                    &artist,
+                    format!("Metadata fetch failed: {}", err.without_url()),
+                );
                 return;
             }
         };
@@ -2141,17 +3146,28 @@ async fn run_online_play(
         }
 
         let Some((_, filename, ext)) = best else {
-            let _ = tx.send(PluginHostEvent::Status {
-                plugin_id: "archive.org".to_string(),
-                message: format!("No playable audio file found in {id}"),
-                tone: Tone::Error,
-            });
+            send_stream_failed(
+                tx,
+                gen,
+                &provider,
+                &title,
+                &artist,
+                format!("No playable audio file found in {id}"),
+            );
             return;
         };
 
         let Ok(mut download_url) =
             url::Url::parse(&format!("https://archive.org/download/{id}/"))
         else {
+            send_stream_failed(
+                tx,
+                gen,
+                &provider,
+                &title,
+                &artist,
+                "Invalid archive.org download URL",
+            );
             return;
         };
         if let Ok(mut segs) = download_url.path_segments_mut() {
@@ -2171,28 +3187,38 @@ async fn run_online_play(
             Ok(resp) if resp.status().is_success() => match resp.bytes().await {
                 Ok(b) => b,
                 Err(err) => {
-                    let _ = tx.send(PluginHostEvent::Status {
-                        plugin_id: "archive.org".to_string(),
-                        message: format!("Stream read failed: {}", err.without_url()),
-                        tone: Tone::Error,
-                    });
+                    send_stream_failed(
+                        tx,
+                        gen,
+                        &provider,
+                        &title,
+                        &artist,
+                        format!("Stream read failed: {}", err.without_url()),
+                    );
                     return;
                 }
             },
             Ok(resp) => {
-                let _ = tx.send(PluginHostEvent::Status {
-                    plugin_id: "archive.org".to_string(),
-                    message: format!("archive.org returned HTTP {}", resp.status().as_u16()),
-                    tone: Tone::Error,
-                });
+                let code = resp.status().as_u16();
+                send_stream_failed(
+                    tx,
+                    gen,
+                    &provider,
+                    &title,
+                    &artist,
+                    format!("archive.org returned HTTP {code}"),
+                );
                 return;
             }
             Err(err) => {
-                let _ = tx.send(PluginHostEvent::Status {
-                    plugin_id: "archive.org".to_string(),
-                    message: format!("Stream download failed: {}", err.without_url()),
-                    tone: Tone::Error,
-                });
+                send_stream_failed(
+                    tx,
+                    gen,
+                    &provider,
+                    &title,
+                    &artist,
+                    format!("Stream download failed: {}", err.without_url()),
+                );
                 return;
             }
         };
@@ -2200,24 +3226,39 @@ async fn run_online_play(
         let final_path = cache_dir.join(format!("{prefix}.{ext}"));
         let part_path = cache_dir.join(format!("{prefix}.{ext}.part"));
         if let Err(err) = fs::write(&part_path, &bytes).and_then(|_| fs::rename(&part_path, &final_path)) {
-            let _ = tx.send(PluginHostEvent::Status {
-                plugin_id: "archive.org".to_string(),
-                message: format!("Failed to cache stream: {err}"),
-                tone: Tone::Error,
-            });
+            send_stream_failed(
+                tx,
+                gen,
+                &provider,
+                &title,
+                &artist,
+                format!("Failed to cache stream: {err}"),
+            );
             return;
         }
         let duration_ms = probe_duration_ms(&final_path);
-        let _ = tx.send(PluginHostEvent::StreamFileReady {
+        send_stream_file_ready(
+            tx,
             gen,
+            &provider,
             title,
             artist,
-            album: "archive.org".to_string(),
-            path: final_path,
+            "archive.org".to_string(),
+            final_path,
             duration_ms,
-            artwork_path: None,
-        });
+            None,
+        );
+        return;
     }
+
+    send_stream_failed(
+        tx,
+        gen,
+        &provider,
+        &title,
+        &artist,
+        format!("Unsupported streaming provider: {provider}"),
+    );
 }
 
 fn parse_lrclib_entry(entry: &Value, key: &str, fallback_title: &str, fallback_artist: &str) -> Option<LyricsDocument> {
@@ -2727,58 +3768,16 @@ async fn run_stream_candidates(
         }
     }
 
-    let clean = query.replace(['"', '\\'], " ");
-    let q = format!(
-        "(title:(\"{clean}\") OR creator:(\"{clean}\")) AND (mediatype:audio OR mediatype:etree)"
-    );
-    if let Ok(mut url) = url::Url::parse("https://archive.org/advancedsearch.php") {
-        url.query_pairs_mut()
-            .append_pair("q", &q)
-            .append_pair("fl[]", "identifier")
-            .append_pair("fl[]", "title")
-            .append_pair("fl[]", "creator")
-            .append_pair("rows", "3")
-            .append_pair("page", "1")
-            .append_pair("output", "json");
-        if let Ok(resp) = client.get(url).timeout(Duration::from_secs(8)).send().await {
-            if let Ok(json) = resp.json::<Value>().await {
-                if let Some(docs) = json.pointer("/response/docs").and_then(Value::as_array) {
-                    for doc in docs {
-                        let Some(id) = doc.get("identifier").and_then(Value::as_str).map(str::trim)
-                        else {
-                            continue;
-                        };
-                        if id.is_empty() {
-                            continue;
-                        }
-                        let t = doc
-                            .get("title")
-                            .and_then(Value::as_str)
-                            .unwrap_or(id)
-                            .trim()
-                            .to_string();
-                        let a = match doc.get("creator") {
-                            Some(Value::String(s)) => s.trim().to_string(),
-                            Some(Value::Array(arr)) => arr
-                                .first()
-                                .and_then(Value::as_str)
-                                .unwrap_or("Internet Archive")
-                                .trim()
-                                .to_string(),
-                            _ => "Internet Archive".to_string(),
-                        };
-                        items.push(OnlineTrack {
-                            provider: "archive.org".to_string(),
-                            id: id.to_string(),
-                            title: t,
-                            artist: a,
-                            duration_ms: 0,
-                        });
-                    }
-                }
-            }
-        }
+    if let Ok(archive_items) = search_archive_items(client, &query, 3).await {
+        items.extend(archive_items);
     }
+
+    let (endpoint, _) = monochrome_endpoint_and_session(params);
+    if let Ok(monochrome_items) = monochrome_search(client, &endpoint, &query, 8).await {
+        items.extend(monochrome_items);
+    }
+
+    let items = prefer_studio_candidates(title, items);
 
     let _ = tx.send(PluginHostEvent::StreamCandidates {
         key,
@@ -3888,5 +4887,121 @@ mod tests {
             }
             other => panic!("unexpected event: {other:?}"),
         }
+    }
+
+    #[test]
+    fn parses_monochrome_search_results() {
+        let sample = json!({
+            "tracks": [
+                {
+                    "trackId": "155142491052445696",
+                    "title": "Around The World",
+                    "duration": 429000,
+                    "artists": [
+                        { "name": "Daft Punk" },
+                        { "displayName": "Daft Punk" }
+                    ]
+                },
+                {
+                    "id": "fallback:x-1",
+                    "title": "  ",
+                    "duration": "185000",
+                    "artistNames": ["Indie Artist"]
+                },
+                { "title": "Missing id should be skipped" }
+            ]
+        });
+        let tracks = parse_monochrome_search_json(&sample, 10);
+        assert_eq!(tracks.len(), 2);
+        assert_eq!(tracks[0].provider, "Monochrome");
+        assert_eq!(tracks[0].id, "155142491052445696");
+        assert_eq!(tracks[0].title, "Around The World");
+        assert_eq!(tracks[0].artist, "Daft Punk");
+        assert_eq!(tracks[0].duration_ms, 429_000);
+        assert_eq!(tracks[1].id, "fallback:x-1");
+        assert_eq!(tracks[1].title, "Unknown Title");
+        assert_eq!(tracks[1].artist, "Indie Artist");
+        assert_eq!(tracks[1].duration_ms, 185_000);
+        assert_eq!(parse_monochrome_search_json(&sample, 1).len(), 1);
+    }
+
+    #[test]
+    fn selects_studio_version_candidates_over_live_and_remix() {
+        let candidates = vec![
+            OnlineTrack {
+                provider: "YouTube".into(),
+                id: "live".into(),
+                title: "Test Track (Live)".into(),
+                artist: "Test Artist".into(),
+                duration_ms: 240_000,
+            },
+            OnlineTrack {
+                provider: "Monochrome".into(),
+                id: "remix".into(),
+                title: "Test Track (Remix)".into(),
+                artist: "Test Artist".into(),
+                duration_ms: 240_000,
+            },
+            OnlineTrack {
+                provider: "Monochrome".into(),
+                id: "studio".into(),
+                title: "Test Track".into(),
+                artist: "Test Artist".into(),
+                duration_ms: 240_000,
+            },
+        ];
+        let selected = select_best_candidate("Test Track", &candidates, true).unwrap();
+        assert_eq!(selected.id, "studio");
+        assert!(is_unwanted_version_candidate("Test Track", "Test Track (Live)"));
+        assert!(!is_unwanted_version_candidate("Test Track (Live)", "Test Track (Live)"));
+    }
+
+    #[test]
+    fn keeps_matching_live_candidate_when_no_studio_version_exists() {
+        let candidates = vec![OnlineTrack {
+            provider: "Monochrome".into(),
+            id: "live-only".into(),
+            title: "Test Track (Live)".into(),
+            artist: "Test Artist".into(),
+            duration_ms: 240_000,
+        }];
+        let selected = select_best_candidate("Test Track", &candidates, true).unwrap();
+        assert_eq!(selected.id, "live-only");
+    }
+
+    #[test]
+    fn studio_preference_orders_candidates_without_dropping_alternates() {
+        let candidates = vec![
+            OnlineTrack {
+                provider: "YouTube".into(),
+                id: "live".into(),
+                title: "Test Track (Live)".into(),
+                artist: "Test Artist".into(),
+                duration_ms: 240_000,
+            },
+            OnlineTrack {
+                provider: "Monochrome".into(),
+                id: "studio".into(),
+                title: "Test Track".into(),
+                artist: "Test Artist".into(),
+                duration_ms: 240_000,
+            },
+        ];
+        let ordered = prefer_studio_candidates("Test Track", candidates);
+        assert_eq!(ordered.len(), 2);
+        assert_eq!(ordered[0].id, "studio");
+        assert_eq!(ordered[1].id, "live");
+    }
+
+    #[test]
+    fn rejects_wrong_monochrome_sibling_track() {
+        let candidates = vec![OnlineTrack {
+            provider: "Monochrome".into(),
+            id: "wrong".into(),
+            title: "Bleed".into(),
+            artist: "Artist".into(),
+            duration_ms: 442_000,
+        }];
+        assert!(select_best_candidate("Demiurge", &candidates, true).is_none());
     }
 }

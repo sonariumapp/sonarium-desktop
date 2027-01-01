@@ -6,6 +6,7 @@
 //! * UI is always declarative JSON validated by `sonarium-plugin-ui`.
 
 pub mod manifest;
+pub mod monochrome;
 pub mod native;
 pub mod registry_sign;
 pub mod rpc;
