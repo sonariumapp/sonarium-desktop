@@ -19,6 +19,8 @@ const MAX_BUTTON_URL_LENGTH: usize = 512;
 const MAX_BUTTONS: usize = 2;
 const MAX_RETRY_DOUBLINGS: u32 = 3;
 const MAX_RETRY_MS: u64 = 5_000;
+const SONARIUM_ARTWORK_URL: &str =
+    "https://raw.githubusercontent.com/sonariumapp/sonarium/dev/assets/sonarium-logo-512.png";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[allow(dead_code)]
@@ -526,6 +528,7 @@ fn build_activity(input: &ActivityInput<'_>) -> Value {
     };
 
     let mut activity = json!({
+        "name": "Sonarium",
         "type": 2,
         "details": title,
         "state": artist,
@@ -546,19 +549,23 @@ fn build_activity(input: &ActivityInput<'_>) -> Value {
     }
 
     let mut assets = serde_json::Map::new();
-    if let Some(url) = input
+    let artwork = input
         .artwork_url
         .and_then(|url| valid_http_url(url, MAX_BUTTON_URL_LENGTH))
-    {
-        assets.insert("large_image".to_string(), Value::String(url));
-    }
+        .unwrap_or_else(|| SONARIUM_ARTWORK_URL.to_string());
+    assets.insert("large_image".to_string(), Value::String(artwork));
     let album = input
         .album
         .map(|album| compact_text(album, MAX_TEXT_LENGTH))
         .unwrap_or_default();
-    if !album.is_empty() {
-        assets.insert("large_text".to_string(), Value::String(album));
-    }
+    assets.insert(
+        "large_text".to_string(),
+        Value::String(if album.is_empty() {
+            "Sonarium".to_string()
+        } else {
+            album
+        }),
+    );
     if let Some(url) = input
         .large_url
         .and_then(|url| valid_http_url(url, MAX_FIELD_URL_LENGTH))
@@ -685,11 +692,12 @@ mod tests {
             1_700_000_000,
             LinkService::MusicBrainz,
         );
+        assert_eq!(activity["name"], "Sonarium");
         assert_eq!(activity["type"], 2);
         assert_eq!(activity["details"], "Song");
         assert_eq!(activity["state"], "Artist");
         assert_eq!(activity["assets"]["large_text"], "Album");
-        assert!(activity["assets"].get("large_image").is_none());
+        assert_eq!(activity["assets"]["large_image"], SONARIUM_ARTWORK_URL);
         assert!(activity["assets"]["large_url"]
             .as_str()
             .unwrap()
@@ -864,9 +872,11 @@ mod tests {
             end_timestamp: Some(50),
             buttons: &[],
         });
+        assert_eq!(activity["name"], "Sonarium");
         assert_eq!(activity["details"], "Unknown track");
         assert_eq!(activity["state"], "Unknown artist");
-        assert!(activity["assets"].get("large_text").is_none());
+        assert_eq!(activity["assets"]["large_text"], "Sonarium");
+        assert_eq!(activity["assets"]["large_image"], "https://127.0.0.1/art.jpg");
         assert!(activity.get("timestamps").is_none());
 
         let valid = build_activity(&ActivityInput {
@@ -881,6 +891,7 @@ mod tests {
             end_timestamp: Some(120),
             buttons: &[],
         });
+        assert_eq!(valid["assets"]["large_image"], SONARIUM_ARTWORK_URL);
         assert_eq!(valid["timestamps"]["start"], 100);
         assert_eq!(valid["timestamps"]["end"], 120);
     }
