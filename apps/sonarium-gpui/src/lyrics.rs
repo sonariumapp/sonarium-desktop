@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use lofty::prelude::{Accessor, ItemKey, TaggedFileExt};
+use lofty::prelude::{Accessor, AudioFile, ItemKey, TaggedFileExt};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -416,11 +416,12 @@ pub fn artist_matches(found: &str, target_artist_hint: &str) -> bool {
     if hint.is_empty() {
         return false;
     }
-    let found_tokens = significant_artist_tokens(found);
-    if found_tokens.is_empty() {
-        return false;
-    }
-    found_tokens.iter().all(|word| hint.contains(word))
+    found
+        .split(['&', ',', ';', '/'])
+        .any(|piece| {
+            let found_tokens = significant_artist_tokens(piece);
+            !found_tokens.is_empty() && found_tokens.iter().all(|word| hint.contains(word))
+        })
 }
 
 pub fn build_lyrics_target(artist: &str, title: &str, duration_ms: u64) -> LyricsTarget {
@@ -453,8 +454,16 @@ pub fn build_lyrics_target(artist: &str, title: &str, duration_ms: u64) -> Lyric
                 .next()
                 .is_some_and(char::is_whitespace)
         {
-            resolved_artist = left.to_string();
-            resolved_title = right.to_string();
+            let left_norm = normalize_for_match(&clean_artist_for_lookup(left));
+            let right_norm = normalize_for_match(&clean_artist_for_lookup(right));
+            let channel_norm = normalize_for_match(&channel);
+            if !channel_norm.is_empty() && right_norm == channel_norm && left_norm != channel_norm {
+                resolved_artist = channel.clone();
+                resolved_title = left.to_string();
+            } else {
+                resolved_artist = left.to_string();
+                resolved_title = right.to_string();
+            }
             break;
         }
     }
@@ -486,27 +495,38 @@ pub struct MatchCandidate<T> {
     pub value: T,
 }
 
+pub fn rank_matches<'a, T>(
+    items: &'a [MatchCandidate<T>],
+    target: &LyricsTarget,
+) -> Vec<(&'a MatchCandidate<T>, bool)> {
+    let mut ranked: Vec<(&MatchCandidate<T>, f64, bool)> = items
+        .iter()
+        .filter_map(|item| {
+            if !matches_target(target, &item.title, &item.artist) {
+                return None;
+            }
+            let gap = if target.duration_sec > 0.0 && item.duration_sec > 0.0 {
+                Some((item.duration_sec - target.duration_sec).abs())
+            } else {
+                None
+            };
+            let sync_fits = item.has_synced && gap.is_none_or(|g| g <= 15.0);
+            let rank = if sync_fits { 0.0 } else { 100.0 } + gap.unwrap_or(10.0);
+            Some((item, rank, sync_fits))
+        })
+        .collect();
+    ranked.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+    ranked
+        .into_iter()
+        .map(|(item, _, sync_fits)| (item, sync_fits))
+        .collect()
+}
+
 pub fn pick_best_match<'a, T>(
     items: &'a [MatchCandidate<T>],
     target: &LyricsTarget,
 ) -> Option<(&'a MatchCandidate<T>, bool)> {
-    let mut best: Option<(&MatchCandidate<T>, f64, bool)> = None;
-    for item in items {
-        let gap = if target.duration_sec > 0.0 && item.duration_sec > 0.0 {
-            Some((item.duration_sec - target.duration_sec).abs())
-        } else {
-            None
-        };
-        if !matches_target(target, &item.title, &item.artist) {
-            continue;
-        }
-        let sync_fits = item.has_synced && gap.is_none_or(|g| g <= 15.0);
-        let rank = if sync_fits { 0.0 } else { 100.0 } + gap.unwrap_or(10.0);
-        if best.as_ref().is_none_or(|(_, best_rank, _)| rank < *best_rank) {
-            best = Some((item, rank, sync_fits));
-        }
-    }
-    best.map(|(item, _, sync_fits)| (item, sync_fits))
+    rank_matches(items, target).into_iter().next()
 }
 
 pub fn track_key(identity: &TrackIdentity) -> String {
@@ -683,6 +703,7 @@ fn parse_timestamp_inner(inner: &str) -> Option<u64> {
 }
 
 pub fn parse_lrc(raw: &str) -> (LyricsKind, Vec<LyricLine>) {
+    let raw = raw.strip_prefix('\u{feff}').unwrap_or(raw);
     let mut header_offset_ms: i64 = 0;
     let mut synced: Vec<(u64, String)> = Vec::new();
     let mut plain: Vec<LyricLine> = Vec::new();
@@ -703,7 +724,10 @@ pub fn parse_lrc(raw: &str) -> (LyricsKind, Vec<LyricLine>) {
             if let Some(ts) = parse_timestamp_inner(tag) {
                 timestamps.push(ts);
                 rest = &rest[close + 1..];
-            } else if let Some(val) = tag.strip_prefix("offset:").or_else(|| tag.strip_prefix("OFFSET:")) {
+            } else if let Some(val) = tag
+                .strip_prefix("offset:")
+                .or_else(|| tag.strip_prefix("OFFSET:"))
+            {
                 if let Ok(ms) = val.trim().parse::<i64>() {
                     header_offset_ms = ms;
                 }
@@ -724,8 +748,7 @@ pub fn parse_lrc(raw: &str) -> (LyricsKind, Vec<LyricLine>) {
         let cleaned = strip_inline_word_tags(rest).trim().to_string();
         if !timestamps.is_empty() {
             for ts in timestamps {
-                let adjusted = (ts as i64 - header_offset_ms).max(0) as u64;
-                synced.push((adjusted, cleaned.clone()));
+                synced.push((ts, cleaned.clone()));
             }
         } else if !cleaned.is_empty() {
             plain.push(LyricLine {
@@ -736,6 +759,9 @@ pub fn parse_lrc(raw: &str) -> (LyricsKind, Vec<LyricLine>) {
     }
 
     if !synced.is_empty() {
+        for (ts, _) in synced.iter_mut() {
+            *ts = (*ts as i64 - header_offset_ms).max(0) as u64;
+        }
         synced.sort_by_key(|(ts, _)| *ts);
         let lines = synced
             .into_iter()
@@ -748,6 +774,20 @@ pub fn parse_lrc(raw: &str) -> (LyricsKind, Vec<LyricLine>) {
     } else {
         (LyricsKind::Plain, plain)
     }
+}
+
+pub fn parse_plain_lyrics(raw: &str) -> Vec<LyricLine> {
+    let (_, lines) = parse_lrc(raw);
+    lines
+        .into_iter()
+        .filter_map(|line| {
+            let text = line.text.trim().to_string();
+            (!text.is_empty()).then_some(LyricLine {
+                time_ms: None,
+                text,
+            })
+        })
+        .collect()
 }
 
 pub fn active_line_index(lines: &[LyricLine], position_ms: u64, offset_ms: i64) -> Option<usize> {
@@ -765,6 +805,127 @@ pub fn active_line_index(lines: &[LyricLine], position_ms: u64, offset_ms: i64) 
     active
 }
 
+fn find_sidecar_lrc(track_path: &Path) -> Option<PathBuf> {
+    let exact = track_path.with_extension("lrc");
+    if exact.is_file() {
+        return Some(exact);
+    }
+    let parent = track_path.parent()?;
+    let stem = track_path.file_stem()?.to_string_lossy().to_string();
+    fs::read_dir(parent).ok()?.flatten().find_map(|entry| {
+        let path = entry.path();
+        if !path.is_file() {
+            return None;
+        }
+        let is_lrc = path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("lrc"));
+        let same_stem = path
+            .file_stem()
+            .is_some_and(|candidate| candidate.to_string_lossy() == stem.as_str());
+        (is_lrc && same_stem).then_some(path)
+    })
+}
+
+fn pick_embedded_lyrics(candidates: &[String]) -> Option<(LyricsKind, Vec<LyricLine>)> {
+    let mut plain: Option<Vec<LyricLine>> = None;
+    for raw in candidates {
+        if raw.trim().is_empty() {
+            continue;
+        }
+        let (kind, lines) = parse_lrc(raw);
+        if lines.is_empty() {
+            continue;
+        }
+        if kind == LyricsKind::Synced {
+            return Some((kind, lines));
+        }
+        if plain.is_none() {
+            plain = Some(lines);
+        }
+    }
+    plain.map(|lines| (LyricsKind::Plain, lines))
+}
+
+fn vorbis_comment_lyrics(track_path: &Path) -> Vec<String> {
+    let is_flac = track_path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("flac"));
+    if !is_flac {
+        return Vec::new();
+    }
+    let Ok(mut file) = fs::File::open(track_path) else {
+        return Vec::new();
+    };
+    let Ok(flac) = lofty::flac::FlacFile::read_from(&mut file, lofty::config::ParseOptions::default())
+    else {
+        return Vec::new();
+    };
+    let Some(comments) = flac.vorbis_comments() else {
+        return Vec::new();
+    };
+    let mut synced = Vec::new();
+    let mut other = Vec::new();
+    for (key, value) in comments.items() {
+        if value.trim().is_empty() {
+            continue;
+        }
+        if key.eq_ignore_ascii_case("SYNCEDLYRICS")
+            || key.eq_ignore_ascii_case("SYNCED_LYRICS")
+            || key.eq_ignore_ascii_case("LRC")
+        {
+            synced.push(value.to_string());
+        } else if key.eq_ignore_ascii_case("LYRICS")
+            || key.eq_ignore_ascii_case("UNSYNCEDLYRICS")
+        {
+            other.push(value.to_string());
+        }
+    }
+    synced.extend(other);
+    synced
+}
+
+fn load_embedded_lyrics(
+    track_path: &Path,
+    key: String,
+    artist: &str,
+    title: &str,
+) -> Option<LyricsDocument> {
+    let mut candidates = vorbis_comment_lyrics(track_path);
+    let mut resolved_title = title.to_string();
+    let mut resolved_artist = artist.to_string();
+    if let Ok(tagged) = lofty::read_from_path(track_path) {
+        if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
+            resolved_title = tag
+                .title()
+                .map(|t| t.into_owned())
+                .unwrap_or_else(|| title.to_string());
+            resolved_artist = tag
+                .artist()
+                .map(|a| a.into_owned())
+                .unwrap_or_else(|| artist.to_string());
+            for item_key in [ItemKey::Lyrics, ItemKey::UnsyncLyrics] {
+                if let Some(raw) = tag.get_string(item_key) {
+                    if !raw.trim().is_empty() && !candidates.iter().any(|existing| existing == raw) {
+                        candidates.push(raw.to_string());
+                    }
+                }
+            }
+        }
+    }
+    let (kind, lines) = pick_embedded_lyrics(&candidates)?;
+    Some(LyricsDocument {
+        key,
+        title: resolved_title,
+        artist: resolved_artist,
+        source: "Embedded audio tag".to_string(),
+        kind,
+        lines,
+    })
+}
+
 pub fn load_local_lyrics(
     track_path: &Path,
     key: &str,
@@ -773,9 +934,8 @@ pub fn load_local_lyrics(
 ) -> Option<LyricsDocument> {
     let key = key.to_string();
 
-    // try sidecar lrc firs
-    let lrc_path = track_path.with_extension("lrc");
-    if lrc_path.is_file() {
+    // try sidecar lrc first
+    if let Some(lrc_path) = find_sidecar_lrc(track_path) {
         if let Ok(raw) = fs::read_to_string(&lrc_path) {
             let (kind, lines) = parse_lrc(&raw);
             if !lines.is_empty() {
@@ -791,35 +951,8 @@ pub fn load_local_lyrics(
         }
     }
 
-    // fallback to embeded tag
-    if let Ok(tagged) = lofty::read_from_path(track_path) {
-        let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
-        if let Some(tag) = tag {
-            if let Some(raw) = tag.get_string(ItemKey::Lyrics) {
-                let (kind, lines) = parse_lrc(raw);
-                if !lines.is_empty() {
-                    let resolved_title = tag
-                        .title()
-                        .map(|t| t.into_owned())
-                        .unwrap_or_else(|| title.to_string());
-                    let resolved_artist = tag
-                        .artist()
-                        .map(|a| a.into_owned())
-                        .unwrap_or_else(|| artist.to_string());
-                    return Some(LyricsDocument {
-                        key,
-                        title: resolved_title,
-                        artist: resolved_artist,
-                        source: "Embedded audio tag".to_string(),
-                        kind,
-                        lines,
-                    });
-                }
-            }
-        }
-    }
-
-    None
+    // fallback to embedded tag
+    load_embedded_lyrics(track_path, key, artist, title)
 }
 
 fn cache_dir(data_dir: &Path) -> PathBuf {
@@ -894,6 +1027,41 @@ mod tests {
     }
 
     #[test]
+    fn parse_lrc_strips_bom_and_applies_offset_declared_after_lines() {
+        let raw = "\u{feff}[00:01.00]First\n[00:02.00]Second\n[offset:500]\n";
+        let (kind, lines) = parse_lrc(raw);
+        assert_eq!(kind, LyricsKind::Synced);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].time_ms, Some(500));
+        assert_eq!(lines[0].text, "First");
+        assert_eq!(lines[1].time_ms, Some(1_500));
+    }
+
+    #[test]
+    fn parse_lrc_keeps_timestamped_blank_lines_and_offset_clamps() {
+        let raw = "[offset:500]\n[00:00.20]Early\n[00:05.00]\n";
+        let (kind, lines) = parse_lrc(raw);
+        assert_eq!(kind, LyricsKind::Synced);
+        assert_eq!(lines[0].time_ms, Some(0));
+        assert_eq!(lines[1].time_ms, Some(4_500));
+        assert_eq!(lines[1].text, "");
+
+        let negative_raw = "[offset:-500]\n[00:01.00]Late\n";
+        let (_, late) = parse_lrc(negative_raw);
+        assert_eq!(late[0].time_ms, Some(1_500));
+    }
+
+    #[test]
+    fn parse_plain_lyrics_drops_timestamps_and_blank_breaks() {
+        let raw = "[00:01.00]One\n[00:02.00]\n[00:03.00]Two\n";
+        let lines = parse_plain_lyrics(raw);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].time_ms, None);
+        assert_eq!(lines[0].text, "One");
+        assert_eq!(lines[1].text, "Two");
+    }
+
+    #[test]
     fn active_line_index_respects_offset() {
         let lines = vec![
             LyricLine { time_ms: Some(1_000), text: "A".into() },
@@ -964,6 +1132,16 @@ mod tests {
     }
 
     #[test]
+    fn build_target_drops_trailing_artist_suffix_from_title() {
+        let target = build_lyrics_target("Trivium", "Snøfall - Trivium", 88_400);
+        assert_eq!(target.artist, "Trivium");
+        assert_eq!(target.title, "Snøfall");
+        assert_eq!(target.full_title, "Snøfall - Trivium");
+        assert!(matches_target(&target, "Snøfall", "Trivium"));
+        assert!(!matches_target(&target, "Trivium", "Trivium"));
+    }
+
+    #[test]
     fn title_matching_is_exact_after_cleaning() {
         assert!(title_matches("Song", "Song", "Song"));
         assert!(!title_matches("Song 2", "Song", "Song"));
@@ -983,6 +1161,9 @@ mod tests {
         assert!(!artist_matches("A Somebody", target));
         assert!(artist_matches("Perfect Circle", target));
         assert!(artist_matches("A Perfect Circle", target));
+        assert!(artist_matches("A Perfect Circle & Another Act", target));
+        assert!(artist_matches("Perfect Circle, Another Act", target));
+        assert!(artist_matches("A Perfect Circle feat. Another Act", target));
         assert!(!artist_matches("Perfect Darkness", target));
         assert!(!artist_matches("", target));
     }
@@ -1125,6 +1306,46 @@ mod tests {
         assert_eq!(doc.key, key);
         assert_eq!(doc.source, "Local sidecar (song.lrc)");
         assert_eq!(doc.lines[0].text, "Local line");
+    }
+
+    #[test]
+    fn local_sidecar_is_case_insensitive_and_strips_bom() {
+        let dir = tempfile::tempdir().unwrap();
+        let audio = dir.path().join("Song.FLAC");
+        std::fs::write(&audio, b"not audio").unwrap();
+        std::fs::write(
+            dir.path().join("Song.LRC"),
+            "\u{feff}[offset:250]\n[00:02.00]Upper line\n",
+        )
+        .unwrap();
+        let doc = load_local_lyrics(&audio, "k", "Artist", "Song").unwrap();
+        assert_eq!(doc.source, "Local sidecar (Song.LRC)");
+        assert_eq!(doc.kind, LyricsKind::Synced);
+        assert_eq!(doc.lines[0].time_ms, Some(1_750));
+        assert_eq!(doc.lines[0].text, "Upper line");
+    }
+
+    #[test]
+    fn embedded_candidates_prefer_synced_lyrics_over_plain() {
+        let plain = "Plain line one\nPlain line two".to_string();
+        let synced = "[00:01.00]Synced one\n[00:02.00]Synced two".to_string();
+        let picked = pick_embedded_lyrics(&[plain.clone(), synced.clone()]).unwrap();
+        assert_eq!(picked.0, LyricsKind::Synced);
+        assert_eq!(picked.1[0].text, "Synced one");
+        let plain_only = pick_embedded_lyrics(&[plain]).unwrap();
+        assert_eq!(plain_only.0, LyricsKind::Plain);
+        assert!(pick_embedded_lyrics(&[]).is_none());
+        assert!(pick_embedded_lyrics(&["[ar:Only metadata]".to_string()]).is_none());
+    }
+
+    #[test]
+    fn offsets_round_trip_per_track_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut offsets = BTreeMap::new();
+        offsets.insert("local:/a::artist::song".to_string(), -300);
+        offsets.insert("local:/b::artist::song".to_string(), 100);
+        save_offsets(dir.path(), &offsets);
+        assert_eq!(load_offsets(dir.path()), offsets);
     }
 
     #[test]
