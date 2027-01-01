@@ -16,6 +16,6 @@ pkgbase = sonarium-desktop
 	depends = vulkan-icd-loader
 	depends = wayland
 	source = https://github.com/sonariumapp/sonarium-desktop/releases/download/v1.0.0-beta.1/sonarium-desktop-1.0.0-beta.1.tar.gz
-	sha256sums = SOURCE_SHA256
+	sha256sums = 4759036a59bf36676e10d1d50320f9bde15cb53e691a1841a8d2265404b10aab
 
 pkgname = sonarium-desktop

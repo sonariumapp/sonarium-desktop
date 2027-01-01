@@ -11,7 +11,7 @@ license=('AGPL-3.0-only')
 depends=('alsa-lib' 'gcc-libs' 'libxcb' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader' 'wayland')
 makedepends=('cargo' 'clang' 'pkgconf')
 source=("https://github.com/sonariumapp/sonarium-desktop/releases/download/${_tag}/sonarium-desktop-${_assetver}.tar.gz")
-sha256sums=('SOURCE_SHA256')
+sha256sums=('4759036a59bf36676e10d1d50320f9bde15cb53e691a1841a8d2265404b10aab')
 
 build() {
   cd "${srcdir}/sonarium-desktop-${_assetver}"

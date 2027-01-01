@@ -13,7 +13,7 @@ provides=('sonarium-desktop')
 conflicts=('sonarium-desktop')
 options=('!strip')
 source_x86_64=("https://github.com/sonariumapp/sonarium-desktop/releases/download/${_tag}/Sonarium-${_assetver}-linux-x86_64.tar.gz")
-sha256sums_x86_64=('BIN_SHA256')
+sha256sums_x86_64=('9efba32b0b291db5e1836ee2e8702e5e81e32dd32042e79ed63337916e4ae864')
 
 package() {
   install -Dm755 "${srcdir}/sonarium-${_assetver}-linux-x86_64/sonarium" "${pkgdir}/usr/bin/sonarium"

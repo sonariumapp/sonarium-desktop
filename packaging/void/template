@@ -14,7 +14,7 @@ maintainer="visadaking <309810744+visadaking@users.noreply.github.com>"
 license="AGPL-3.0-only"
 homepage="https://github.com/sonariumapp/sonarium-desktop"
 distfiles="https://github.com/sonariumapp/sonarium-desktop/releases/download/v${_release}/sonarium-desktop-${_release}.tar.gz"
-checksum=SOURCE_SHA256
+checksum=4759036a59bf36676e10d1d50320f9bde15cb53e691a1841a8d2265404b10aab
 
 do_install() {
 	vbin target/release/sonarium
