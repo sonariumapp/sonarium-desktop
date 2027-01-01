@@ -168,6 +168,7 @@ impl PluginHost {
     pub fn new() -> Self {
         let (work_tx, work_rx) = mpsc::channel::<WorkItem>();
         let (event_tx, event_rx) = mpsc::channel::<PluginHostEvent>();
+        spawn_connectivity_monitor();
 
         thread::Builder::new()
             .name("sonarium-plugin-host".to_string())
@@ -216,14 +217,30 @@ impl PluginHost {
     }
 }
 
-async fn handle_command(
-    client: &reqwest::Client,
-    item: &WorkItem,
-    tx: &Sender<PluginHostEvent>,
-) {
-    // offline check before hitting net
-    let requires_network = matches!(
-        item.method.as_str(),
+fn spawn_connectivity_monitor() {
+    let _ = thread::Builder::new()
+        .name("sonarium-connectivity".to_string())
+        .spawn(|| {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("connectivity runtime");
+            loop {
+                let online = rt.block_on(sonarium_core::offline::probe_online());
+                if sonarium_core::offline::set_online(online) {
+                    log::info!(
+                        "[offline] connectivity {}",
+                        if online { "restored" } else { "lost" }
+                    );
+                }
+                thread::sleep(Duration::from_secs(if online { 20 } else { 5 }));
+            }
+        });
+}
+
+fn requires_network(method: &str) -> bool {
+    matches!(
+        method,
         "archive.search"
             | "archive.resolve"
             | "online.search"
@@ -247,22 +264,74 @@ async fn handle_command(
             | "registry.install_plugin"
             | "sync.connect"
             | "sync.run"
-    );
-    if requires_network {
-        if let Err(err) = sonarium_core::offline::check_network() {
-            let _ = tx.send(PluginHostEvent::Status {
-                plugin_id: item.plugin_id.clone(),
-                message: err,
-                tone: Tone::Warning,
+    )
+}
+
+/// Events that clear UI spinners/loading flags and show an honest warning when
+/// a network command is rejected before any request is attempted.
+fn offline_failure_events(item: &WorkItem, message: String) -> Vec<PluginHostEvent> {
+    let mut events = vec![PluginHostEvent::Status {
+        plugin_id: item.plugin_id.clone(),
+        message,
+        tone: Tone::Warning,
+    }];
+    let params = &item.params;
+    let title = params.get("title").and_then(Value::as_str).unwrap_or("").trim();
+    let artist = params.get("artist").and_then(Value::as_str).unwrap_or("").trim();
+    match item.method.as_str() {
+        "online.search" | "online.youtube.search" | "online.archive.search" => {
+            events.push(PluginHostEvent::OnlineResults {
+                provider: item.plugin_id.clone(),
+                items: Vec::new(),
             });
-            if matches!(
-                item.method.as_str(),
-                "online.search" | "online.youtube.search" | "online.archive.search"
-            ) {
-                let _ = tx.send(PluginHostEvent::OnlineResults {
-                    provider: item.plugin_id.clone(),
-                    items: Vec::new(),
-                });
+        }
+        "online.artist.browse" => {
+            events.push(PluginHostEvent::OnlineArtistLoaded {
+                artist: artist.to_string(),
+                albums: Vec::new(),
+                top_tracks: Vec::new(),
+            });
+        }
+        "online.album.browse" => {
+            let album = params.get("album").and_then(Value::as_str).unwrap_or("").trim();
+            events.push(PluginHostEvent::OnlineAlbumLoaded {
+                album: album.to_string(),
+                artist: artist.to_string(),
+                tracks: Vec::new(),
+            });
+        }
+        "stream.candidates" => {
+            events.push(PluginHostEvent::StreamCandidates {
+                key: crate::stream_overrides::track_key(artist, title),
+                title: title.to_string(),
+                artist: artist.to_string(),
+                items: Vec::new(),
+            });
+        }
+        "registry.fetch_themes" => {
+            events.push(PluginHostEvent::ThemeRegistryLoaded { items: Vec::new() });
+        }
+        "registry.fetch_plugins" => {
+            events.push(PluginHostEvent::PluginRegistryLoaded {
+                verified: false,
+                items: Vec::new(),
+            });
+        }
+        _ => {}
+    }
+    events
+}
+
+async fn handle_command(
+    client: &reqwest::Client,
+    item: &WorkItem,
+    tx: &Sender<PluginHostEvent>,
+) {
+    // offline check before hitting net
+    if requires_network(&item.method) {
+        if let Err(err) = sonarium_core::offline::check_network() {
+            for event in offline_failure_events(item, err) {
+                let _ = tx.send(event);
             }
             return;
         }
@@ -917,6 +986,18 @@ fn run_online_youtube_search(params: &Value, tx: &Sender<PluginHostEvent>) {
     if query.is_empty() {
         return;
     }
+    if let Err(err) = sonarium_core::offline::check_network() {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "youtube".to_string(),
+            message: err,
+            tone: Tone::Warning,
+        });
+        let _ = tx.send(PluginHostEvent::OnlineResults {
+            provider: "YouTube".to_string(),
+            items: Vec::new(),
+        });
+        return;
+    }
     let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
     let binary = resolve_ytdlp_binary(configured);
     let search_arg = format!("ytsearch10:{query}");
@@ -988,6 +1069,18 @@ async fn run_online_unified_search(
         .unwrap_or("")
         .trim();
     if query.is_empty() {
+        return;
+    }
+    if let Err(err) = sonarium_core::offline::check_network() {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "online".to_string(),
+            message: err,
+            tone: Tone::Warning,
+        });
+        let _ = tx.send(PluginHostEvent::OnlineResults {
+            provider: "Online".to_string(),
+            items: Vec::new(),
+        });
         return;
     }
     let configured = params.get("binary").and_then(Value::as_str).unwrap_or("");
@@ -1316,6 +1409,18 @@ async fn run_online_archive_search(
     if query.is_empty() {
         return;
     }
+    if let Err(err) = sonarium_core::offline::check_network() {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "archive.org".to_string(),
+            message: err,
+            tone: Tone::Warning,
+        });
+        let _ = tx.send(PluginHostEvent::OnlineResults {
+            provider: "archive.org".to_string(),
+            items: Vec::new(),
+        });
+        return;
+    }
     let clean = query.replace(['"', '\\'], " ");
     let q = format!(
         "(title:(\"{clean}\") OR creator:(\"{clean}\")) AND (mediatype:audio OR mediatype:etree)"
@@ -1566,6 +1671,19 @@ async fn run_online_download(
     params: &Value,
     tx: &Sender<PluginHostEvent>,
 ) {
+    if let Err(err) = sonarium_core::offline::check_network() {
+        let plugin_id = params
+            .get("provider")
+            .and_then(Value::as_str)
+            .unwrap_or("youtube")
+            .to_string();
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id,
+            message: err,
+            tone: Tone::Warning,
+        });
+        return;
+    }
     let provider = params
         .get("provider")
         .and_then(Value::as_str)
@@ -2212,11 +2330,16 @@ async fn run_lyrics_fetch(
         }
     }
 
-    if sonarium_core::offline::is_strict_offline() {
+    if let Err(err) = sonarium_core::offline::check_network() {
+        let message = if sonarium_core::offline::is_strict_offline() {
+            "Offline mode: no local or cached lyrics found".to_string()
+        } else {
+            format!("Offline: no local or cached lyrics found ({err})")
+        };
         let _ = tx.send(PluginHostEvent::LyricsLoaded {
             key,
             document: None,
-            error: Some("Offline mode: no local or cached lyrics found".to_string()),
+            error: Some(message),
         });
         return;
     }
@@ -2566,6 +2689,20 @@ async fn run_stream_candidates(
         format!("{artist} {title}")
     };
     if query.is_empty() {
+        let _ = tx.send(PluginHostEvent::StreamCandidates {
+            key,
+            title: title.to_string(),
+            artist: artist.to_string(),
+            items: Vec::new(),
+        });
+        return;
+    }
+    if let Err(err) = sonarium_core::offline::check_network() {
+        let _ = tx.send(PluginHostEvent::Status {
+            plugin_id: "youtube".to_string(),
+            message: err,
+            tone: Tone::Warning,
+        });
         let _ = tx.send(PluginHostEvent::StreamCandidates {
             key,
             title: title.to_string(),
@@ -2976,6 +3113,7 @@ async fn fetch_with_forge_fallback(
     repo: &str,
     path: &str,
 ) -> Result<String, String> {
+    sonarium_core::offline::check_network()?;
     let clean = path.trim_start_matches('/');
     let primary = format!(
         "https://git.cafe/api/repos/sonariumapp/{repo}/raw?ref=master&path={clean}"
@@ -3660,5 +3798,95 @@ mod tests {
         assert_eq!(sanitize_cache_id("../../etc/passwd"), "______etc_passwd");
         assert_eq!(sanitize_cache_id("K0HSD_i2DvA"), "K0HSD_i2DvA");
         assert_eq!(sanitize_cache_id(""), "track");
+    }
+
+    #[test]
+    fn network_commands_are_classified_and_lyrics_stays_local_first() {
+        for method in [
+            "online.search",
+            "online.youtube.search",
+            "online.archive.search",
+            "online.download",
+            "stream.candidates",
+            "online.artist.browse",
+            "online.album.browse",
+            "metadata.enrich",
+            "registry.fetch_themes",
+            "registry.fetch_plugins",
+            "registry.install_plugin",
+            "playlist.import_url",
+            "playlist.download_all",
+            "spotify.import",
+            "ytdlp.install",
+        ] {
+            assert!(requires_network(method), "{method} must fail fast offline");
+        }
+        assert!(!requires_network("lyrics.fetch"));
+        assert!(!requires_network("online.play"));
+        assert!(!requires_network("dialog.pick_file"));
+    }
+
+    #[test]
+    fn offline_failure_events_clear_loading_states() {
+        let item = |method: &str, params: Value| WorkItem {
+            plugin_id: "test".to_string(),
+            method: method.to_string(),
+            params,
+        };
+
+        let events = offline_failure_events(
+            &item("online.search", serde_json::json!({"query": "x"})),
+            "no internet connection: offline".to_string(),
+        );
+        assert!(matches!(&events[0], PluginHostEvent::Status { tone: Tone::Warning, .. }));
+        assert!(events.iter().any(|e| matches!(e, PluginHostEvent::OnlineResults { items, .. } if items.is_empty())));
+
+        let events = offline_failure_events(
+            &item("registry.fetch_themes", serde_json::json!({})),
+            "offline".to_string(),
+        );
+        assert!(events.iter().any(|e| matches!(e, PluginHostEvent::ThemeRegistryLoaded { items } if items.is_empty())));
+
+        let events = offline_failure_events(
+            &item("registry.fetch_plugins", serde_json::json!({})),
+            "offline".to_string(),
+        );
+        assert!(events.iter().any(|e| matches!(e, PluginHostEvent::PluginRegistryLoaded { verified, items } if !verified && items.is_empty())));
+
+        let events = offline_failure_events(
+            &item("online.album.browse", serde_json::json!({"album":"A","artist":"B"})),
+            "offline".to_string(),
+        );
+        assert!(events.iter().any(|e| matches!(e, PluginHostEvent::OnlineAlbumLoaded { album, artist, tracks } if album == "A" && artist == "B" && tracks.is_empty())));
+
+        let events = offline_failure_events(
+            &item("stream.candidates", serde_json::json!({"title":"T","artist":"A"})),
+            "offline".to_string(),
+        );
+        assert!(events.iter().any(|e| matches!(e, PluginHostEvent::StreamCandidates { items, .. } if items.is_empty())));
+    }
+
+    #[tokio::test]
+    async fn lyrics_fetch_returns_offline_error_without_cached_lyrics() {
+        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = LOCK.lock().unwrap();
+        let (tx, rx) = mpsc::channel();
+        sonarium_core::offline::set_strict_offline_enabled(false);
+        sonarium_core::offline::set_online(false);
+        let client = reqwest::Client::builder().timeout(Duration::from_secs(1)).build().unwrap();
+        run_lyrics_fetch(
+            &client,
+            &serde_json::json!({"key": "k", "title": "T", "artist": "A"}),
+            &tx,
+        )
+        .await;
+        sonarium_core::offline::set_online(true);
+        match rx.try_recv().unwrap() {
+            PluginHostEvent::LyricsLoaded { error, document, .. } => {
+                assert!(document.is_none());
+                assert!(error.unwrap_or_default().to_ascii_lowercase().contains("offline"));
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
     }
 }

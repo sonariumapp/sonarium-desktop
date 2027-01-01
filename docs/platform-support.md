@@ -1,7 +1,7 @@
 # platform support
 
 the desktop port targets linux first, then windows. macos comes from the
-nuclear base and is not a focus.
+core and is not a focus.
 
 ## linux
 
@@ -25,6 +25,6 @@ built today: appimage, deb and rpm. flatpak, snap and aur manifests are in the t
 
 ## macos
 
-- inherited from nuclear; not built or tested by the sonarium project yet
+- not built or tested by the sonarium project yet
 
 nothing here is hardware-verified. treat it as the target, not a claim.

@@ -64,8 +64,6 @@ const ALLOWED_HOSTS: &[&str] = &[
     "git.cafe",
     "sonarium.app",
     "sonariumapp.github.io",
-    "nuclear.app",
-    "nuclearplayer.org",
 ];
 
 fn blocked_hosts() -> &'static [&'static str] {
@@ -179,7 +177,7 @@ mod tests {
             "https://e-cdns-images.dzcdn.net/cover.jpg",
             "https://ws.audioscrobbler.com/2.0/",
             "https://coverartarchive.org/release/x",
-            "https://raw.githubusercontent.com/NuclearPlayer/x/master/icon.png",
+            "https://raw.githubusercontent.com/sonariumapp/sonarium/x/master/icon.png",
         ] {
             assert!(!is_blocked_host(&url(host)), "{host} should be allowed");
         }

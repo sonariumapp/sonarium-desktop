@@ -285,6 +285,8 @@ pub(crate) struct SonariumApp {
     pub(crate) history_artwork: BTreeMap<String, PathBuf>,
     pub(crate) dsp_config: dsp::DspConfig,
     pub(crate) strict_offline: bool,
+    pub(crate) online: bool,
+    pub(crate) pending_online_search: bool,
     pub(crate) available_themes: Vec<ThemeFile>,
     pub(crate) selected_theme: usize,
     pub(crate) theme: Theme,
@@ -516,6 +518,8 @@ impl SonariumApp {
             history_artwork,
             dsp_config: dsp_config.clone(),
             strict_offline,
+            online: sonarium_core::offline::is_online(),
+            pending_online_search: false,
             available_themes,
             selected_theme,
             theme,
@@ -637,7 +641,10 @@ impl SonariumApp {
                 .timer(Duration::from_millis(250))
                 .await;
             let Ok(keep_going) = this.update(cx, |this, cx| {
-                let mut changed = this.poll_plugin_host();
+                let mut changed = this.sync_connectivity();
+                if this.poll_plugin_host() {
+                    changed = true;
+                }
                 if this.poll_mpris() {
                     changed = true;
                 }
@@ -703,6 +710,8 @@ impl SonariumApp {
                 this.sync_jam();
                 this.sync_mpd();
                 if this.discord.enabled
+                    && this.online
+                    && !this.strict_offline
                     && this.last_discord_refresh.elapsed() >= Duration::from_secs(5)
                 {
                     this.last_discord_refresh = Instant::now();
@@ -921,7 +930,7 @@ impl SonariumApp {
                     overrides.insert(key, ov);
                     metadata::save_overrides(&self.data_dir, &overrides);
                     self.rescan();
-                    if needs_art {
+                    if needs_art && self.network_allowed() {
                         self.plugin_host.enqueue(
                             "metadata".to_string(),
                             "metadata.enrich".to_string(),
@@ -981,7 +990,7 @@ impl SonariumApp {
                     overrides.insert(key, ov);
                     metadata::save_overrides(&self.data_dir, &overrides);
                     self.rescan();
-                    if needs_art {
+                    if needs_art && self.network_allowed() {
                         self.plugin_host.enqueue(
                             "metadata".to_string(),
                             "metadata.enrich".to_string(),
@@ -1320,6 +1329,70 @@ impl SonariumApp {
         self.view = view;
     }
 
+    pub(crate) fn network_allowed(&self) -> bool {
+        self.online && !self.strict_offline && sonarium_core::offline::is_online()
+    }
+
+    pub(crate) fn network_block_message(&self) -> String {
+        if self.strict_offline {
+            "Strict offline mode is enabled — network requests are blocked".to_string()
+        } else {
+            "You're offline — local library, downloads, favorites and playlists still work"
+                .to_string()
+        }
+    }
+
+    pub(crate) fn sync_connectivity(&mut self) -> bool {
+        let online = sonarium_core::offline::is_online();
+        if online == self.online {
+            return false;
+        }
+        self.online = online;
+        if !online {
+            self.online_searching = false;
+            self.stream_candidates_loading = false;
+            self.online_artist_loading = false;
+            self.online_album_loading = false;
+            self.registry_themes_loading = false;
+            self.registry_plugins_loading = false;
+            if !self.strict_offline {
+                self.status_message =
+                    "Offline — using local library, downloads, favorites and playlists".to_string();
+            }
+        } else if self.strict_offline {
+            self.status_message =
+                "Connection restored — strict offline mode still blocks network".to_string();
+        } else {
+            self.status_message = "Back online".to_string();
+            if self.pending_online_search && !self.search_query.trim().is_empty() {
+                self.pending_online_search = false;
+                self.search_online();
+            }
+            if self.view == View::Lyrics
+                && self.current_lyrics_key().is_some()
+                && self.lyrics_doc.is_none()
+                && self
+                    .lyrics_error
+                    .as_deref()
+                    .is_some_and(|err| err.to_ascii_lowercase().contains("offline"))
+            {
+                self.request_lyrics_for_current(false);
+            }
+            if self.view == View::Artists {
+                if let Some(artist) = self.selected_artist.clone() {
+                    let already = self
+                        .online_artist_data
+                        .as_ref()
+                        .is_some_and(|(a, _, _)| a.eq_ignore_ascii_case(&artist));
+                    if !already {
+                        self.browse_online_artist(artist);
+                    }
+                }
+            }
+        }
+        true
+    }
+
     #[allow(dead_code)]
     pub(crate) fn handle_search_key(&mut self, event: &KeyDownEvent) {
         let key = event.keystroke.key.as_str();
@@ -1432,6 +1505,20 @@ impl SonariumApp {
         if query.is_empty() {
             return;
         }
+        if !self.network_allowed() {
+            self.online_searching = false;
+            if !self.strict_offline {
+                self.pending_online_search = true;
+                self.status_message =
+                    "You're offline — showing local matches. Online search will resume when you reconnect."
+                        .to_string();
+            } else {
+                self.status_message =
+                    "Strict offline mode — online search is disabled".to_string();
+            }
+            return;
+        }
+        self.pending_online_search = false;
         self.online_searching = true;
         self.status_message = format!("Searching online for “{query}”…");
         self.plugin_host.enqueue(
@@ -1502,7 +1589,7 @@ impl SonariumApp {
                     .online_artist_data
                     .as_ref()
                     .is_some_and(|(a, _, _)| a.eq_ignore_ascii_case(&artist));
-                if !already && !self.strict_offline {
+                if !already && self.network_allowed() {
                     self.browse_online_artist(artist);
                 }
             }
@@ -1581,6 +1668,11 @@ impl SonariumApp {
         if query.is_empty() {
             return;
         }
+        if !self.network_allowed() {
+            self.online_searching = false;
+            self.status_message = self.network_block_message();
+            return;
+        }
         self.online_searching = true;
         self.status_message = format!("Searching YouTube for “{query}”…");
         self.plugin_host.enqueue(
@@ -1597,6 +1689,11 @@ impl SonariumApp {
     pub(crate) fn search_online_archive(&mut self) {
         let query = self.search_query.trim().to_string();
         if query.is_empty() {
+            return;
+        }
+        if !self.network_allowed() {
+            self.online_searching = false;
+            self.status_message = self.network_block_message();
             return;
         }
         self.online_searching = true;
@@ -2503,6 +2600,10 @@ impl SonariumApp {
     }
 
     pub(crate) fn install_registry_plugin(&mut self, entry: RegistryPluginEntry) {
+        if !self.network_allowed() {
+            self.status_message = self.network_block_message();
+            return;
+        }
         let Some(url) = entry.download_url else {
             self.status_message = format!("{} has no downloadable archive", entry.name);
             return;
@@ -2593,6 +2694,10 @@ impl SonariumApp {
     }
 
     pub(crate) fn stream_remote_track(&mut self, title: String, artist: String) {
+        if !self.network_allowed() {
+            self.status_message = self.network_block_message();
+            return;
+        }
         self.play_generation = self.play_generation.wrapping_add(1);
         let gen = self.play_generation;
         self.engine.stop();
@@ -2654,7 +2759,7 @@ impl SonariumApp {
     }
 
     pub(crate) fn prefetch_remote_at(&self, next: usize) {
-        if self.strict_offline {
+        if !self.network_allowed() {
             return;
         }
         let Some(track) = self.remote_queue.get(next) else {
@@ -2744,6 +2849,10 @@ impl SonariumApp {
     }
 
     pub(crate) fn install_managed_ytdlp(&mut self) {
+        if !self.network_allowed() {
+            self.status_message = self.network_block_message();
+            return;
+        }
         self.plugin_host.enqueue(
             "youtube".to_string(),
             "ytdlp.install".to_string(),
@@ -2952,8 +3061,14 @@ impl SonariumApp {
             self.data_dir.join("offline.txt"),
             if self.strict_offline { "1" } else { "0" },
         );
+        if self.strict_offline {
+            self.online_searching = false;
+            self.pending_online_search = false;
+        }
         self.status_message = if self.strict_offline {
             "Strict offline mode enabled — all network requests blocked".to_string()
+        } else if !self.online {
+            "Strict offline mode disabled — still offline".to_string()
         } else {
             "Strict offline mode disabled".to_string()
         };
@@ -3000,6 +3115,9 @@ impl SonariumApp {
     }
 
     pub(crate) fn enrich_track_metadata(&self, track: &Track) {
+        if !self.network_allowed() {
+            return;
+        }
         self.plugin_host.enqueue(
             "metadata".to_string(),
             "metadata.enrich".to_string(),
@@ -3082,6 +3200,10 @@ impl SonariumApp {
         let Some(track) = self.online_results.get(idx).cloned() else {
             return;
         };
+        if !self.network_allowed() {
+            self.status_message = self.network_block_message();
+            return;
+        }
         let dest_dir = std::env::var_os("HOME")
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir)
@@ -3101,6 +3223,10 @@ impl SonariumApp {
     }
 
     pub(crate) fn download_remote_track(&mut self, rtrack: &library::RemoteTrackRef) {
+        if !self.network_allowed() {
+            self.status_message = self.network_block_message();
+            return;
+        }
         let dest_dir = std::env::var_os("HOME")
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir)
@@ -3121,6 +3247,10 @@ impl SonariumApp {
     }
 
     pub(crate) fn download_playlist_all(&mut self, playlist_id: &str) {
+        if !self.network_allowed() {
+            self.status_message = self.network_block_message();
+            return;
+        }
         let Some(pl) = self.playlists.iter().find(|p| p.id == playlist_id) else {
             return;
         };
@@ -3199,7 +3329,7 @@ impl SonariumApp {
                     track.path.to_string_lossy().to_string(),
                 );
                 self.request_lyrics_for_current(false);
-                if !self.strict_offline
+                if self.network_allowed()
                     && (track.artwork_path.is_none()
                         || track.album == "Singles"
                         || track.artist == "Unknown Artist")
@@ -3471,6 +3601,11 @@ impl SonariumApp {
     }
 
     pub(crate) fn open_stream_picker(&mut self, title: String, artist: String) {
+        if !self.network_allowed() {
+            self.stream_candidates_loading = false;
+            self.status_message = self.network_block_message();
+            return;
+        }
         self.stream_picker_target = Some((artist.clone(), title.clone()));
         self.stream_candidates.clear();
         self.stream_candidates_loading = true;
@@ -3661,6 +3796,11 @@ impl SonariumApp {
     }
 
     pub(crate) fn browse_online_artist(&mut self, artist: String) {
+        if !self.network_allowed() {
+            self.online_artist_loading = false;
+            self.status_message = self.network_block_message();
+            return;
+        }
         self.online_artist_loading = true;
         self.status_message = format!("Loading online discography for {artist}…");
         self.plugin_host.enqueue(
@@ -3674,6 +3814,11 @@ impl SonariumApp {
     }
 
     pub(crate) fn browse_online_album(&mut self, id: String, album: String, artist: String) {
+        if !self.network_allowed() {
+            self.online_album_loading = false;
+            self.status_message = self.network_block_message();
+            return;
+        }
         self.selected_online_album = Some((id.clone(), album.clone(), artist.clone()));
         self.online_album_tracks.clear();
         self.online_album_loading = true;
@@ -3693,6 +3838,10 @@ impl SonariumApp {
         let url = self.playlist_url_input.value.trim().to_string();
         if url.is_empty() {
             self.status_message = "Paste a YouTube or Spotify playlist URL first".to_string();
+            return;
+        }
+        if !self.network_allowed() {
+            self.status_message = self.network_block_message();
             return;
         }
         self.playlist_url_input.clear();
@@ -3777,6 +3926,10 @@ impl SonariumApp {
     }
 
     pub(crate) fn enrich_health_missing_artwork(&mut self) {
+        if !self.network_allowed() {
+            self.status_message = self.network_block_message();
+            return;
+        }
         let mut queued = 0usize;
         for track in &self.library {
             if track.artwork_path.is_none() && queued < 25 {
@@ -3802,6 +3955,11 @@ impl SonariumApp {
     }
 
     pub(crate) fn fetch_theme_registry(&mut self) {
+        if !self.network_allowed() {
+            self.registry_themes_loading = false;
+            self.status_message = self.network_block_message();
+            return;
+        }
         self.registry_themes_loading = true;
         self.status_message = "Fetching community themes…".to_string();
         self.plugin_host.enqueue(
@@ -3812,6 +3970,10 @@ impl SonariumApp {
     }
 
     pub(crate) fn install_registry_theme(&mut self, entry: RegistryThemeEntry) {
+        if !self.network_allowed() {
+            self.status_message = self.network_block_message();
+            return;
+        }
         self.status_message = format!("Installing theme “{}”…", entry.name);
         self.plugin_host.enqueue(
             "registry".to_string(),
@@ -3825,6 +3987,11 @@ impl SonariumApp {
     }
 
     pub(crate) fn fetch_plugin_registry(&mut self) {
+        if !self.network_allowed() {
+            self.registry_plugins_loading = false;
+            self.status_message = self.network_block_message();
+            return;
+        }
         self.registry_plugins_loading = true;
         self.status_message = "Fetching signed plugin registry…".to_string();
         self.plugin_host.enqueue(
@@ -3911,6 +4078,15 @@ impl SonariumApp {
             .collect()
     }
 
+    pub(crate) fn offline_filtered_indices(&self) -> Vec<usize> {
+        library::offline_search_indices(
+            &self.library,
+            &self.favorites,
+            &self.playlists,
+            &self.search_query,
+        )
+    }
+
     #[allow(dead_code)]
     pub(crate) fn recent_indices(&self) -> Vec<usize> {
         let mut indices: Vec<usize> = (0..self.library.len()).collect();
@@ -3950,6 +4126,7 @@ impl Render for SonariumApp {
 
         let sidebar = render_sidebar(self, &theme, cx);
         let header = render_header(self, &theme, cx);
+        let offline_banner = render_offline_banner(self, &theme);
         let player_bar = render_player_bar(self, &theme, cx);
         let queue_sidebar = if self.queue_open {
             Some(render_queue_sidebar(self, &theme, cx))
@@ -4045,6 +4222,7 @@ impl Render for SonariumApp {
                             .min_w(px(0.0))
                             .h_full()
                             .child(header)
+                            .when_some(offline_banner, |el, banner| el.child(banner))
                             .child(
                                 div()
                                     .id("main-scroll")

@@ -8,7 +8,7 @@ why these four: they are the reference points for a local-first desktop player. 
 
 ## 0. where sonarium desktop starts
 
-sonarium desktop is not a blank app. it inherits nuclear's streaming-first shell, then adds sonarium's product rules. the gap to these four players is mostly the local-library spine, not visual polish.
+sonarium desktop is not a blank app. it keeps a streaming-first shell, then adds sonarium's product rules. the gap to these four players is mostly the local-library spine, not visual polish.
 
 | area | current desktop tree | consequence |
 | --- | --- | --- |
@@ -200,7 +200,7 @@ AIMP is the best model for three things: a queue explainer that respects both pl
 | local-library depth | MusicBee for all-in-one, foobar2000 for metadata/DSP, fooyin for Linux library/search | no scan, no tags, no ReplayGain, no local search | build the index first; the UI without the index is a shell |
 | plugin extensibility | foobar2000 by breadth, fooyin by open native API | arbitrary JS in the main WebView with full SDK access, a hash-checked zip and an unsigned remote registry | either gate it to the signed store with a permission manifest and isolation, or do not ship third-party plugins |
 | accessibility | MusicBee and foobar2000 are keyboard-complete; Qt gives fooyin standard roles; AIMP's custom skin drawing is the risk case | React can expose ARIA, but the app suppresses the context menu and has 9 shortcuts; keyboard coverage is incomplete | make the command layer and focus model part of the player, not a later audit |
-| maintenance cost | foobar2000 is stable but proprietary; MusicBee is one developer; AIMP carries skins, plugins and utilities; fooyin carries a Qt plugin API | upstream nuclear merge cost plus a Linux packaging matrix (AppImage, Flatpak, deb, rpm, Nix, AUR, Void, Gentoo) | every borrowed feature needs an owner and a test surface; prefer data models over code reuse |
+| maintenance cost | foobar2000 is stable but proprietary; MusicBee is one developer; AIMP carries skins, plugins and utilities; fooyin carries a Qt plugin API | upstream merge cost plus a Linux packaging matrix (AppImage, Flatpak, deb, rpm, Nix, AUR, Void, Gentoo) | every borrowed feature needs an owner and a test surface; prefer data models over code reuse |
 
 the ranking that matters for this product:
 
@@ -298,7 +298,7 @@ privacy: themes are static JSON; no remote code.
 | cloud sources (OneDrive, Google Drive, Dropbox, WebDAV) | AIMP and MusicBee support them; sonarium is local and download first | account tokens and network calls conflict with the privacy rule; a WebDAV plugin can be considered later |
 | auto-tag and artwork fetch by default | MusicBee and AIMP make it easy, but it sends artist/title/album to a third party | default network calls violate the privacy rule; make it explicit, previewed and off by default |
 | telemetry, crash reporting, accounts | none of the four need it; sonarium forbids it | direct violation |
-| plugin auto-update from a remote unsigned registry | upstream nuclear does this; sonarium mobile does not | remote code execution and unreviewed changes; use the signed registry and pinned hashes |
+| plugin auto-update from a remote unsigned registry | the legacy web app does this; sonarium mobile does not | remote code execution and unreviewed changes; use the signed registry and pinned hashes |
 
 ## 7. first 10 milestones
 
@@ -321,7 +321,7 @@ order is deliberate: playback, library, playlists and tags before extras. the pl
 
 this is not one of the ten. it blocks any release that ships third-party plugins.
 
-- current tree: `PluginLoader.ts` reads a package, compiles it, and runs it through `new Function` in the main WebView with the full `NuclearPluginAPI`. the zip sha256 is checked in `pluginDownloader.ts`, but the expected hash comes from an unsigned remote registry (`pluginMarketplaceApi.ts`), and there is no permission manifest.
+- current tree: `PluginLoader.ts` reads a package, compiles it, and runs it through `new Function` in the main WebView with the full legacy plugin API. the zip sha256 is checked in `pluginDownloader.ts`, but the expected hash comes from an unsigned remote registry (`pluginMarketplaceApi.ts`), and there is no permission manifest.
 - target: verify `plugins.json` signature (ed25519), verify the zip sha256, require a permission manifest, and load plugin UI in a sandboxed iframe or a worker with a message API. remove the arbitrary folder install or hide it behind a developer flag.
 - privacy: a plugin can make its own network requests today. a permission manifest must declare network hosts, and the native HTTP gate must enforce them.
 - low RAM: one sandbox per active plugin, unloaded when the view closes. no persistent plugin WebViews.

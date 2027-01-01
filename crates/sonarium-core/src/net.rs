@@ -419,6 +419,7 @@ mod tests {
         let url = |value: &str| reqwest::Url::parse(value).unwrap();
         let _guard = crate::offline::OFFLINE_TEST_LOCK.lock().unwrap();
         crate::offline::set_strict_offline_enabled(false);
+        crate::offline::set_online(true);
 
         assert!(validate_redirect_target(&url("https://example.com/next")).is_ok());
         assert!(validate_redirect_target(&url("https://8.8.8.8/next")).is_ok());
@@ -482,6 +483,7 @@ mod tests {
     async fn http_client_rejects_unsafe_redirects() {
         let _guard = crate::offline::OFFLINE_TEST_LOCK.lock().unwrap();
         crate::offline::set_strict_offline_enabled(false);
+        crate::offline::set_online(true);
 
         for target in [
             "http://127.0.0.1/next",
@@ -521,6 +523,7 @@ mod tests {
         let url = |value: &str| reqwest::Url::parse(value).unwrap();
         let _guard = crate::offline::OFFLINE_TEST_LOCK.lock().unwrap();
         crate::offline::set_strict_offline_enabled(false);
+        crate::offline::set_online(true);
 
         let public_target = url("https://example.com/next");
         let nine = vec![url("https://example.com/0"); 9];

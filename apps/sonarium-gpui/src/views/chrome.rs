@@ -206,6 +206,56 @@ pub(crate) fn render_sidebar(
     sidebar.into_any_element()
 }
 
+pub(crate) fn render_offline_banner(
+    app: &SonariumApp,
+    theme: &Theme,
+) -> Option<gpui::AnyElement> {
+    if app.online || app.strict_offline {
+        return None;
+    }
+    let colors = &theme.colors;
+    Some(
+        div()
+            .id("offline-banner")
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_center()
+            .gap(px(8.0))
+            .w_full()
+            .h(px(30.0))
+            .flex_shrink_0()
+            .px(px(16.0))
+            .bg(gpui_color(colors.muted))
+            .border_b(px(1.0))
+            .border_color(gpui_color(colors.border))
+            .child(
+                div()
+                    .size(px(7.0))
+                    .rounded(px(4.0))
+                    .flex_shrink_0()
+                    .bg(gpui_color(colors.accent_orange)),
+            )
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(gpui_color(colors.foreground))
+                    .child("OFFLINE"),
+            )
+            .child(
+                div()
+                    .text_size(px(12.0))
+                    .text_color(gpui_color(colors.muted_foreground))
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .whitespace_nowrap()
+                    .child("No internet connection — library, downloads, favorites and playlists still work"),
+            )
+            .into_any_element(),
+    )
+}
+
 pub(crate) fn render_header(
     app: &SonariumApp,
     theme: &Theme,
