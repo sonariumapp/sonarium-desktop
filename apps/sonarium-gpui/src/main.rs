@@ -319,6 +319,7 @@ pub(crate) struct SonariumApp {
     pub(crate) toasts: Vec<ToastItem>,
     pub(crate) next_toast_id: u64,
     pub(crate) discord: discord::DiscordPresence,
+    pub(crate) last_discord_refresh: Instant,
 }
 
 impl SonariumApp {
@@ -549,6 +550,7 @@ impl SonariumApp {
             next_toast_id: 1,
             status_message,
             discord: discord::DiscordPresence::new(discord_enabled),
+            last_discord_refresh: Instant::now(),
         };
         app.engine.set_volume(volume);
         app.engine.set_speed(playback_prefs.speed);
@@ -700,6 +702,14 @@ impl SonariumApp {
                 this.sync_mpris();
                 this.sync_jam();
                 this.sync_mpd();
+                if this.discord.enabled
+                    && this.last_discord_refresh.elapsed() >= Duration::from_secs(5)
+                {
+                    this.last_discord_refresh = Instant::now();
+                    if this.current_track.is_some() {
+                        this.refresh_discord_presence();
+                    }
+                }
                 if changed {
                     cx.notify();
                 }
@@ -1285,6 +1295,13 @@ impl SonariumApp {
         let track = self.current_track.and_then(|index| self.library.get(index));
         let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
         self.discord.update(track, self.playing, pos_ms);
+    }
+
+    pub(crate) fn refresh_discord_presence(&self) {
+        let track = self.current_track.and_then(|index| self.library.get(index));
+        let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
+        self.discord
+            .refresh_if_disconnected(track, self.playing, pos_ms);
     }
 
     pub(crate) fn toggle_discord_rpc(&mut self) {
