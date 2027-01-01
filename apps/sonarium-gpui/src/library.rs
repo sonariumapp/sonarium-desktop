@@ -62,24 +62,34 @@ pub struct AlbumGroup {
     pub track_indices: Vec<usize>,
 }
 
+#[cfg(target_os = "macos")]
+fn user_data_base() -> Option<PathBuf> {
+    env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support"))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn user_data_base() -> Option<PathBuf> {
+    env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|path| !path.as_os_str().is_empty())
+        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
+}
+
 pub fn data_dir() -> PathBuf {
     if let Some(dir) = env::var_os("SONARIUM_DATA_DIR") {
         return PathBuf::from(dir);
     }
-    let base = env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .filter(|path| !path.as_os_str().is_empty())
-        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
-        .unwrap_or_else(|| PathBuf::from("."));
-    base.join("sonarium-gpui")
+    #[cfg(target_os = "macos")]
+    let app_dir = "Sonarium";
+    #[cfg(not(target_os = "macos"))]
+    let app_dir = "sonarium-gpui";
+    user_data_base()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join(app_dir)
 }
 
 pub fn desktop_data_dir() -> Option<PathBuf> {
-    let base = env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .filter(|path| !path.as_os_str().is_empty())
-        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))?;
-    let dir = base.join("com.sonarium.desktop");
+    let dir = user_data_base()?.join("com.sonarium.desktop");
     if dir.is_dir() {
         Some(dir)
     } else {
