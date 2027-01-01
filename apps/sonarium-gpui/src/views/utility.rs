@@ -1443,6 +1443,9 @@ pub(crate) fn render_lyrics(
                         .font_weight(FontWeight::BOLD)
                         .text_color(gpui_color(colors.foreground))
                         .text_center()
+                        .w_full()
+                        .min_w(px(0.0))
+                        .whitespace_normal()
                         .child(SharedString::from(title.clone())),
                 )
                 .child(
@@ -1450,6 +1453,9 @@ pub(crate) fn render_lyrics(
                         .text_size(px(13.0))
                         .text_color(gpui_color(colors.muted_foreground))
                         .text_center()
+                        .w_full()
+                        .min_w(px(0.0))
+                        .whitespace_normal()
                         .child(SharedString::from(artist.clone())),
                 )
                 .when(!album_label.is_empty(), |el| {
@@ -1458,6 +1464,9 @@ pub(crate) fn render_lyrics(
                             .text_size(px(11.0))
                             .text_color(gpui_color(colors.muted_foreground.with_alpha(0.75)))
                             .text_center()
+                            .w_full()
+                            .min_w(px(0.0))
+                            .whitespace_normal()
                             .child(SharedString::from(album_label)),
                     )
                 }),
@@ -1676,6 +1685,8 @@ pub(crate) fn render_lyrics(
     let mut lines_box = div()
         .flex()
         .flex_col()
+        .w_full()
+        .min_w(px(0.0))
         .gap(px(6.0))
         .p(px(18.0))
         .rounded(px(14.0))
@@ -1698,6 +1709,8 @@ pub(crate) fn render_lyrics(
             .id(SharedString::from(format!("lyric-line-{idx}")))
             .flex()
             .flex_row()
+            .w_full()
+            .min_w(px(0.0))
             .items_baseline()
             .gap(px(14.0))
             .px(px(12.0))
@@ -1736,7 +1749,12 @@ pub(crate) fn render_lyrics(
         row = row.child(
             div()
                 .flex_grow(1.0)
-                .text_size(px(if is_active { 20.0 } else { 15.0 }))
+                .flex_shrink(1.0)
+                .min_w(px(0.0))
+                .w_full()
+                .pr(px(6.0))
+                .whitespace_normal()
+                .text_size(px(if is_active { 18.0 } else { 15.0 }))
                 .font_weight(if is_active {
                     FontWeight::BOLD
                 } else {
