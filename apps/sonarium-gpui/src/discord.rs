@@ -123,7 +123,13 @@ impl DiscordPresence {
         state.record_success();
     }
 
-    pub fn update(&self, track: Option<&Track>, playing: bool, position_ms: u64) {
+    pub fn update(
+        &self,
+        track: Option<&Track>,
+        playing: bool,
+        position_ms: u64,
+        artwork_url: Option<&str>,
+    ) {
         if !self.enabled {
             return;
         }
@@ -131,12 +137,18 @@ impl DiscordPresence {
             Ok(state) => state,
             Err(_) => return,
         };
-        apply_activity(&mut state, track, playing, position_ms);
+        apply_activity(&mut state, track, playing, position_ms, artwork_url);
     }
 
     /// Reconnect and republish the current playback state if the Discord IPC
     /// connection dropped (client quit, crashed, or was reopened).
-    pub fn refresh_if_disconnected(&self, track: Option<&Track>, playing: bool, position_ms: u64) {
+    pub fn refresh_if_disconnected(
+        &self,
+        track: Option<&Track>,
+        playing: bool,
+        position_ms: u64,
+        artwork_url: Option<&str>,
+    ) {
         if !self.enabled {
             return;
         }
@@ -151,7 +163,7 @@ impl DiscordPresence {
         {
             return;
         }
-        apply_activity(&mut state, track, playing, position_ms);
+        apply_activity(&mut state, track, playing, position_ms, artwork_url);
     }
 
     pub fn clear(&self) {
@@ -186,6 +198,7 @@ fn apply_activity(
     track: Option<&Track>,
     playing: bool,
     position_ms: u64,
+    artwork_url: Option<&str>,
 ) {
     let Some(track) = track else {
         clear_connection(&mut state.connection);
@@ -197,6 +210,7 @@ fn apply_activity(
         position_ms,
         now_secs(),
         LinkService::MusicBrainz,
+        artwork_url,
     );
     publish_activity(state, &activity, || {
         ipc::Connection::connect(DISCORD_APP_ID)
@@ -604,20 +618,25 @@ fn build_activity_at(
     position_ms: u64,
     now_secs: i64,
     link_service: LinkService,
+    artwork_url: Option<&str>,
 ) -> Value {
     let (artist_url, album_url, track_url) = entity_links(track, link_service);
     let (start, end) = track_timestamps(track, playing, position_ms, now_secs);
+    let buttons = [PresenceButton {
+        label: "Get Sonarium".to_string(),
+        url: "https://sonariumapp.github.io/".to_string(),
+    }];
     build_activity(&ActivityInput {
         title: &track.title,
         artist: &track.artist,
         album: Some(&track.album),
-        artwork_url: None,
+        artwork_url,
         details_url: track_url.as_deref(),
         state_url: artist_url.as_deref(),
         large_url: album_url.as_deref(),
         start_timestamp: start,
         end_timestamp: end,
-        buttons: &[],
+        buttons: &buttons,
     })
 }
 
@@ -691,6 +710,7 @@ mod tests {
             10_000,
             1_700_000_000,
             LinkService::MusicBrainz,
+            None,
         );
         assert_eq!(activity["name"], "Sonarium");
         assert_eq!(activity["type"], 2);
@@ -698,6 +718,8 @@ mod tests {
         assert_eq!(activity["state"], "Artist");
         assert_eq!(activity["assets"]["large_text"], "Album");
         assert_eq!(activity["assets"]["large_image"], SONARIUM_ARTWORK_URL);
+        assert_eq!(activity["buttons"][0]["label"], "Get Sonarium");
+        assert_eq!(activity["buttons"][0]["url"], "https://sonariumapp.github.io/");
         assert!(activity["assets"]["large_url"]
             .as_str()
             .unwrap()
@@ -724,6 +746,7 @@ mod tests {
             10_000,
             1_700_000_000,
             LinkService::MusicBrainz,
+            None,
         );
         assert_eq!(activity["details"], "Song");
         assert_eq!(activity["state"], "Artist");
@@ -733,7 +756,7 @@ mod tests {
 
     #[test]
     fn supports_discogs_and_off_link_services() {
-        let discogs = build_activity_at(&track(), true, 0, 1_700_000_000, LinkService::Discogs);
+        let discogs = build_activity_at(&track(), true, 0, 1_700_000_000, LinkService::Discogs, None);
         assert!(discogs["state_url"]
             .as_str()
             .unwrap()
@@ -745,13 +768,13 @@ mod tests {
         assert_eq!(discogs["details_url"], discogs["assets"]["large_url"]);
 
         let musicbrainz =
-            build_activity_at(&track(), true, 0, 1_700_000_000, LinkService::MusicBrainz);
+            build_activity_at(&track(), true, 0, 1_700_000_000, LinkService::MusicBrainz, None);
         assert!(musicbrainz["details_url"]
             .as_str()
             .unwrap()
             .contains("musicbrainz.org"));
 
-        let off = build_activity_at(&track(), true, 0, 1_700_000_000, LinkService::Off);
+        let off = build_activity_at(&track(), true, 0, 1_700_000_000, LinkService::Off, None);
         assert!(off.get("details_url").is_none());
         assert!(off.get("state_url").is_none());
         assert!(off["assets"].get("large_url").is_none());
@@ -762,7 +785,7 @@ mod tests {
         let mut long = track();
         long.title = "x".repeat(200);
         long.album = String::new();
-        let activity = build_activity_at(&long, true, 0, 1_700_000_000, LinkService::MusicBrainz);
+        let activity = build_activity_at(&long, true, 0, 1_700_000_000, LinkService::MusicBrainz, None);
         assert_eq!(
             activity["details"].as_str().unwrap().chars().count(),
             MAX_TEXT_LENGTH

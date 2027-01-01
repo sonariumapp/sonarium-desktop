@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod artwork_server;
 mod discord;
 mod dsp;
 mod file_dialog;
@@ -27,7 +28,7 @@ use views::browse::*;
 use views::chrome::*;
 use views::utility::*;
 use views::{action_button, gpui_color, icon, mix, tone_color};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui::{
@@ -331,6 +332,7 @@ pub(crate) struct SonariumApp {
     pub(crate) toasts: Vec<ToastItem>,
     pub(crate) next_toast_id: u64,
     pub(crate) discord: discord::DiscordPresence,
+    pub(crate) artwork_server: artwork_server::ArtworkServer,
     pub(crate) last_discord_refresh: Instant,
 }
 
@@ -567,6 +569,7 @@ impl SonariumApp {
             next_toast_id: 1,
             status_message,
             discord: discord::DiscordPresence::new(discord_enabled),
+            artwork_server: artwork_server::ArtworkServer::start(),
             last_discord_refresh: Instant::now(),
         };
         app.engine.set_volume(volume);
@@ -1334,14 +1337,27 @@ impl SonariumApp {
         })
     }
 
+    fn current_artwork_path(&self) -> Option<&Path> {
+        self.current_track
+            .and_then(|index| self.library.get(index))
+            .and_then(|track| track.artwork_path.as_deref())
+            .or_else(|| {
+                self.stream_now_playing
+                    .as_ref()
+                    .and_then(|stream| stream.artwork_path.as_deref())
+            })
+    }
+
     pub(crate) fn sync_discord_presence(&self) {
         if self.media_shield {
             self.discord.clear();
             return;
         }
         let track = self.current_discord_track();
+        let artwork_url = self.artwork_server.url_for(self.current_artwork_path());
         let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
-        self.discord.update(track.as_ref(), self.playing, pos_ms);
+        self.discord
+            .update(track.as_ref(), self.playing, pos_ms, artwork_url.as_deref());
     }
 
     pub(crate) fn refresh_discord_presence(&self) {
@@ -1350,9 +1366,14 @@ impl SonariumApp {
             return;
         }
         let track = self.current_discord_track();
+        let artwork_url = self.artwork_server.url_for(self.current_artwork_path());
         let pos_ms = self.engine.position().as_millis().min(u64::MAX as u128) as u64;
-        self.discord
-            .refresh_if_disconnected(track.as_ref(), self.playing, pos_ms);
+        self.discord.refresh_if_disconnected(
+            track.as_ref(),
+            self.playing,
+            pos_ms,
+            artwork_url.as_deref(),
+        );
     }
 
     pub(crate) fn toggle_discord_rpc(&mut self) {
